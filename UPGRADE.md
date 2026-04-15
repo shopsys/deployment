@@ -12,6 +12,7 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
+- removed `namespace.yaml` manifest from kustomize resources ([#79](https://github.com/shopsys/deployment/pull/79))
 - define autoscaling behavior with rolling update strategy ([#78](https://github.com/shopsys/deployment/pull/78))
     - **BC break**: horizontal pod autoscaling of `webserver-php-fpm` and `storefront` deployments is now enabled by default (`ENABLE_AUTOSCALING` was `false` when not set)
         - default values are `2` for `MIN_PHP_FPM_REPLICAS` and `MIN_STOREFRONT_REPLICAS` and `3` for `MAX_PHP_FPM_REPLICAS` and `MAX_STOREFRONT_REPLICAS`
