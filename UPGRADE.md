@@ -12,6 +12,7 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
+- define autoscaling behavior with rolling update strategy ([#78](https://github.com/shopsys/deployment/pull/78))
 - removed GCloud-specific docker registry secret creation ([#77](https://github.com/shopsys/deployment/pull/77))
     - **BC break**: variables `GCLOUD_DEPLOY`, `GCLOUD_CONTAINER_REGISTRY_EMAIL` and `GCLOUD_CONTAINER_REGISTRY_ACCOUNT` are no longer supported
         - the `dockerregistry` secret is now always created from `CI_REGISTRY`, `DEPLOY_REGISTER_USER` and `DEPLOY_REGISTER_PASSWORD` variables, the secret for `eu.gcr.io` is no longer created
