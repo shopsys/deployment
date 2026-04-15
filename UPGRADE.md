@@ -12,6 +12,7 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
+- cron pod is now always deleted gracefully ([#72](https://github.com/shopsys/deployment/pull/72))
 - fixed liveness and readiness probes of the `webserver-php-fpm` deployment ([#71](https://github.com/shopsys/deployment/pull/71))
     - readiness probe of the `webserver` container (`/health`) now uses PHP-FPM `ping` endpoint instead of nginx `stub_status`, so the pod receives traffic only when PHP-FPM is able to respond
     - liveness probe of the `webserver` container is now a TCP check of the nginx health port (`80`), so it does not depend on PHP-FPM and does not require any location in the nginx configuration
