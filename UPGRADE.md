@@ -27,6 +27,9 @@
     - the first deploy after enabling it drops the autoscaled consumers to 1 replica until the autoscaler scales them by their queues
     - `autoscaling.minReplicas: 0` needs the `HPAScaleToZero` feature gate on the cluster, see [Scale a consumer to zero](README.md#scale-a-consumer-to-zero)
   - if your project has its own copy of `deploy/functions.sh` or `deploy/parts/deploy.sh`, update it (the autoscalers and the permissions are checked before the crons are locked, and the autoscalers no longer deployed are deleted before the configuration is applied)
+- added support for TTFB monitoring via Prometheus Probe objects ([#70](https://github.com/shopsys/deployment/pull/70))
+    - in your `deploy-project.sh` add `source "${DEPLOY_TARGET_PATH}/parts/probes.sh"` right before the `source` of `deploy.sh` (which is always last)
+    - to enable probes, declare the `TTFB_PROBES` associative array in `deploy-project.sh` — see [README](README.md#enable-ttfb-monitoring-prometheus-probe) for configuration detail
 
 ## Upgrade from v5.6.0 to v5.7.0
 
