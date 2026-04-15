@@ -12,6 +12,7 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
+- improved probes and graceful shutdown for storefront ([#76](https://github.com/shopsys/deployment/pull/76))
 - added probes and memory resources for RabbitMQ ([#75](https://github.com/shopsys/deployment/pull/75))
     - the `rabbitmq` container has new startup, liveness and readiness probes, so the `rabbitmq` service points to the pod only after RabbitMQ is fully booted
         - the probes run `rabbitmq-diagnostics` as the `rabbitmq` user (`su-exec rabbitmq rabbitmq-diagnostics ...`), so the Erlang cookie in the data volume is never created by `root`
