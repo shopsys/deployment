@@ -12,6 +12,7 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
+- added probes for RabbitMQ with graceful shutdown ([#75](https://github.com/shopsys/deployment/pull/75))
 - changed container order for Redis ([#74](https://github.com/shopsys/deployment/pull/74))
     - the `redis` container is now the first container of the `redis` deployment and the `redis-exporter` container is the second one, so `kubectl logs` and `kubectl exec` target Redis by default
     - the first deploy after the upgrade restarts the Redis pod once, because the pod template was changed
