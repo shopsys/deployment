@@ -12,6 +12,7 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
+- changed container order for Redis ([#74](https://github.com/shopsys/deployment/pull/74))
 - cache warmup is now run as an init container instead of a `postStart` lifecycle hook ([#73](https://github.com/shopsys/deployment/pull/73))
     - `phing warmup` is run by the new `warmup` init container of the `webserver-php-fpm` deployment, so PHP-FPM is started with already warmed up cache and the output of the warmup is available in the logs of the init container (`kubectl logs <pod> -c warmup`)
     - environment variables from `ENVIRONMENT_VARIABLES` are set also to the init container named `warmup`
