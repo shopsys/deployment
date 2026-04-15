@@ -12,6 +12,7 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
+- cache warmup is now run as an init container instead of a `postStart` lifecycle hook ([#73](https://github.com/shopsys/deployment/pull/73))
 - cron pod is now always deleted gracefully ([#72](https://github.com/shopsys/deployment/pull/72))
     - locking of crons and waiting for running cron instances was moved from the deploy script to the `preStop` hook of the `cron` pod, so crons are finished gracefully also when the pod is evicted or the node is drained
     - the `cron` pod has `terminationGracePeriodSeconds` set to `3000`, so running cron instances have up to 50 minutes to finish, after that the pod is killed
