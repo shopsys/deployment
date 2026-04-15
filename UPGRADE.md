@@ -12,6 +12,7 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
+- removed GCloud-specific docker registry secret creation ([#77](https://github.com/shopsys/deployment/pull/77))
 - added startup probe and changed timing of liveness and readiness probes of the `storefront` deployment ([#76](https://github.com/shopsys/deployment/pull/76))
     - the `storefront` container has a new startup probe (`/api/health`, every 2 seconds, timeout 2 seconds, 60 attempts), so the storefront has up to 120 seconds to start before the container is restarted (it was about 45 seconds before)
         - liveness and readiness probes are not run until the startup probe succeeds, so `initialDelaySeconds` was removed from both of them
