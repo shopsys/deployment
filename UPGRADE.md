@@ -10,6 +10,13 @@
 2. Run `composer update shopsys/deployment`
 3. Check files in mentioned pull requests and if you have any of them extended in your project, apply changes manually
 
+## Upgrade from v5.5.0 to v5.6.0
+
+- added network policies isolating the project namespace, see [Network policies](./README.md#network-policies) ([#85](https://github.com/shopsys/deployment/pull/85))
+  - incoming connections from other namespaces are now denied, except from the ingress controller and Prometheus
+  - if any service from another namespace connects to your project directly (not through an Ingress), allow it by a NetworkPolicy in `orchestration/kubernetes/network-policies/`
+  - the Kubernetes user used for the deploy has to be allowed to manage `networkpolicies` in the project namespace
+
 ## Upgrade from v5.4.0 to v5.5.0
 
 - upgraded nginx to version 1.31 to resolve HTTP/2 vulnerabilities CVE-2026-123007 and CVE-2026-123633 ([#87](https://github.com/shopsys/deployment/pull/87))
