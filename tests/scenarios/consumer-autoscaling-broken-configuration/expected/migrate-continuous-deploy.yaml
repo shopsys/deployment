@@ -1,0 +1,1 @@
+Error: accumulating resources: accumulation err='merging resources from '../../../deployments/redis.yaml': may not add resource with an already registered id: Deployment.v1.apps/redis.[noNs]': must build at directory: '<BASE_PATH>/var/deployment/kubernetes/deployments/redis.yaml': file is not directory

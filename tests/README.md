@@ -53,6 +53,7 @@ tests/
         ├── deploy-project.sh # Scenario configuration (required)
         ├── env.sh            # Environment overrides (optional)
         ├── orchestration/    # Project-level overrides copied by the scenario itself (optional)
+        ├── consumers.yaml    # Consumer declaration copied to deploy/consumers.yaml of the test project (optional)
         └── expected/         # Expected output files
 ```
 
@@ -70,9 +71,10 @@ A scenario may set `TEST_DOMAINS_URLS_DIST` in its `env.sh` to the path of the `
 
 1. Creates mock project structure in `tests/tmp/{scenario}/`
 2. Loads `lib/default-env.sh`, then scenario's `env.sh`
-3. Runs scenario's `deploy-project.sh generate` (under `bash -e`, as the CI does), which generates the manifests and then simulates the deployment (see below)
+3. Runs scenario's `deploy-project.sh merge` and `deploy-project.sh generate` as two separate processes (under `bash -e`), like the image build and the CI job of a real project, so nothing defined by the merge phase (e.g. `DEFAULT_CONSUMERS`) leaks into the generation. The generation generates the manifests and then simulates the deployment (see below). A failed merge phase fails the scenario, the generation is skipped
 4. Builds kustomize outputs
-5. Compares with expected files: the built manifests, the logs of the simulated deployments (`deploy-*.log`) and everything the scenario printed (`output.log`, the colors removed and the path of the test project replaced by `<BASE_PATH>`). When the generation itself fails (a scenario testing a configuration error), only `output.log` is compared
+5. Checks invariants of the generated consumer manifests that do not depend on the expected files (every consumer has environment variables, replicas are owned either by the deployment or by its autoscaler, every autoscaler targets a generated deployment and watches at least one queue)
+6. Compares with expected files: the built manifests, the logs of the simulated deployments (`deploy-*.log`) and everything the scenario printed (`output.log`, the colors removed and the path of the test project replaced by `<BASE_PATH>`). When the generation itself fails (a scenario testing a configuration error), only `output.log` is compared
 
 ## Deploy Simulation
 
@@ -99,10 +101,14 @@ Every scenario simulates `continuous-deploy` and `first-deploy` unless its `depl
 
 - `DEPLOY_SIMULATIONS=(continuous-deploy)` - the deployments to simulate
 - `DEPLOY_SIMULATION_FAIL=("kubectl rollout status *")` - glob patterns of the commands that fail (matched against `kubectl <arguments>` or `curl <arguments>`), so the failure paths can be tested. A failing wait for the completion of the migration job means that the job failed, a failing `curl` gets the status code 503. A failing command is marked by `    ! simulated failure` in the log
-- `DEPLOY_SIMULATION_EXISTING_RESOURCES=(deployment.apps/storefront)` - other resources existing in the namespace of a project that is deployed already, as `kubectl get -o name` prints them
+- `DEPLOY_SIMULATION_EXISTING_RESOURCES=(deployment.apps/storefront)` - other resources existing in the namespace of a project that is deployed already, as `kubectl get -o name` prints them. The autoscalers whose names start with `consumer` (`horizontalpodautoscaler.autoscaling/consumer-order`) are the autoscalers of the consumers, the deployment deletes those it no longer deploys
 
 The applied manifests are kept in `tests/tmp/{scenario}/var/deploy-simulation-{deployment}/applied.yaml` with `--keep-tmp`.
 
 A scenario generating its manifests by a function of its own has to call `simulate_deploy` at its end, the test fails otherwise.
 
 `tests/fixtures/orchestration/kubernetes/configmap/nginx.yaml` is intentionally tracked because the deployment package no longer ships `kubernetes/configmap/nginx.yaml`, but test scenarios still need a project-level override to build webserver manifests.
+
+## Expected files are not a proof
+
+The expected files only prove that the output is deterministic, not that it is correct: `--update` records whatever was generated. Read the diff of the expected files after `--update` as a code review, and when a new scenario is added, compare its output with an existing scenario for the same kind of object (e.g. a consumer deployment must look the same regardless of where it was declared). The invariants in step 5 guard against the classes of mistakes that already slipped through this way.

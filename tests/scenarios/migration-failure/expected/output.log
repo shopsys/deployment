@@ -1,5 +1,6 @@
 Prepare Domains [OK]
 Prepare RabbitMQ management domain [OK]
+Prepare Consumers [SKIP]
 Prepare environment variables [OK]
 Prepare Kubernetes variables [OK]
 Prepare Cron [OK]
@@ -14,6 +15,7 @@ Lock crons to prevent run next iteration [OK]
 Waiting until all cron instances are done [OK]
 Migrate Application (database migrations, elasticsearch migrations, ...):
     Delete previous migration pod [OK]
+    Build configuration [OK]
     Apply configuration [OK]
     Waiting for migrate application [ERROR]
 Restore previous cron container [OK]
@@ -33,6 +35,7 @@ Prepare namespace to run project:
     Create secret with generated keys for FE API [OK]
 Migrate Application (database migrations, elasticsearch migrations, ...):
     Delete previous migration pod [SKIP]
+    Build configuration [OK]
     Apply configuration [OK]
     Waiting for migrate application [ERROR]
 Restore previous cron container [SKIP]

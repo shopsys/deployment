@@ -19,6 +19,7 @@ DEFAULT_CONSUMERS=("email:email_transport:1")
 DEPLOY_SIMULATION_FAIL=("kubectl wait --for=condition=complete job/migrate-application *")
 
 case "$1" in
-    "generate") run_merge; run_generate ;;
-    *) echo "Usage: $0 generate"; exit 1 ;;
+    "merge") run_merge ;;
+    "generate") run_generate ;;
+    *) echo "Usage: $0 merge|generate"; exit 1 ;;
 esac

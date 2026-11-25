@@ -45,6 +45,7 @@ STOREFRONT_ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS=(
 )
 
 case "$1" in
-    "generate") run_merge; run_generate ;;
-    *) echo "Usage: $0 generate"; exit 1 ;;
+    "merge") run_merge ;;
+    "generate") run_generate ;;
+    *) echo "Usage: $0 merge|generate"; exit 1 ;;
 esac

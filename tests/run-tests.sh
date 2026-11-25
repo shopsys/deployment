@@ -154,6 +154,11 @@ setup_test_environment() {
     mkdir -p "${test_tmp}/deploy"
     echo "testuser:\$apr1\$test\$hashedpassword" > "${test_tmp}/deploy/basicHttpAuth"
 
+    # Provide project-level consumer declaration (read by deploy/parts/consumers.sh) when the scenario ships one
+    if [ -f "${SCENARIOS_DIR}/${scenario_name}/consumers.yaml" ]; then
+        cp "${SCENARIOS_DIR}/${scenario_name}/consumers.yaml" "${test_tmp}/deploy/consumers.yaml"
+    fi
+
     echo "$test_tmp"
 }
 
@@ -287,8 +292,12 @@ run_scenario() {
         # Change to BASE_PATH - required for relative paths in kubernetes-variables.sh
         cd "${BASE_PATH}"
 
-        # Run the scenario's deploy-project.sh
-        bash -e "${scenario_dir}/deploy-project.sh" generate
+        # One process per phase as in a real project, where "merge" runs in the image build and the
+        # generation in the CI job, so nothing defined by the merge phase (e.g. DEFAULT_CONSUMERS)
+        # leaks into the generation. A failed merge phase fails the scenario, the generation is skipped.
+        # bash -e: the -e of the shebang is ignored by "bash script"
+        bash -e "${scenario_dir}/deploy-project.sh" merge \
+            && bash -e "${scenario_dir}/deploy-project.sh" generate
     ) > "${test_tmp}/output.raw" 2>&1 || generate_status=$?
 
     echo "exit status of deploy-project.sh: ${generate_status}" >> "${test_tmp}/output.raw"
@@ -309,6 +318,16 @@ run_scenario() {
         print_error "${scenario_name}: the deployment was not simulated, call simulate_deploy at the end of the generation (see lib/scenario-base.sh)"
         TESTS_FAILED=$((TESTS_FAILED + 1))
         return 1
+    fi
+
+    # Invariants independent of the expected files, so that a wrong output cannot be recorded as expected by --update
+    if [ "${generate_status}" -eq 0 ]; then
+        print_info "Checking manifest invariants..."
+        if ! check_consumer_invariants "$scenario_name" "$output_dir" "$test_tmp"; then
+            print_error "Manifest invariants violated for scenario: $scenario_name (expected files not updated)"
+            cleanup_test_env "$test_tmp"
+            return 1
+        fi
     fi
 
     # Update mode: copy generated to expected

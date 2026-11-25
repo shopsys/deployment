@@ -135,6 +135,10 @@ case " $* " in
             fi
         done
         ;;
+    " get hpa "*"consumer-autoscaling=true "*)
+        # the autoscalers of the consumers carry the label, their names start with "consumer"
+        existing_resources | grep -E '^horizontalpodautoscaler\.autoscaling/consumer' || true
+        ;;
     " wait "*"--for=condition=failed "*)
         # the job failed when waiting for its completion fails
         if ! simulation_fails "${COMMAND/--for=condition=failed/--for=condition=complete}"; then

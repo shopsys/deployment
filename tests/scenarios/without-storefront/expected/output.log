@@ -1,5 +1,6 @@
 Prepare Domains [OK]
 Prepare RabbitMQ management domain [OK]
+Prepare Consumers [SKIP]
 Prepare environment variables [OK]
 Prepare Kubernetes variables [OK]
 [WARNING] USING_STOREFRONT is not used anymore, remove it (STOREFRONT_ENABLED=0 switches the Storefront off).
@@ -17,6 +18,7 @@ Lock crons to prevent run next iteration [OK]
 Waiting until all cron instances are done [OK]
 Migrate Application (database migrations, elasticsearch migrations, ...):
     Delete previous migration pod [OK]
+    Build configuration [OK]
     Apply configuration [OK]
     Waiting for migrate application [OK]
 
@@ -53,6 +55,7 @@ Prepare namespace to run project:
     Replace pods CPU requests [OK]
 Migrate Application (database migrations, elasticsearch migrations, ...):
     Delete previous migration pod [SKIP]
+    Build configuration [OK]
     Apply configuration [OK]
     Waiting for migrate application [OK]
 

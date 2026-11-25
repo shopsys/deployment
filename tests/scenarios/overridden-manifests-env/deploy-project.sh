@@ -24,6 +24,7 @@ STOREFRONT_ENVIRONMENT_VARIABLES["SF_ONE"]="one"
 STOREFRONT_ENVIRONMENT_VARIABLES["SF_TWO"]="two"
 
 case "$1" in
-    "generate") run_merge; run_generate ;;
-    *) echo "Usage: $0 generate"; exit 1 ;;
+    "merge") run_merge ;;
+    "generate") run_generate ;;
+    *) echo "Usage: $0 merge|generate"; exit 1 ;;
 esac

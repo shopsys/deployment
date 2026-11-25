@@ -1,0 +1,1 @@
+Consumer autoscaling with a configuration that cannot be built: no autoscaler is listed or deleted and nothing is applied

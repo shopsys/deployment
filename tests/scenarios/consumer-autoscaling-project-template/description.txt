@@ -1,0 +1,1 @@
+Consumer autoscaling with a project template naming the autoscalers differently: the deployed autoscalers are matched by their names in the built configuration

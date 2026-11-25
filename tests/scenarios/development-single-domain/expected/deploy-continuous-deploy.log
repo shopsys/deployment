@@ -9,7 +9,7 @@ kubectl get pods --namespace=myproject-dev -l app=cron -o json
 kubectl exec -t --namespace=myproject-dev cron-5d8f7c9b6-k2x4m -- bash -c './phing -S cron-lock > /dev/null 2>&1 & disown'
 kubectl exec --namespace=myproject-dev cron-5d8f7c9b6-k2x4m -- ./phing -S cron-watch
 kubectl delete job/migrate-application --namespace=myproject-dev
-kubectl apply -f -
+kubectl apply -f <BASE_PATH>/var/migrate-application.yaml
     > Namespace/myproject-dev
     > ConfigMap/domains-urls-5f46tgkghd
     > ConfigMap/redis

@@ -1,0 +1,4 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare Consumers [ERROR] deploy/consumers.yaml must declare a non-empty list under the consumers key
+exit status of deploy-project.sh: 1
