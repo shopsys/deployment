@@ -270,6 +270,7 @@ type, value is the URL path (empty for root):
 
 The probe type may contain only letters and digits, optionally separated by single hyphens (e.g. `Homepage`, `Pre-list`), and may be at most 58 characters long.
 A probe with an invalid type is skipped with a warning.
+Types must be unique regardless of letter case (`Detail` and `detail` would both create `ttfb-detail`), otherwise the deployment fails while the manifests are being prepared.
 The type is used as-is for the `type` label of the measured metrics, the `Probe` object is named `ttfb-<lowercased type>` (e.g. `ttfb-pre-list`).
 
 Probes are generated only for production. If the domain is behind

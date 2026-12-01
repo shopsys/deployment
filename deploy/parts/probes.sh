@@ -63,6 +63,9 @@ fi
 # implementation-defined and would make snapshots and logs non-reproducible).
 readarray -t SORTED_PROBE_TYPES < <(printf '%s\n' "${!TTFB_PROBES[@]}" | sort)
 
+# Maps already used probe slugs to the probe type that produced them.
+declare -A TTFB_PROBE_SLUGS=()
+
 for PROBE_TYPE in "${SORTED_PROBE_TYPES[@]}"; do
     PROBE_PATH="${TTFB_PROBES[${PROBE_TYPE}]}"
 
@@ -81,6 +84,15 @@ for PROBE_TYPE in "${SORTED_PROBE_TYPES[@]}"; do
     [ -n "${PROBE_PATH}" ] && PROBE_PATH="/${PROBE_PATH}"
 
     PROBE_SLUG=$(echo "${PROBE_TYPE}" | tr '[:upper:]' '[:lower:]')
+
+    # Types differing only in letter case would produce the same resource name
+    # and one probe would silently overwrite the other.
+    if [ -n "${TTFB_PROBE_SLUGS[${PROBE_SLUG}]}" ]; then
+        echo -e "    [${RED}ERROR${NO_COLOR}] probe types \"${TTFB_PROBE_SLUGS[${PROBE_SLUG}]}\" and \"${PROBE_TYPE}\" differ only in letter case and would both create the probe ttfb-${PROBE_SLUG} - rename or remove one of them"
+        exit 1
+    fi
+    TTFB_PROBE_SLUGS[${PROBE_SLUG}]="${PROBE_TYPE}"
+
     PROBE_URL="https://${AUTH_PREFIX}${DOMAIN}${PROBE_PATH}"
     PROBE_FILENAME="probe-${PROBE_SLUG}.yaml"
     PROBE_FILE="${PROBES_DIR}/${PROBE_FILENAME}"
