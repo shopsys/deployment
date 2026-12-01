@@ -22,10 +22,15 @@ slack_notification "start"
 echo -n "    Create namespace "
 runCommand "SKIP" "kubectl create namespace ${PROJECT_NAME}"
 
+echo -n "    Label network policies "
+runCommand "ERROR" "label_network_policies"
+
 # Files are applied in alphabetical order, so the allow-* policies exist before
-# default-deny-ingress isolates the pods on the first deploy
+# default-deny-ingress isolates the pods on the first deploy.
+# Only NetworkPolicies with the shared label are applied, and those with the label
+# that are no longer present in the configuration are deleted from the namespace.
 echo -n "    Apply network policies "
-runCommand "ERROR" "kubectl apply --namespace=${PROJECT_NAME} -f \"${CONFIGURATION_TARGET_PATH}/network-policies\""
+runCommand "ERROR" "kubectl apply --namespace=${PROJECT_NAME} --prune --selector=${NETWORK_POLICIES_LABEL_KEY}=${NETWORK_POLICIES_LABEL_VALUE} --prune-allowlist=networking.k8s.io/v1/NetworkPolicy -f \"${CONFIGURATION_TARGET_PATH}/network-policies\""
 
 echo -n "    Delete secret for docker registry "
 runCommand "SKIP" "kubectl delete secret dockerregistry -n ${PROJECT_NAME}"

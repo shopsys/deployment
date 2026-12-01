@@ -242,6 +242,11 @@ run_scenario() {
 
         # Run the scenario's deploy-project.sh
         bash "${scenario_dir}/deploy-project.sh" generate
+
+        # The deploy labels the network policies right before applying them (deploy.sh),
+        # do the same here so the expected files match what is applied to the cluster
+        source "${PROJECT_ROOT}/deploy/functions.sh"
+        label_network_policies
     )
 
     # Build kustomize outputs
