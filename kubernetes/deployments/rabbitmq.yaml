@@ -59,18 +59,19 @@ spec:
                             memory: "512Mi"
                     startupProbe:
                         exec:
-                            command: [ "rabbitmq-diagnostics", "ping" ]
-                        failureThreshold: 30
+                            command: [ "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping" ]
                         periodSeconds: 10
+                        timeoutSeconds: 15
+                        failureThreshold: 30
                     livenessProbe:
                         exec:
-                            command: ["rabbitmq-diagnostics", "ping"]
+                            command: [ "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping" ]
                         periodSeconds: 30
                         timeoutSeconds: 15
                         failureThreshold: 5
                     readinessProbe:
                         exec:
-                            command: [ "rabbitmq-diagnostics", "-q", "check_running" ]
+                            command: [ "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "check_running" ]
                         periodSeconds: 10
                         timeoutSeconds: 10
                         failureThreshold: 3
