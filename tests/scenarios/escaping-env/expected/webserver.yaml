@@ -608,7 +608,6 @@ metadata:
   name: storefront
   namespace: myproject-production
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: storefront
@@ -705,7 +704,6 @@ metadata:
   namespace: myproject-production
 spec:
   progressDeadlineSeconds: 1500
-  replicas: 1
   selector:
     matchLabels:
       app: webserver-php-fpm
@@ -997,7 +995,7 @@ spec:
         type: Percent
         value: 50
       selectPolicy: Max
-      stabilizationWindowSeconds: 60
+      stabilizationWindowSeconds: 0
   maxReplicas: 3
   metrics:
   - resource:
@@ -1038,7 +1036,7 @@ spec:
         type: Percent
         value: 50
       selectPolicy: Max
-      stabilizationWindowSeconds: 60
+      stabilizationWindowSeconds: 0
   maxReplicas: 3
   metrics:
   - containerResource:
