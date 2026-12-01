@@ -13,6 +13,11 @@ assertVariable "RUNNING_PRODUCTION"
 # initialized even when no probe is generated at all.
 TTFB_PROBE_NAMES=()
 
+# Set to 1 when a configured probe could not be generated (see the warnings
+# below). deploy.sh then leaves the probes in the cluster untouched, so a
+# configuration mistake does not delete probes that are already deployed.
+TTFB_PROBES_INCOMPLETE=0
+
 if [ "${PROJECT_ENVIRONMENT}" != "prod" ]; then
     return 0
 fi
@@ -34,6 +39,7 @@ PROBES_KUSTOMIZATION="${CONFIGURATION_TARGET_PATH}/kustomize/webserver/kustomiza
 
 if [ ! -f "${PROBE_TEMPLATE_PATH}" ]; then
     echo -e "    [${YELLOW}WARN${NO_COLOR}] probe template ${PROBE_TEMPLATE_PATH} not found - skipping all TTFB probes"
+    TTFB_PROBES_INCOMPLETE=1
     return 0
 fi
 
@@ -48,6 +54,7 @@ DOMAIN=${!TTFB_PROBES_DOMAIN}
 
 if [ -z "${DOMAIN}" ]; then
     echo -e "    [${YELLOW}WARN${NO_COLOR}] domain variable ${TTFB_PROBES_DOMAIN} is not set - skipping all TTFB probes"
+    TTFB_PROBES_INCOMPLETE=1
     return 0
 fi
 
@@ -59,6 +66,7 @@ AUTH_PREFIX=""
 if [ "${RUNNING_PRODUCTION}" != "1" ] || containsElement "${TTFB_PROBES_DOMAIN}" "${FORCE_HTTP_AUTH_IN_PRODUCTION[@]}"; then
     if [ -z "${HTTP_AUTH_CREDENTIALS}" ]; then
         echo -e "    [${YELLOW}WARN${NO_COLOR}] HTTP auth is active for ${TTFB_PROBES_DOMAIN} but HTTP_AUTH_CREDENTIALS is not set - skipping all TTFB probes"
+        TTFB_PROBES_INCOMPLETE=1
         return 0
     fi
     # Credentials are in the "username:password" format. Both parts are
@@ -87,6 +95,7 @@ for PROBE_TYPE in "${SORTED_PROBE_TYPES[@]}"; do
     # resource name.
     if [[ ! "${PROBE_TYPE}" =~ ^[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*$ ]] || [ ${#PROBE_TYPE} -gt 58 ]; then
         echo -e "    [${YELLOW}WARN${NO_COLOR}] invalid probe type \"${PROBE_TYPE}\" (only letters and digits optionally separated by single hyphens are allowed, at most 58 characters) - skipped"
+        TTFB_PROBES_INCOMPLETE=1
         continue
     fi
 
