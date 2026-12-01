@@ -14,22 +14,16 @@
 
 - fixed liveness and readiness probes of the `webserver-php-fpm` deployment ([#71](https://github.com/shopsys/deployment/pull/71))
     - readiness probe of the `webserver` container (`/health`) now uses PHP-FPM `ping` endpoint instead of nginx `stub_status`, so the pod receives traffic only when PHP-FPM is able to respond
-    - liveness probe of the `webserver` container now uses the new `/nginx-health` endpoint, which does not depend on PHP-FPM
+    - liveness probe of the `webserver` container is now a TCP check of the nginx health port (`80`), so it does not depend on PHP-FPM and does not require any location in the nginx configuration
     - `php-fpm` container has a new liveness probe that checks PHP-FPM is listening on `127.0.0.1:9000`
-    - **BC break**: update the health check server block in `project-nginx.conf` in your project's `app/orchestration/kubernetes/configmap/nginx.yaml` file before deploying, both locations are required:
-        - without the `/nginx-health` location the liveness probe gets `404`, so the deployment is rolled out successfully (pods become ready), but the `webserver` container is then restarted repeatedly in all pods (for the first time approximately 90 seconds after its start)
-        - without the change of the `/health` location the readiness probe keeps passing on nginx `stub_status` and does not reflect the state of PHP-FPM
+    - **BC break**: update the `/health` location of the health check server block in `project-nginx.conf` in your project's `app/orchestration/kubernetes/configmap/nginx.yaml` file before deploying
+        - without this change the deployment still works, but the readiness probe keeps passing on nginx `stub_status` and does not reflect the state of PHP-FPM
+        - the health check server block has to keep listening on all addresses (`listen 80;`), because the probes connect to the pod IP
         ```diff
             server {
                 listen 80;
                 root /var/www/html/web;
 
-        +       location = /nginx-health {
-        +           access_log   off;
-        +           default_type text/plain;
-        +           return 200 "ok";
-        +       }
-        +
                 location /health {
         -           stub_status  on;
                     access_log   off;
@@ -44,7 +38,7 @@
                 }
             }
         ```
-    - if you have your own `production-php-fpm.yaml` in `orchestration/kubernetes/configmap/`, enable the ping endpoint in the `[www]` pool, otherwise the readiness probe will fail:
+    - if you have your own `production-php-fpm.yaml` in `orchestration/kubernetes/configmap/`, enable the ping endpoint in the `[www]` pool, otherwise the readiness probe using the updated `/health` location fails, new pods never become ready and the deployment fails:
         ```diff
             [www]
 
