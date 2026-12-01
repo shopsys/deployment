@@ -39,7 +39,9 @@ spec:
                     lifecycle:
                         preStop:
                             exec:
-                                command: ["/bin/sh","-lc","sleep 10"]
+                                command:
+                                    - sleep
+                                    - '10'
                     resources:
                         limits:
                             memory: "1.5Gi"
