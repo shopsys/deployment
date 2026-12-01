@@ -5,10 +5,6 @@ metadata:
 spec:
     serviceName: rabbitmq
     replicas: 1
-    updateStrategy:
-        type: RollingUpdate
-        rollingUpdate:
-            partition: 0
     selector:
         matchLabels:
             app: rabbitmq
@@ -47,10 +43,6 @@ spec:
                             value: "{{RABBITMQ_DEFAULT_USER}}"
                         -   name: RABBITMQ_DEFAULT_PASS
                             value: "{{RABBITMQ_DEFAULT_PASS}}"
-                    lifecycle:
-                        preStop:
-                            exec:
-                                command: [ "sh", "-c", "rabbitmqctl stop_app && sleep 5" ]
                     resources:
                         requests:
                             cpu: "20m"
