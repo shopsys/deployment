@@ -38,6 +38,10 @@ if [[ "${ENABLE_AUTOSCALING:-true}" == "true" ]]; then
     yq e -i ".spec.minReplicas=${MIN_STOREFRONT_REPLICAS}" "${CONFIGURATION_TARGET_PATH}/horizontalStorefrontAutoscaler.yaml"
     yq e -i ".spec.maxReplicas=${MAX_STOREFRONT_REPLICAS}" "${CONFIGURATION_TARGET_PATH}/horizontalStorefrontAutoscaler.yaml"
 
+    # number of replicas is managed by autoscaler, replicas defined in manifest would reset it on every deploy
+    yq e -i 'del(.spec.replicas)' "${CONFIGURATION_TARGET_PATH}/deployments/webserver-php-fpm.yaml"
+    yq e -i 'del(.spec.replicas)' "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml"
+
     patch_rollout "${CONFIGURATION_TARGET_PATH}/deployments/webserver-php-fpm.yaml" "${MIN_PHP_FPM_REPLICAS}"
     patch_rollout "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml" "${MIN_STOREFRONT_REPLICAS}"
 
