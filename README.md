@@ -298,13 +298,22 @@ This prevents users from bypassing Cloudflare by accessing your origin server di
 Every deploy applies the network policies from `kubernetes/network-policies/` to the project namespace. Pods of the project accept incoming connections only from:
 
 - pods in the same namespace,
-- the ingress controller (pods `app.kubernetes.io/name: rke2-ingress-nginx` in `kube-system`), so all Ingresses of the project and cert-manager HTTP-01 challenges keep working,
+- the ingress controller (pods `app.kubernetes.io/name: rke2-ingress-nginx` in `kube-system`), only on the ports used by the Ingresses of the project: `8080` (webserver), `15672` (RabbitMQ management) and `8089` (cert-manager HTTP-01 solvers),
 - Prometheus (pods `app.kubernetes.io/name: prometheus` in `monitoring`), so metrics exporters can be scraped,
 - the node the pod is running on (kubelet probes are always allowed by Kubernetes).
 
-All other incoming traffic is denied, including traffic from namespaces of other projects. Outgoing traffic is not restricted.
+All other incoming traffic is denied, including direct connections from namespaces of other projects. Outgoing traffic is not restricted.
 
-If a service from another namespace needs to connect to your project directly (not through an Ingress), allow it by adding a NetworkPolicy manifest into `app/orchestration/kubernetes/network-policies/` in your project. All manifests in this folder are applied together with the default ones:
+> [!WARNING]
+> The default policies expect the ingress controller `rke2-ingress-nginx` running in the `kube-system` namespace and Prometheus running in the `monitoring` namespace.
+> On a cluster where they run elsewhere or with different labels, the first deploy cuts the project off from the ingress controller (and from Prometheus).
+> Before deploying to such a cluster, override `allow-ingress-controller.yaml` and `allow-prometheus.yaml` by files of the same name in `app/orchestration/kubernetes/network-policies/` with selectors matching your cluster.
+
+The policies do not fully isolate the project from the other projects of the cluster. Anyone who is allowed to create an Ingress in another namespace can point it to pods of your project (e.g. through a Service of type `ExternalName`) and reach the ports opened for the ingress controller, bypassing HTTP auth and IP whitelists of your Ingresses. Internal services (Redis, Gotenberg, storefront, ...) are not reachable this way, because the ingress controller is allowed to connect only to the ports listed above. To close this path completely, disable `ExternalName` Services in the ingress controller of the cluster (`--disable-svc-external-name`).
+
+#### Custom network policies
+
+If a service from another namespace needs to connect to your project directly (not through an Ingress), or your project has an Ingress routing to a port other than those listed above, allow it by adding a NetworkPolicy manifest into `app/orchestration/kubernetes/network-policies/` in your project. All `*.yaml`, `*.yml` and `*.json` manifests in this folder are applied together with the default ones:
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -326,6 +335,14 @@ spec:
             ports:
                 -   port: 8080
 ```
+
+A file with the same name as a default policy replaces the default one.
+
+#### Removing network policies
+
+The deploy adds the label `app.kubernetes.io/managed-by: shopsys-deployment` to all policies in the folder and deletes the NetworkPolicies with this label that are no longer present in the configuration. When you remove a manifest from `app/orchestration/kubernetes/network-policies/`, the policy is deleted from the cluster by the next deploy.
+
+Do not use this label on NetworkPolicies managed outside of the project repository. A policy with this label that was created in the project namespace by `kubectl apply` from elsewhere is deleted by the next deploy.
 
 ### Notify about deployment on Slack
 
