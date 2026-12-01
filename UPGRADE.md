@@ -12,22 +12,45 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
-- health check for webserver now uses PHP-FPM `ping` endpoint instead of nginx `stub_status` ([#71](https://github.com/shopsys/deployment/pull/71))
-- update the `/health` location block in `project-nginx.conf` in your project's `app/orchestration/kubernetes/configmap/nginx.yaml` file to pass the request to PHP-FPM:
-    ```diff
-        location /health {
-    -       stub_status  on;
-            access_log   off;
-    +
-    +       include fastcgi_params;
-    +       fastcgi_read_timeout 3s;
-    +       fastcgi_param SCRIPT_FILENAME /ping;
-    +       fastcgi_param SCRIPT_NAME     /ping;
-    +       fastcgi_param REQUEST_METHOD  GET;
-    +
-    +       fastcgi_pass php-upstream;
-        }
-    ```
+- fixed liveness and readiness probes of the `webserver-php-fpm` deployment ([#71](https://github.com/shopsys/deployment/pull/71))
+    - readiness probe of the `webserver` container (`/health`) now uses PHP-FPM `ping` endpoint instead of nginx `stub_status`, so the pod receives traffic only when PHP-FPM is able to respond
+    - liveness probe of the `webserver` container now uses the new `/nginx-health` endpoint, which does not depend on PHP-FPM
+    - `php-fpm` container has a new liveness probe that checks PHP-FPM is listening on `127.0.0.1:9000`
+    - update the health check server block in `project-nginx.conf` in your project's `app/orchestration/kubernetes/configmap/nginx.yaml` file, both locations are required, otherwise the pods will not become ready:
+        ```diff
+            server {
+                listen 80;
+                root /var/www/html/web;
+
+        +       location = /nginx-health {
+        +           access_log   off;
+        +           default_type text/plain;
+        +           return 200 "ok";
+        +       }
+        +
+                location /health {
+        -           stub_status  on;
+                    access_log   off;
+        +
+        +           include fastcgi_params;
+        +           fastcgi_read_timeout 3s;
+        +           fastcgi_param SCRIPT_FILENAME /ping;
+        +           fastcgi_param SCRIPT_NAME     /ping;
+        +           fastcgi_param REQUEST_METHOD  GET;
+        +
+        +           fastcgi_pass php-upstream;
+                }
+            }
+        ```
+    - if you have your own `production-php-fpm.yaml` in `orchestration/kubernetes/configmap/`, enable the ping endpoint in the `[www]` pool, otherwise the readiness probe will fail:
+        ```diff
+            [www]
+
+            listen = 127.0.0.1:9000
+        +   ping.path = /ping
+        +   ping.response = pong
+        ```
+    - if you have your own `webserver-php-fpm.yaml` in `orchestration/kubernetes/deployments/`, apply the changes of probes, `health` port name and `preStop` hook of the `php-fpm` container manually
 
 ## Upgrade from v5.4.0 to v5.5.0
 
