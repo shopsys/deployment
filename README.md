@@ -90,6 +90,7 @@ If you want to define your custom variables see [Define custom variables](#defin
 
 | Name                         | Example                          | Description                                                                                                                 |            Scope |
 |:-----------------------------|----------------------------------|-----------------------------------------------------------------------------------------------------------------------------|-----------------:|
+| CI_REGISTRY                  | registry.gitlab.com              | Address of docker registry the images are downloaded from *2)                                                               |              All |
 | DEPLOY_REGISTER_USER         | deploy                           | Credentials for downloading docker images *1)                                                                               |              All |
 | DEPLOY_REGISTER_PASSWORD     | *******                          | Credentials for downloading docker images *1)                                                                               |              All |
 | DISPLAY_FINAL_CONFIGURATION  | _1_ OR _0_                       | Display configurations after kubernetes scripts are prepared                                                                |              All |
@@ -113,6 +114,8 @@ If you want to define your custom variables see [Define custom variables](#defin
 | MCP_IP_WHITELIST             | 203.0.113.0/24, 198.51.100.10/32 | VPN egress IP ranges allowed to access MCP; when empty, MCP access is not restricted by source IP                           | production/devel |
 
 *1) Credentials can be generated in Gitlab (Settings -> Repository -> Deploy Tokens) with `read_registry` scope only 
+
+*2) Variable is set automatically by Gitlab CI when the container registry of the project is enabled, set it manually only if the images are stored in a different registry or the deploy is run outside of Gitlab CI
 
 You can add your custom variables. *Do not forget to edit your `deploy-project.sh` file*
 
