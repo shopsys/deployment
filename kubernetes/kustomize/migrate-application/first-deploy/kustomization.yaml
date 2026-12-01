@@ -6,6 +6,7 @@ resources:
     - ../../../configmap/redis-health.yaml
     - ../../../deployments/rabbitmq.yaml
     - ../../../services/rabbitmq.yaml
+    - ../../../configmap/rabbitmq.yaml
     - ../../../deployments/gotenberg.yaml
     - ../../../services/gotenberg.yaml
     - ./migrate-application.yaml

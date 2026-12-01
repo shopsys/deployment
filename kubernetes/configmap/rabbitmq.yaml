@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+    name: rabbitmq
+data:
+    memory.conf: |
+        # Memory limit of the container is not detected by RabbitMQ, so the watermark has to be absolute.
+        # Keep it below the memory limit of the rabbitmq container with a reserve for the exec probes.
+        vm_memory_high_watermark.absolute = 300MiB

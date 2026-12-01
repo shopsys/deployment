@@ -25,11 +25,18 @@ spec:
                                             operator: In
                                             values:
                                                 - rabbitmq
+            volumes:
+                -   name: config
+                    configMap:
+                        name: rabbitmq
             containers:
                 -   name: rabbitmq
                     image: rabbitmq:4.1-management-alpine
                     ports:
                         -   name: rabbitmq
+                            containerPort: 5672
+                            protocol: TCP
+                        -   name: rabbitmq-management
                             containerPort: 15672
                             protocol: TCP
                         -   name: exporter
@@ -43,9 +50,34 @@ spec:
                     resources:
                         requests:
                             cpu: "20m"
+                            memory: "256Mi"
+                        limits:
+                            memory: "512Mi"
+                    startupProbe:
+                        exec:
+                            command: [ "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping" ]
+                        periodSeconds: 10
+                        timeoutSeconds: 15
+                        failureThreshold: 30
+                    livenessProbe:
+                        exec:
+                            command: [ "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping" ]
+                        periodSeconds: 30
+                        timeoutSeconds: 15
+                        failureThreshold: 5
+                    readinessProbe:
+                        exec:
+                            command: [ "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "check_running" ]
+                        periodSeconds: 10
+                        timeoutSeconds: 10
+                        failureThreshold: 3
                     volumeMounts:
                         -   name: rabbitmq-data
                             mountPath: /var/lib/rabbitmq
+                        -   name: config
+                            mountPath: /etc/rabbitmq/conf.d/20-memory.conf
+                            subPath: memory.conf
+            terminationGracePeriodSeconds: 90
             imagePullSecrets:
                 -   name: dockerregistry
     volumeClaimTemplates:
