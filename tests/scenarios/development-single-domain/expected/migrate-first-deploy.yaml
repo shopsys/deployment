@@ -16,6 +16,17 @@ metadata:
 ---
 apiVersion: v1
 data:
+  memory.conf: |
+    # Memory limit of the container is not detected by RabbitMQ, so the watermark has to be absolute.
+    # Keep it below the memory limit of the rabbitmq container with a reserve for the exec probes.
+    vm_memory_high_watermark.absolute = 300MiB
+kind: ConfigMap
+metadata:
+  name: rabbitmq
+  namespace: myproject-dev
+---
+apiVersion: v1
+data:
   redis.conf: |
     tcp-keepalive 30
     timeout 60
@@ -272,17 +283,13 @@ spec:
         - name: RABBITMQ_DEFAULT_PASS
           value: rabbitmq-password
         image: rabbitmq:4.1-management-alpine
-        lifecycle:
-          preStop:
-            exec:
-              command:
-              - sh
-              - -c
-              - rabbitmqctl stop_app && sleep 5
         livenessProbe:
           exec:
             command:
+            - su-exec
+            - rabbitmq
             - rabbitmq-diagnostics
+            - -q
             - ping
           failureThreshold: 5
           periodSeconds: 30
@@ -301,6 +308,8 @@ spec:
         readinessProbe:
           exec:
             command:
+            - su-exec
+            - rabbitmq
             - rabbitmq-diagnostics
             - -q
             - check_running
@@ -316,20 +325,27 @@ spec:
         startupProbe:
           exec:
             command:
+            - su-exec
+            - rabbitmq
             - rabbitmq-diagnostics
+            - -q
             - ping
           failureThreshold: 30
           periodSeconds: 10
+          timeoutSeconds: 15
         volumeMounts:
         - mountPath: /var/lib/rabbitmq
           name: rabbitmq-data
+        - mountPath: /etc/rabbitmq/conf.d/20-memory.conf
+          name: config
+          subPath: memory.conf
       imagePullSecrets:
       - name: dockerregistry
       terminationGracePeriodSeconds: 90
-  updateStrategy:
-    rollingUpdate:
-      partition: 0
-    type: RollingUpdate
+      volumes:
+      - configMap:
+          name: rabbitmq
+        name: config
   volumeClaimTemplates:
   - metadata:
       name: rabbitmq-data
