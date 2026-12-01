@@ -603,14 +603,13 @@ metadata:
   name: storefront
   namespace: shop-production
 spec:
-  replicas: 1
   selector:
     matchLabels:
       app: storefront
   strategy:
     rollingUpdate:
       maxSurge: 50%
-      maxUnavailable: 0
+      maxUnavailable: 25%
     type: RollingUpdate
   template:
     metadata:
@@ -698,7 +697,6 @@ metadata:
   namespace: shop-production
 spec:
   progressDeadlineSeconds: 1500
-  replicas: 1
   selector:
     matchLabels:
       app: webserver-php-fpm
@@ -982,8 +980,8 @@ spec:
         type: Percent
         value: 50
       selectPolicy: Max
-      stabilizationWindowSeconds: 60
-  maxReplicas: 4
+      stabilizationWindowSeconds: 0
+  maxReplicas: 5
   metrics:
   - resource:
       name: cpu
@@ -991,7 +989,7 @@ spec:
         averageUtilization: 120
         type: Utilization
     type: Resource
-  minReplicas: 3
+  minReplicas: 4
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
@@ -1023,7 +1021,7 @@ spec:
         type: Percent
         value: 50
       selectPolicy: Max
-      stabilizationWindowSeconds: 60
+      stabilizationWindowSeconds: 0
   maxReplicas: 8
   metrics:
   - containerResource:

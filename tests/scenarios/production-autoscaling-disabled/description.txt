@@ -1,0 +1,1 @@
+Production deployment with autoscaling disabled (no autoscalers, replicas kept in deployments)

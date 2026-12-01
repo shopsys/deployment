@@ -8,10 +8,12 @@ export RUNNING_PRODUCTION=1
 export USING_CLOUDFLARE=1
 export CLOUDFLARE_IPS="103.21.244.0/22,103.22.200.0/22,104.16.0.0/13"
 
+# covers both thresholds of rolling update strategy: 6 and more replicas for php-fpm, 4 to 5 replicas for storefront
+# (strategy for less than 4 replicas is covered by the other scenarios)
 MIN_PHP_FPM_REPLICAS=6
 MAX_PHP_FPM_REPLICAS=8
-MIN_STOREFRONT_REPLICAS=3
-MAX_STOREFRONT_REPLICAS=4
+MIN_STOREFRONT_REPLICAS=4
+MAX_STOREFRONT_REPLICAS=5
 
 declare -A CRON_INSTANCES=(
     ["cron"]='*/5 * * * *'
