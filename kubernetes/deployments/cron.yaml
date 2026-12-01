@@ -5,7 +5,8 @@ metadata:
     labels:
         app: cron
 spec:
-    progressDeadlineSeconds: 1500
+    # has to be higher than terminationGracePeriodSeconds, new pod is not created until the old one is terminated
+    progressDeadlineSeconds: 3600
     replicas: 1
     strategy:
         type: Recreate
