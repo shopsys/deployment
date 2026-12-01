@@ -30,7 +30,7 @@ Merge configurations (prepare Kubernetes manifests):
 
 Check if deployment configuration is valid:
 ```bash
-kubectl apply --dry-run=client -f kubernetes/namespace.yaml
+kubectl apply --dry-run=client -f kubernetes/services/redis.yaml
 ```
 
 View generated Kubernetes configurations:
