@@ -1,0 +1,39 @@
+# Allows the ingress controller to reach the backends of the project's Ingresses:
+#   8080  - webserver (main and MCP Ingresses)
+#   15672 - RabbitMQ management
+#   8089  - cert-manager HTTP-01 solvers
+# The selector matches all ingress-nginx instances in kube-system (including the
+# Cloudflare one).
+# The ports are restricted on purpose. An Ingress of another namespace can be pointed
+# to pods of this project (e.g. through an ExternalName Service), so the ingress
+# controller must not reach the internal services (Redis, Gotenberg, storefront, ...).
+# The ports listed here stay reachable that way, this policy does not isolate them
+# from the other projects of the cluster.
+# If the project has an Ingress routing to another port, allow the port by an
+# additional NetworkPolicy in orchestration/kubernetes/network-policies/.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress-controller
+  namespace: "myproject-dev"
+  labels:
+    app.kubernetes.io/managed-by: shopsys-deployment
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: rke2-ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 8080
+        - protocol: TCP
+          port: 15672
+        - protocol: TCP
+          port: 8089

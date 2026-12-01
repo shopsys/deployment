@@ -181,6 +181,7 @@ build_outputs() {
     cp "${config_path}/horizontalPodAutoscaler.yaml" "${output_dir}/" 2>/dev/null || true
     cp "${config_path}/horizontalStorefrontAutoscaler.yaml" "${output_dir}/" 2>/dev/null || true
     cp "${config_path}/namespace.yaml" "${output_dir}/" 2>/dev/null || true
+    cp -R "${config_path}/network-policies" "${output_dir}/" 2>/dev/null || true
 
     echo "$output_dir"
 }
@@ -241,6 +242,11 @@ run_scenario() {
 
         # Run the scenario's deploy-project.sh
         bash "${scenario_dir}/deploy-project.sh" generate
+
+        # The deploy labels the network policies right before applying them (deploy.sh),
+        # do the same here so the expected files match what is applied to the cluster
+        source "${PROJECT_ROOT}/deploy/functions.sh"
+        label_network_policies
     )
 
     # Build kustomize outputs

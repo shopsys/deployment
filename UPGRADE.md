@@ -10,6 +10,18 @@
 2. Run `composer update shopsys/deployment`
 3. Check files in mentioned pull requests and if you have any of them extended in your project, apply changes manually
 
+## Upgrade from v5.5.0 to v5.6.0
+
+- added network policies isolating the project namespace, see [Network policies](./README.md#network-policies) ([#85](https://github.com/shopsys/deployment/pull/85))
+  - prerequisite: the default policies expect the ingress controller `rke2-ingress-nginx` in the `kube-system` namespace and Prometheus in the `monitoring` namespace
+    - on a cluster where they run elsewhere or with different labels, you have to override `allow-ingress-controller.yaml` and `allow-prometheus.yaml` in `orchestration/kubernetes/network-policies/` with selectors matching your cluster BEFORE the upgrade, otherwise the first deploy cuts the running project off from the ingress controller
+  - incoming connections from other namespaces are now denied, except from the ingress controller and Prometheus
+  - the ingress controller is allowed to connect only to ports `8080` (webserver), `15672` (RabbitMQ management) and `8089` (cert-manager HTTP-01 solvers)
+    - if your project has an Ingress routing to another port, allow the port by a NetworkPolicy in `orchestration/kubernetes/network-policies/` before the upgrade
+  - if any service from another namespace connects to your project directly (not through an Ingress), allow it by a NetworkPolicy in `orchestration/kubernetes/network-policies/`
+  - the Kubernetes user used for the deploy has to be allowed to manage `networkpolicies` (`get`, `list`, `create`, `patch` and `delete`) in the project namespace
+  - all applied policies get the label `app.kubernetes.io/managed-by: shopsys-deployment` and NetworkPolicies with this label that are not present in the configuration are deleted from the project namespace during the deploy
+
 ## Upgrade from v5.4.0 to v5.5.0
 
 - upgraded nginx to version 1.31 to resolve HTTP/2 vulnerabilities CVE-2026-123007 and CVE-2026-123633 ([#87](https://github.com/shopsys/deployment/pull/87))

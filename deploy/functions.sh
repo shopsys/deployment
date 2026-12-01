@@ -47,6 +47,34 @@ function runCommand() {
     fi
 }
 
+# Label shared by all NetworkPolicies managed by the deploy. Policies with this label
+# that are no longer present in the configuration are deleted during the deploy.
+NETWORK_POLICIES_LABEL_KEY="app.kubernetes.io/managed-by"
+NETWORK_POLICIES_LABEL_VALUE="shopsys-deployment"
+
+# Adds the shared label to every manifest in the network-policies directory (the default
+# ones and the ones added by the project), because "kubectl apply --prune -l" applies
+# and prunes only objects with the given label.
+function label_network_policies() {
+    local NETWORK_POLICIES_PATH="${CONFIGURATION_TARGET_PATH}/network-policies"
+    local FILE
+    local OUTPUT_FORMAT
+
+    for FILE in "${NETWORK_POLICIES_PATH}"/*.yaml "${NETWORK_POLICIES_PATH}"/*.yml "${NETWORK_POLICIES_PATH}"/*.json; do
+        if [ ! -f "${FILE}" ]; then
+            continue
+        fi
+
+        OUTPUT_FORMAT="yaml"
+        if [[ "${FILE}" == *.json ]]; then
+            OUTPUT_FORMAT="json"
+        fi
+
+        KEY="${NETWORK_POLICIES_LABEL_KEY}" VALUE="${NETWORK_POLICIES_LABEL_VALUE}" \
+            yq e -i -o="${OUTPUT_FORMAT}" '(select(.kind != null) | .metadata.labels[strenv(KEY)]) = strenv(VALUE)' "${FILE}" || return 1
+    done
+}
+
 function merge_configuration() {
     BASE_SCRIPT_PATH="${BASE_PATH}/vendor/shopsys/deployment/kubernetes"
     BASE_DEPLOYMENT_PATH="${BASE_PATH}/vendor/shopsys/deployment/deploy"
