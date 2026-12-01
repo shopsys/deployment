@@ -16,7 +16,9 @@
     - readiness probe of the `webserver` container (`/health`) now uses PHP-FPM `ping` endpoint instead of nginx `stub_status`, so the pod receives traffic only when PHP-FPM is able to respond
     - liveness probe of the `webserver` container now uses the new `/nginx-health` endpoint, which does not depend on PHP-FPM
     - `php-fpm` container has a new liveness probe that checks PHP-FPM is listening on `127.0.0.1:9000`
-    - update the health check server block in `project-nginx.conf` in your project's `app/orchestration/kubernetes/configmap/nginx.yaml` file, both locations are required, otherwise the pods will not become ready:
+    - **BC break**: update the health check server block in `project-nginx.conf` in your project's `app/orchestration/kubernetes/configmap/nginx.yaml` file before deploying, both locations are required:
+        - without the `/nginx-health` location the liveness probe gets `404`, so the deployment is rolled out successfully (pods become ready), but the `webserver` container is then restarted repeatedly in all pods (for the first time approximately 90 seconds after its start)
+        - without the change of the `/health` location the readiness probe keeps passing on nginx `stub_status` and does not reflect the state of PHP-FPM
         ```diff
             server {
                 listen 80;
