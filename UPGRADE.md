@@ -15,6 +15,7 @@
 - added support for TTFB monitoring via Prometheus Probe objects ([#70](https://github.com/shopsys/deployment/pull/70))
     - in your `deploy-project.sh` add `source "${DEPLOY_TARGET_PATH}/parts/probes.sh"` right before the `source` of `deploy.sh` (which is always last)
     - to enable probes, declare the `TTFB_PROBES` associative array in `deploy-project.sh` — see [README](README.md#enable-ttfb-monitoring-prometheus-probe) for configuration detail
+    - every deployment now deletes `Probe` objects labeled as managed by this package that are no longer configured in `TTFB_PROBES`; the step is skipped when the cluster does not have the `Probe` CRD or the deploying account is not allowed to delete probes
 
 ## Upgrade from v5.4.0 to v5.5.0
 
