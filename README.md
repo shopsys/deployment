@@ -260,7 +260,7 @@ Time to first byte of selected pages can be measured by [Prometheus Operator](ht
 
 The cluster has to meet these prerequisites (the values are fixed in `kubernetes/manifest-templates/probe.template.yaml`, override the template in `orchestration/kubernetes/manifest-templates/` if your cluster differs):
 
-- Prometheus Operator with the `Probe` CRD (`monitoring.coreos.com/v1`) supporting the `spec.scrapeClass` field (operator newer than v0.73.0), and Prometheus configured to select `Probe` objects from the project namespace
+- Prometheus Operator with the `Probe` CRD (`monitoring.coreos.com/v1`) supporting the `spec.scrapeClass` field (Prometheus Operator v0.72.0 or newer), and Prometheus configured to select `Probe` objects from the project namespace
 - blackbox exporter reachable at `prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115`
 - module `http_ttfb` defined in the blackbox exporter configuration
 - scrape class `ttfb` defined in the `Prometheus` resource
