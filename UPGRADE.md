@@ -13,6 +13,17 @@
 ## Upgrade from v5.5.0 to v5.6.0
 
 - removed GCloud-specific docker registry secret creation ([#77](https://github.com/shopsys/deployment/pull/77))
+    - **BC break**: variables `GCLOUD_DEPLOY`, `GCLOUD_CONTAINER_REGISTRY_EMAIL` and `GCLOUD_CONTAINER_REGISTRY_ACCOUNT` are no longer supported
+        - the `dockerregistry` secret is now always created from `CI_REGISTRY`, `DEPLOY_REGISTER_USER` and `DEPLOY_REGISTER_PASSWORD` variables, the secret for `eu.gcr.io` is no longer created
+        - deploy script fails right at the beginning when `GCLOUD_DEPLOY` is set to `true`, remove all three variables from your project
+    - if your project pulls images from Google Container Registry or Artifact Registry, set these variables instead:
+        - `CI_REGISTRY` to the host of your registry (e.g. `eu.gcr.io` or `europe-west3-docker.pkg.dev`)
+            - `CI_REGISTRY` is predefined by GitLab CI, so set it only for the deploy job if other jobs of your pipeline use the GitLab registry
+        - `DEPLOY_REGISTER_USER` to `_json_key_base64`
+        - `DEPLOY_REGISTER_PASSWORD` to the base64-encoded content of the service account key file on a single line (e.g. `base64 -w 0 key.json`)
+            - do not use the `_json_key` user with the plain JSON key, the value is not quoted in the deploy script and a value with spaces or quotes breaks the creation of the secret
+    - `CI_REGISTRY` variable is now required, deploy script fails right at the beginning when it is not set
+        - the variable is set automatically in GitLab CI when the container registry of the project is enabled, set it manually if you run the deploy from elsewhere
 - added startup probe and changed timing of liveness and readiness probes of the `storefront` deployment ([#76](https://github.com/shopsys/deployment/pull/76))
     - the `storefront` container has a new startup probe (`/api/health`, every 2 seconds, timeout 2 seconds, 60 attempts), so the storefront has up to 120 seconds to start before the container is restarted (it was about 45 seconds before)
         - liveness and readiness probes are not run until the startup probe succeeds, so `initialDelaySeconds` was removed from both of them
