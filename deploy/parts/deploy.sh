@@ -77,14 +77,19 @@ else
     fi
 fi
 
-DEPLOYED_CRON_POD=$(kubectl get pods --namespace=${PROJECT_NAME} --field-selector=status.phase=Running -l app=cron -o=jsonpath='{.items[?(@.status.containerStatuses[0].state.running)].metadata.name}') || true
+# has to be higher than terminationGracePeriodSeconds of cron pod (3000s)
+CRON_POD_DELETE_TIMEOUT="3300s"
 
-if [[ -n ${DEPLOYED_CRON_POD} ]]; then
-    echo -n "Lock crons to prevent run next iteration "
-    runCommand "ERROR" "kubectl exec -t --namespace=${PROJECT_NAME} ${DEPLOYED_CRON_POD} -- bash -c \"./phing -S cron-lock > /dev/null 2>&1 & disown\""
+# finished pods (e.g. evicted ones) are not deleted when the deployment is scaled down, so they must not be waited for
+CRON_POD_NOT_FINISHED_SELECTOR="status.phase!=Succeeded,status.phase!=Failed"
 
+if kubectl get deployment/cron --namespace="${PROJECT_NAME}" >/dev/null 2>&1; then
+    echo -n "Stop cron "
+    runCommand "ERROR" "kubectl scale deployment/cron --namespace=${PROJECT_NAME} --replicas=0"
+
+    # "kubectl rollout status" does not wait for terminating pods, so wait for the pod to be really deleted
     echo -n "Waiting until all cron instances are done "
-    runCommand "ERROR" "kubectl exec --namespace=${PROJECT_NAME} ${DEPLOYED_CRON_POD} -- ./phing -S cron-watch"
+    runCommand "ERROR" "kubectl wait --for=delete pod -l app=cron --field-selector=${CRON_POD_NOT_FINISHED_SELECTOR} --namespace=${PROJECT_NAME} --timeout=${CRON_POD_DELETE_TIMEOUT}"
 fi
 
 echo "Migrate Application (database migrations, elasticsearch migrations, ...):"
@@ -129,8 +134,11 @@ done
 if [ ${MIGRATION_COMPLETE_EXIT_CODE} -eq 1 ]; then
     echo -e "[${RED}ERROR${NO_COLOR}]"
 
+    echo -n "Waiting until previous cron container is deleted "
+    runCommand "SKIP" "kubectl wait --for=delete pod -l app=cron --field-selector=${CRON_POD_NOT_FINISHED_SELECTOR} --namespace=${PROJECT_NAME} --timeout=${CRON_POD_DELETE_TIMEOUT}"
+
     echo -n "Restore previous cron container "
-    runCommand "SKIP" "kubectl delete pod --namespace=${PROJECT_NAME} ${DEPLOYED_CRON_POD}"
+    runCommand "SKIP" "kubectl scale deployment/cron --namespace=${PROJECT_NAME} --replicas=1"
 
     RUNNING_WEBSERVER_PHP_FPM_POD=$(kubectl get pods --namespace=${PROJECT_NAME} --field-selector=status.phase=Running -l app=webserver-php-fpm -o=jsonpath='{.items[0].metadata.name}')
 
@@ -151,9 +159,6 @@ else
     kubectl logs job/migrate-application --namespace=${PROJECT_NAME}
     echo -e "section_end:`date +%s`:migrate_application_logs_section\r\e[0K"
     echo ""
-
-    echo -n "Deploy new cron container "
-    runCommand "ERROR" "kustomize build --load-restrictor LoadRestrictionsNone \"${CONFIGURATION_TARGET_PATH}/kustomize/cron\" | kubectl apply -f -"
 fi
 
 echo "Deploy new Webserver and PHP-FPM container:"

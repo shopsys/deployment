@@ -5,13 +5,11 @@ metadata:
     labels:
         app: cron
 spec:
-    progressDeadlineSeconds: 1500
+    # has to be higher than terminationGracePeriodSeconds, new pod is not created until the old one is terminated
+    progressDeadlineSeconds: 3600
     replicas: 1
     strategy:
-        rollingUpdate:
-            maxSurge: 1
-            maxUnavailable: 0
-        type: RollingUpdate
+        type: Recreate
     selector:
         matchLabels:
             app: cron
@@ -25,6 +23,7 @@ spec:
             labels:
                 app: cron
         spec:
+            terminationGracePeriodSeconds: 3000
             tolerations:
                 -   key: "workload"
                     operator: "Equal"
@@ -38,8 +37,7 @@ spec:
                                 matchExpressions:
                                     -   key: workload
                                         operator: In
-                                        values:
-                                            - background
+                                        values: ["background"]
             volumes:
                 -   name: domains-urls
                     configMap:
@@ -61,14 +59,47 @@ spec:
                         runAsUser: 0
                     imagePullPolicy: IfNotPresent
                     workingDir: /var/www/html
-                    command: ["/bin/sh","-c"]
-                    args: ["cd /var/www/html && ./phing warmup > /dev/null && rm -rf /tmp/log-pipe && mkfifo /tmp/log-pipe && chmod 666 /tmp/log-pipe && crontab -u root /var/spool/cron/template && { crond || cron; } && stdbuf -o0 tail -n +1 -f /tmp/log-pipe"]
+                    command: ["/bin/sh","-lc"]
+                    args:
+                        - |
+                            set -e
+
+                            # stop signal received before cron daemon is started (e.g. during warmup) would be ignored by PID 1 without a handler
+                            trap 'exit 0' TERM QUIT
+
+                            ./phing warmup > /dev/null
+
+                            # FIFO for logs
+                            rm -f /tmp/log-pipe
+                            mkfifo /tmp/log-pipe
+                            chmod 666 /tmp/log-pipe
+
+                            # crontab
+                            crontab -u root /var/spool/cron/template
+
+                            # forward logs from FIFO to stdout on background
+                            stdbuf -o0 tail -n +1 -f /tmp/log-pipe &
+
+                            # shell stays PID 1 and stops cron daemon on stop signal (cron daemon running as PID 1 ignores it)
+                            # SIGQUIT is handled as well, because it is the stop signal of PHP-FPM based images
+                            if command -v crond >/dev/null 2>&1; then
+                                crond -f &
+                            else
+                                cron -f &
+                            fi
+                            CROND_PID=$!
+
+                            trap 'kill $CROND_PID; exit 0' TERM QUIT
+                            wait $CROND_PID
                     lifecycle:
                         preStop:
                             exec:
                                 command:
-                                    - sleep
-                                    - '5'
+                                    - /bin/sh
+                                    - -lc
+                                    - |
+                                        ( ./bin/console deploy:cron:lock > /tmp/cron-lock.log 2>&1 || true ) &
+                                        ./bin/console deploy:cron:watch || true
                     volumeMounts:
                         -   name: domains-urls
                             mountPath: /var/www/html/{{DOMAINS_URLS_FILEPATH}}
