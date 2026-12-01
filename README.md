@@ -202,11 +202,31 @@ Add new variable to `deploy-project.sh` and specify your redis version
   ...
 ```
 
-### Enable Horizontal pod autoscaling
+### Horizontal pod autoscaling
 
-Add new variables to `deploy-project.sh` to enable pod autoscaling:
+Horizontal pod autoscaling of `webserver-php-fpm` and `storefront` deployments is enabled by default.
+Autoscalers (`horizontalPodAutoscaler.yaml` and `horizontalStorefrontAutoscaler.yaml`) are added to `kustomize/webserver` and deployed together with the deployments.
 
-- Enable this functionality:
+- Number of replicas can be adjusted by these variables in `deploy-project.sh`:
+
+  | Variable                  | Default |
+  |:--------------------------|--------:|
+  | `MIN_PHP_FPM_REPLICAS`    |       2 |
+  | `MAX_PHP_FPM_REPLICAS`    |       3 |
+  | `MIN_STOREFRONT_REPLICAS` |       2 |
+  | `MAX_STOREFRONT_REPLICAS` |       3 |
+
+  - when `RUNNING_PRODUCTION` is set to `0` or `DOWNSCALE_RESOURCE` is set to `1`, these variables are ignored and both deployments always run in exactly 2 replicas
+- When autoscaling is enabled, `replicas` are removed from both deployments, because the number of replicas is managed by the autoscalers
+- Rolling update strategy of both deployments depends on the minimal number of replicas:
+
+  | Minimal replicas | `maxSurge` | `maxUnavailable` |
+  |:-----------------|-----------:|-----------------:|
+  | less than 4      |        50% |                0 |
+  | 4 or 5           |        50% |              25% |
+  | 6 and more       |        25% |              25% |
+
+- You can disable autoscaling by setting `ENABLE_AUTOSCALING=false` in `deploy-project.sh`:
   ```diff
   ...
   function deploy() {
@@ -215,14 +235,10 @@ Add new variables to `deploy-project.sh` to enable pod autoscaling:
           ...
       )
     
-  +   ENABLE_AUTOSCALING=true
+  +   ENABLE_AUTOSCALING=false
   ...
   ```
-- If you need more replicas, then you can adjust those variables (default values are set to 2):
-  - `MIN_PHP_FPM_REPLICAS`
-  - `MAX_PHP_FPM_REPLICAS`
-  - `MIN_STOREFRONT_REPLICAS`
-  - `MAX_STOREFRONT_REPLICAS`
+  - no autoscaler is deployed, autoscalers existing in the namespace are deleted during the deploy and both deployments run in the number of replicas defined in their manifests (1 by default)
 
 ### How to launch only some domains
   Add to `deploy-project.sh` new array `FORCE_HTTP_AUTH_IN_PRODUCTION` with domains which should be not accessible without HTTP auth:

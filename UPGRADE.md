@@ -12,6 +12,31 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
+- define autoscaling behavior with rolling update strategy ([#78](https://github.com/shopsys/deployment/pull/78))
+    - **BC break**: horizontal pod autoscaling of `webserver-php-fpm` and `storefront` deployments is now enabled by default (`ENABLE_AUTOSCALING` was `false` when not set)
+        - default values are `2` for `MIN_PHP_FPM_REPLICAS` and `MIN_STOREFRONT_REPLICAS` and `3` for `MAX_PHP_FPM_REPLICAS` and `MAX_STOREFRONT_REPLICAS`
+        - when `RUNNING_PRODUCTION` is set to `0` or `DOWNSCALE_RESOURCE` is set to `1`, these variables are ignored and both deployments always run in exactly 2 replicas
+        - projects that did not set `ENABLE_AUTOSCALING` ran a single pod of PHP-FPM and a single pod of storefront, after the upgrade they run at least 2 pods of each on all environments, so check the capacity of your clusters (especially of the devel one)
+        - to keep the previous behavior, set `ENABLE_AUTOSCALING=false` in your `deploy-project.sh`
+            - no autoscaler is deployed then, autoscalers existing in the namespace are deleted during the deploy and both deployments run in the number of replicas defined in their manifests
+        - variable `ENABLE_AUTOSCALING` is no longer required by the deploy script, you can remove `ENABLE_AUTOSCALING=true` from your `deploy-project.sh`
+    - autoscalers are now part of `kustomize/webserver`, so they are applied together with the deployments and they are no longer deleted before each deploy and created again after it
+        - `horizontalPodAutoscaler.yaml` and `horizontalStorefrontAutoscaler.yaml` are added to resources of `kustomize/webserver/kustomization.yaml` by `deploy/parts/autoscaling.sh`, do not add them to your own `kustomization.yaml`
+    - when autoscaling is enabled, `replicas` are removed from `webserver-php-fpm` and `storefront` deployments (including the ones overridden in your `orchestration/kubernetes/deployments/`), because the number of replicas is managed by the autoscalers and it must not be reset on every deploy
+        - the first deploy after the upgrade of a project with autoscaling already enabled scales both deployments down to 1 replica for the last time (the same thing happened on every deploy until now), because removing `replicas` from the applied manifest resets it to the default value; the autoscalers scale the deployments back up right after that
+        - to avoid it, either run the first deploy outside of peak hours, or remove `replicas` from the last applied configuration of both deployments before the first deploy (this step does not change the number of pods):
+            ```sh
+            kubectl apply edit-last-applied deployment/webserver-php-fpm --namespace=<your-namespace>
+            kubectl apply edit-last-applied deployment/storefront --namespace=<your-namespace>
+            ```
+        - the same one-time scale down happens on the first deploy after you switch `ENABLE_AUTOSCALING` from `false` to `true`
+        - see [Migrating Deployments and StatefulSets to horizontal autoscaling](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/#migrating-deployments-and-statefulsets-to-horizontal-autoscaling) for more information
+    - autoscalers have a new `behavior` section
+        - scale up is not delayed (stabilization window is 0 seconds) and it adds at most 2 pods or 50 % of pods (whichever is higher) per minute
+        - scale down uses a stabilization window of 600 seconds and it removes at most 1 pod or 30 % of pods (whichever is higher) per minute
+    - `storefront` deployment has now an explicit rolling update strategy and `maxSurge` of `webserver-php-fpm` deployment was changed from `1` to `50%`
+        - with autoscaling enabled, the strategy of both deployments depends on the minimal number of replicas: `maxSurge: 50%` and `maxUnavailable: 0` for less than 4 replicas, `maxUnavailable: 25%` for 4 and more replicas and also `maxSurge: 25%` for 6 and more replicas
+    - if you have your own `horizontalPodAutoscaler.yaml`, `horizontalStorefrontAutoscaler.yaml`, `webserver-php-fpm.yaml` or `storefront.yaml` in `orchestration/kubernetes/`, apply these changes manually
 - removed GCloud-specific docker registry secret creation ([#77](https://github.com/shopsys/deployment/pull/77))
     - **BC break**: variables `GCLOUD_DEPLOY`, `GCLOUD_CONTAINER_REGISTRY_EMAIL` and `GCLOUD_CONTAINER_REGISTRY_ACCOUNT` are no longer supported
         - the `dockerregistry` secret is now always created from `CI_REGISTRY`, `DEPLOY_REGISTER_USER` and `DEPLOY_REGISTER_PASSWORD` variables, the secret for `eu.gcr.io` is no longer created
