@@ -172,11 +172,6 @@ build_outputs() {
         fi
     done
 
-    # Build cron kustomize output
-    if [ -d "${config_path}/kustomize/cron" ]; then
-        build_kustomize "${config_path}/kustomize/cron" "${output_dir}/cron.yaml" || true
-    fi
-
     # Copy individual files that aren't built by kustomize
     cp "${config_path}/horizontalPodAutoscaler.yaml" "${output_dir}/" 2>/dev/null || true
     cp "${config_path}/horizontalStorefrontAutoscaler.yaml" "${output_dir}/" 2>/dev/null || true
