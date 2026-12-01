@@ -448,7 +448,7 @@ metadata:
   name: cron
   namespace: myproject-production
 spec:
-  progressDeadlineSeconds: 1500
+  progressDeadlineSeconds: 3600
   replicas: 1
   selector:
     matchLabels:
@@ -479,11 +479,32 @@ spec:
       containers:
       - args:
         - |
+          set -e
+
           ./phing warmup > /dev/null
-          # FIFO for logs rm -f /tmp/log-pipe && mkfifo /tmp/log-pipe && chmod 666 /tmp/log-pipe
-          # crontab crontab -u root /var/spool/cron/template
-          # run on backround stdbuf -o0 tail -n +1 -f /tmp/log-pipe &
-          exec crond -f || exec cron -f
+
+          # FIFO for logs
+          rm -f /tmp/log-pipe
+          mkfifo /tmp/log-pipe
+          chmod 666 /tmp/log-pipe
+
+          # crontab
+          crontab -u root /var/spool/cron/template
+
+          # forward logs from FIFO to stdout on background
+          stdbuf -o0 tail -n +1 -f /tmp/log-pipe &
+
+          # shell stays PID 1 and stops cron daemon on stop signal (cron daemon running as PID 1 ignores it)
+          # SIGQUIT is handled as well, because it is the stop signal of PHP-FPM based images
+          if command -v crond >/dev/null 2>&1; then
+              crond -f &
+          else
+              cron -f &
+          fi
+          CROND_PID=$!
+
+          trap 'kill $CROND_PID; exit 0' TERM QUIT
+          wait $CROND_PID
         command:
         - /bin/sh
         - -lc
