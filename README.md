@@ -273,8 +273,9 @@ A probe with an invalid type is skipped with a warning.
 Types must be unique regardless of letter case (`Detail` and `detail` would both create `ttfb-detail`), otherwise the deployment fails while the manifests are being prepared.
 The type is used as-is for the `type` label of the measured metrics, the `Probe` object is named `ttfb-<lowercased type>` (e.g. `ttfb-pre-list`).
 
-Probes are generated only for production. If the domain is behind
-HTTP auth, `HTTP_AUTH_CREDENTIALS` is automatically embedded into the probe URL.
+If the domain is behind HTTP auth (`RUNNING_PRODUCTION` is not `1` or the domain is listed in `FORCE_HTTP_AUTH_IN_PRODUCTION`), `HTTP_AUTH_CREDENTIALS` (in the `username:password` format) is automatically URL-encoded and embedded into the probe URL.
+Be aware that the credentials are then stored in plain text in the `Probe` object and in the generated Prometheus configuration (and they are printed to the job log with `DISPLAY_FINAL_CONFIGURATION=1`), so anyone who can read `Probe` objects in the namespace or access the Prometheus UI can see them.
+When HTTP auth is active and `HTTP_AUTH_CREDENTIALS` is not set, no probes are generated.
 
 Generated `Probe` objects are labeled with `app.kubernetes.io/managed-by: shopsys-deployment`, `app.kubernetes.io/component: ttfb-probe` and `app.kubernetes.io/name: ttfb-<lowercased type>`.
 Every deployment deletes the probes with these labels that are no longer configured, so a removed or renamed probe type (or removing `TTFB_PROBES` completely) is cleaned up from the cluster automatically.
