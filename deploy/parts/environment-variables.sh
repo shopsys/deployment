@@ -39,9 +39,9 @@ for key in "${!ENVIRONMENT_VARIABLES[@]}"; do
           }
         " "${CONFIGURATION_TARGET_PATH}/deployments/webserver-php-fpm.yaml"
 
-        # Webserver PHP-FPM warmup container
+        # Webserver PHP-FPM warmup init container (selected by name, nothing is created when the container is missing in overridden manifest)
         yq e -i "
-          .spec.template.spec.initContainers[1].env[${ITERATOR}] = {
+          (.spec.template.spec | select(has(\"initContainers\")) | .initContainers[] | select(.name == \"warmup\") | .env[${ITERATOR}]) = {
             \"name\": strenv(YQ_KEY),
             \"value\": strenv(YQ_VALUE)
           }
