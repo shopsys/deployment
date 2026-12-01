@@ -66,10 +66,12 @@ readarray -t SORTED_PROBE_TYPES < <(printf '%s\n' "${!TTFB_PROBES[@]}" | sort)
 for PROBE_TYPE in "${SORTED_PROBE_TYPES[@]}"; do
     PROBE_PATH="${TTFB_PROBES[${PROBE_TYPE}]}"
 
-    # Probe type must be a single alphanumeric word — keeps resource names
-    # predictable and avoids slug collisions (e.g. "Home Page" vs "home-page").
-    if [[ ! "${PROBE_TYPE}" =~ ^[a-zA-Z0-9]+$ ]]; then
-        echo -e "    [${YELLOW}WARN${NO_COLOR}] invalid probe type \"${PROBE_TYPE}\" (only letters and digits are allowed, no spaces or hyphens) - skipped"
+    # Probe type consists of alphanumeric words optionally joined by single
+    # hyphens (e.g. "Homepage", "Pre-list"). The type is used as-is for the
+    # "type" label, its lowercased form is a valid DNS name used in the
+    # resource name.
+    if [[ ! "${PROBE_TYPE}" =~ ^[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*$ ]] || [ ${#PROBE_TYPE} -gt 58 ]; then
+        echo -e "    [${YELLOW}WARN${NO_COLOR}] invalid probe type \"${PROBE_TYPE}\" (only letters and digits optionally separated by single hyphens are allowed, at most 58 characters) - skipped"
         continue
     fi
 

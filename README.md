@@ -263,9 +263,14 @@ type, value is the URL path (empty for root):
 + declare -A TTFB_PROBES=(
 +     ["Homepage"]="/"
 +     ["Detail"]="/some/product-path"
++     ["Pre-list"]="/some/category-path"
 + )
 + TTFB_PROBES_DOMAIN=DOMAIN_HOSTNAME_1   # optional; default DOMAIN_HOSTNAME_1
 ```
+
+The probe type may contain only letters and digits, optionally separated by single hyphens (e.g. `Homepage`, `Pre-list`), and may be at most 58 characters long.
+A probe with an invalid type is skipped with a warning.
+The type is used as-is for the `type` label of the measured metrics, the `Probe` object is named `ttfb-<lowercased type>` (e.g. `ttfb-pre-list`).
 
 Probes are generated only for production. If the domain is behind
 HTTP auth, `HTTP_AUTH_CREDENTIALS` is automatically embedded into the probe URL.
