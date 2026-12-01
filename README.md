@@ -115,12 +115,14 @@ If you want to define your custom variables see [Define custom variables](#defin
 | PHP_FPM_CPU_REQUEST          | 250m                             | CPU request of the PHP-FPM container (default: 500m) *2)                                                                    |       production |
 | STOREFRONT_CPU_REQUEST       | 250m                             | CPU request of the Storefront container (default: 500m) *2)                                                                 |       production |
 | PHP_FPM_MEMORY_REQUEST       | 1Gi                              | Memory request of the PHP-FPM container, must not exceed its 2Gi limit (default: 500Mi) *2)                                 |       production |
-| REDIS_MEMORY_REQUEST         | 2500Mi                           | Memory request of the Redis container, must not exceed its 2500Mi limit (default: 128Mi) *2)                                |       production |
+| REDIS_MEMORY_REQUEST         | 2500Mi                           | Memory request of the Redis container, must not exceed its 2500Mi limit (default: 128Mi) *2) *3)                            |       production |
 | STOREFRONT_MEMORY_REQUEST    | 1Gi                              | Memory request of the Storefront container, must not exceed its 1.5Gi limit (default: 640Mi) *2)                            |       production |
 
 *1) Credentials can be generated in Gitlab (Settings -> Repository -> Deploy Tokens) with `read_registry` scope only 
 
 *2) Applied only on production, ignored when the resources are downscaled (`RUNNING_PRODUCTION=0` or `DOWNSCALE_RESOURCE=1`)
+
+*3) Production Redis commonly holds hundreds of MB up to ~2 GB of data. With a request below the real usage, Redis is the first candidate for eviction/OOM kill under node memory pressure (and it runs without persistence, so all its data is lost). Check the real usage (`used_memory` from `redis-cli INFO memory` or the `container_memory_working_set_bytes` metric) and set `REDIS_MEMORY_REQUEST` accordingly. Every change of the value restarts Redis and empties its data.
 
 You can add your custom variables. *Do not forget to edit your `deploy-project.sh` file*
 
