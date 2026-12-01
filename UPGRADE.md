@@ -12,7 +12,34 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
-- added probes for RabbitMQ with graceful shutdown ([#75](https://github.com/shopsys/deployment/pull/75))
+- added probes and memory resources for RabbitMQ ([#75](https://github.com/shopsys/deployment/pull/75))
+    - the `rabbitmq` container has new startup, liveness and readiness probes, so the `rabbitmq` service points to the pod only after RabbitMQ is fully booted
+        - the probes run `rabbitmq-diagnostics` as the `rabbitmq` user (`su-exec rabbitmq rabbitmq-diagnostics ...`), so the Erlang cookie in the data volume is never created by `root`
+    - the `rabbitmq` container has now memory request `256Mi` and memory limit `512Mi` (there was no memory request or limit before), the request is the same on all environments
+        - RabbitMQ does not detect the memory limit of the container, so the memory high watermark is set to `300MiB` in the new `rabbitmq` configmap (`kubernetes/configmap/rabbitmq.yaml`) that is mounted as `/etc/rabbitmq/conf.d/20-memory.conf`; publishers are blocked when RabbitMQ uses more memory, instead of the container being killed
+        - if your project needs more memory for RabbitMQ, override `rabbitmq.yaml` in both `orchestration/kubernetes/deployments/` and `orchestration/kubernetes/configmap/` and raise the memory limit together with the watermark (keep a reserve of about 200 MB for the probes)
+    - the `rabbitmq` pod has `terminationGracePeriodSeconds` set to `90`
+    - fixed ports of the `rabbitmq` container, port `5672` is now named `rabbitmq` and port `15672` is named `rabbitmq-management` (port `5672` was not listed before)
+    - the first deploy after the upgrade restarts the RabbitMQ pod once, because the pod template was changed
+    - if you have your own `rabbitmq.yaml` in `orchestration/kubernetes/deployments/`, apply these changes manually, otherwise RabbitMQ runs without probes and memory limit as before
+        - if you add the memory limit, mount also the `rabbitmq` configmap with the watermark
+            ```diff
+                spec:
+            +       volumes:
+            +           -   name: config
+            +               configMap:
+            +                   name: rabbitmq
+                    containers:
+                        -   name: rabbitmq
+                            # ...
+                            volumeMounts:
+                                -   name: rabbitmq-data
+                                    mountPath: /var/lib/rabbitmq
+            +                   -   name: config
+            +                       mountPath: /etc/rabbitmq/conf.d/20-memory.conf
+            +                       subPath: memory.conf
+            ```
+    - if you have your own `kustomization.yaml` of `migrate-application` in `orchestration/kubernetes/kustomize/`, add `../../../configmap/rabbitmq.yaml` to its resources, otherwise the `rabbitmq` pod does not start because of the missing configmap
 - changed container order for Redis ([#74](https://github.com/shopsys/deployment/pull/74))
     - the `redis` container is now the first container of the `redis` deployment and the `redis-exporter` container is the second one, so `kubectl logs` and `kubectl exec` target Redis by default
     - the first deploy after the upgrade restarts the Redis pod once, because the pod template was changed
