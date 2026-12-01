@@ -80,13 +80,16 @@ fi
 # has to be higher than terminationGracePeriodSeconds of cron pod (3000s)
 CRON_POD_DELETE_TIMEOUT="3300s"
 
+# finished pods (e.g. evicted ones) are not deleted when the deployment is scaled down, so they must not be waited for
+CRON_POD_NOT_FINISHED_SELECTOR="status.phase!=Succeeded,status.phase!=Failed"
+
 if kubectl get deployment/cron --namespace="${PROJECT_NAME}" >/dev/null 2>&1; then
     echo -n "Stop cron "
     runCommand "ERROR" "kubectl scale deployment/cron --namespace=${PROJECT_NAME} --replicas=0"
 
     # "kubectl rollout status" does not wait for terminating pods, so wait for the pod to be really deleted
     echo -n "Waiting until all cron instances are done "
-    runCommand "ERROR" "kubectl wait --for=delete pod -l app=cron --namespace=${PROJECT_NAME} --timeout=${CRON_POD_DELETE_TIMEOUT}"
+    runCommand "ERROR" "kubectl wait --for=delete pod -l app=cron --field-selector=${CRON_POD_NOT_FINISHED_SELECTOR} --namespace=${PROJECT_NAME} --timeout=${CRON_POD_DELETE_TIMEOUT}"
 fi
 
 echo "Migrate Application (database migrations, elasticsearch migrations, ...):"
@@ -132,7 +135,7 @@ if [ ${MIGRATION_COMPLETE_EXIT_CODE} -eq 1 ]; then
     echo -e "[${RED}ERROR${NO_COLOR}]"
 
     echo -n "Waiting until previous cron container is deleted "
-    runCommand "SKIP" "kubectl wait --for=delete pod -l app=cron --namespace=${PROJECT_NAME} --timeout=${CRON_POD_DELETE_TIMEOUT}"
+    runCommand "SKIP" "kubectl wait --for=delete pod -l app=cron --field-selector=${CRON_POD_NOT_FINISHED_SELECTOR} --namespace=${PROJECT_NAME} --timeout=${CRON_POD_DELETE_TIMEOUT}"
 
     echo -n "Restore previous cron container "
     runCommand "SKIP" "kubectl scale deployment/cron --namespace=${PROJECT_NAME} --replicas=1"
