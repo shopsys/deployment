@@ -7,6 +7,7 @@ assertVariable "DISPLAY_FINAL_CONFIGURATION"
 assertVariable "PROJECT_NAME"
 assertVariable "DOMAIN_HOSTNAME_1"
 
+assertVariable "CI_REGISTRY"
 assertVariable "DEPLOY_REGISTER_USER"
 assertVariable "DEPLOY_REGISTER_PASSWORD"
 
@@ -14,6 +15,12 @@ assertVariable "BASIC_AUTH_PATH"
 assertVariable "ENABLE_AUTOSCALING"
 assertVariable "RUNNING_PRODUCTION"
 FIRST_DEPLOY_LOAD_DEMO_DATA=${FIRST_DEPLOY_LOAD_DEMO_DATA:-0}
+
+if [ "${GCLOUD_DEPLOY}" = "true" ]; then
+    echo "Variable GCLOUD_DEPLOY is no longer supported, docker registry secret is always created from CI_REGISTRY, DEPLOY_REGISTER_USER and DEPLOY_REGISTER_PASSWORD variables."
+    echo "See UPGRADE.md (Upgrade from v5.5.0 to v5.6.0) for more information."
+    exit 1
+fi
 
 echo "Prepare namespace to run project:"
 
