@@ -8,6 +8,11 @@ assertVariable "NAME_OF_PROJECT"
 assertVariable "CONFIGURATION_TARGET_PATH"
 assertVariable "RUNNING_PRODUCTION"
 
+# Names of the probes generated in this run. deploy.sh deletes every probe
+# managed by this package that is not listed here, so the list has to be
+# initialized even when no probe is generated at all.
+TTFB_PROBE_NAMES=()
+
 if [ "${PROJECT_ENVIRONMENT}" != "prod" ]; then
     return 0
 fi
@@ -105,12 +110,14 @@ for PROBE_TYPE in "${SORTED_PROBE_TYPES[@]}"; do
     PROBE_TYPE_LABEL="${PROBE_TYPE}" \
     yq e -i '
         .metadata.name = strenv(PROBE_NAME) |
+        .metadata.labels."app.kubernetes.io/name" = strenv(PROBE_NAME) |
         .spec.targets.staticConfig.static[0] = strenv(PROBE_URL) |
         .spec.targets.staticConfig.labels.project = strenv(PROBE_PROJECT) |
         .spec.targets.staticConfig.labels.type = strenv(PROBE_TYPE_LABEL)
     ' "${PROBE_FILE}"
 
     yq e -i ".resources += [\"../../probes/${PROBE_FILENAME}\"]" "${PROBES_KUSTOMIZATION}"
+    TTFB_PROBE_NAMES+=("ttfb-${PROBE_SLUG}")
 
     echo -e "    [${GREEN}OK${NO_COLOR}] ttfb-${PROBE_SLUG} (${PROBE_TYPE}): ${DOMAIN}${PROBE_PATH}"
 done

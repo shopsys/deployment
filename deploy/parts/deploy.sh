@@ -218,6 +218,19 @@ else
 fi
 runCommand "ERROR" "kustomize build --load-restrictor LoadRestrictionsNone  \"${CONFIGURATION_TARGET_PATH}/kustomize/webserver\" | kubectl apply -f -"
 
+# TTFB probes (see parts/probes.sh) are applied together with the webserver.
+# Delete the probes managed by this package that are no longer configured,
+# including the case when TTFB_PROBES is not set at all. Probes created by
+# other means do not have these labels and are left untouched. The step is
+# skipped on clusters without the Probe CRD.
+TTFB_PROBES_PRUNE_SELECTOR="app.kubernetes.io/managed-by=shopsys-deployment,app.kubernetes.io/component=ttfb-probe"
+if [ ${#TTFB_PROBE_NAMES[@]} -gt 0 ]; then
+    TTFB_PROBES_PRUNE_SELECTOR="${TTFB_PROBES_PRUNE_SELECTOR},app.kubernetes.io/name notin ($(IFS=,; echo "${TTFB_PROBE_NAMES[*]}"))"
+fi
+
+echo -n "    Delete TTFB probes that are no longer configured "
+runCommand "SKIP" "kubectl delete probes.monitoring.coreos.com --namespace=${PROJECT_NAME} --selector='${TTFB_PROBES_PRUNE_SELECTOR}'"
+
 if component_enabled "STOREFRONT"; then
     echo -n "    Waiting for start new PHP-FPM and Storefront container (In case of fail you need to manually check what is state of application)"
 else

@@ -2,6 +2,10 @@ apiVersion: monitoring.coreos.com/v1
 kind: Probe
 metadata:
     name: PLACEHOLDER
+    labels:
+        app.kubernetes.io/managed-by: shopsys-deployment
+        app.kubernetes.io/component: ttfb-probe
+        app.kubernetes.io/name: PLACEHOLDER
 spec:
     jobName: ttfb
     interval: 60s
