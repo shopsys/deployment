@@ -176,6 +176,12 @@ if [ $DISPLAY_FINAL_CONFIGURATION -eq "1" ]; then
     echo ""
 fi
 
+if [[ "${ENABLE_AUTOSCALING:-true}" != "true" ]]; then
+    # autoscalers are not part of the applied configuration when autoscaling is disabled and "kubectl apply" does not prune them
+    echo -n "    Delete Horizontal pod autoscalers (autoscaling is disabled) "
+    runCommand "ERROR" "kubectl delete hpa webserver-php-fpm storefront --namespace=${PROJECT_NAME} --ignore-not-found"
+fi
+
 echo -n "    Deploy Webserver and PHP-FPM container with Storefront"
 runCommand "ERROR" "kustomize build --load-restrictor LoadRestrictionsNone  \"${CONFIGURATION_TARGET_PATH}/kustomize/webserver\" | kubectl apply -f -"
 
