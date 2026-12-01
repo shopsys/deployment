@@ -14,10 +14,13 @@ declare -A CRON_INSTANCES=(
 DEFAULT_CONSUMERS=("email:email_transport:1")
 
 # TTFB probes against the default domain (DOMAIN_HOSTNAME_1 = www.example.com).
+# "Pre-list" covers a type with a hyphen and upper case letter - the "type"
+# label keeps the original form, the resource is named "ttfb-pre-list".
 declare -A TTFB_PROBES=(
     ["Homepage"]="/"
     ["Detail"]="/sample-product"
     ["Category"]="/sample-category"
+    ["Pre-list"]="/sample-pre-list"
 )
 
 case "$1" in
