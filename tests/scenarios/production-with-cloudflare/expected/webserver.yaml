@@ -87,6 +87,14 @@ data:
         listen 80;
         root /var/www/html/web;
 
+        # liveness probe of the webserver container, must not depend on PHP-FPM
+        location = /nginx-health {
+            access_log   off;
+            default_type text/plain;
+            return 200 "ok";
+        }
+
+        # readiness probe of the webserver container, passes only when PHP-FPM responds to ping
         location /health {
             access_log   off;
 
@@ -585,18 +593,17 @@ spec:
               - -lc
               - sleep 10; kill -QUIT 1 || true
         livenessProbe:
+          exec:
+            command:
+            - php
+            - -n
+            - -r
+            - 'exit(@fsockopen(''127.0.0.1'', 9000) ? 0 : 1);'
+          failureThreshold: 3
           initialDelaySeconds: 30
           periodSeconds: 10
-          tcpSocket:
-            port: 9000
-          timeoutSeconds: 2
+          timeoutSeconds: 3
         name: php-fpm
-        readinessProbe:
-          initialDelaySeconds: 2
-          periodSeconds: 5
-          tcpSocket:
-            port: 9000
-          timeoutSeconds: 2
         resources:
           limits:
             memory: 2Gi
@@ -630,7 +637,7 @@ spec:
         livenessProbe:
           failureThreshold: 6
           httpGet:
-            path: /health
+            path: /nginx-health
             port: health
           initialDelaySeconds: 30
           periodSeconds: 10
