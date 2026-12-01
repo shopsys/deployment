@@ -42,8 +42,8 @@ for key in "${!ENVIRONMENT_VARIABLES[@]}"; do
         # Webserver PHP-FPM warmup container
         yq e -i "
           .spec.template.spec.initContainers[1].env[${ITERATOR}] = {
-            \"name\": \"${key}\",
-            \"value\": \"${ENVIRONMENT_VARIABLES[$key]}\"
+            \"name\": strenv(YQ_KEY),
+            \"value\": strenv(YQ_VALUE)
           }
         " "${CONFIGURATION_TARGET_PATH}/deployments/webserver-php-fpm.yaml"
 
