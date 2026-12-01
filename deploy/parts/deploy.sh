@@ -190,8 +190,15 @@ if [ ${#TTFB_PROBE_NAMES[@]} -gt 0 ]; then
     TTFB_PROBES_PRUNE_SELECTOR="${TTFB_PROBES_PRUNE_SELECTOR},app.kubernetes.io/name notin ($(IFS=,; echo "${TTFB_PROBE_NAMES[*]}"))"
 fi
 
-echo -n "    Delete TTFB probes that are no longer configured "
-runCommand "SKIP" "kubectl delete probes.monitoring.coreos.com --namespace=${PROJECT_NAME} --selector='${TTFB_PROBES_PRUNE_SELECTOR}'"
+if [ "${TTFB_PROBES_INCOMPLETE:-0}" = "1" ]; then
+    # Some configured probe was skipped with a warning (see parts/probes.sh).
+    # Deleting now would remove a probe that is still wanted, so nothing is
+    # deleted until the configuration is fixed.
+    echo -e "    Delete TTFB probes that are no longer configured [${YELLOW}SKIP${NO_COLOR}] some TTFB probes were not generated, see the warnings above"
+else
+    echo -n "    Delete TTFB probes that are no longer configured "
+    runCommand "SKIP" "kubectl delete probes.monitoring.coreos.com --namespace=${PROJECT_NAME} --selector='${TTFB_PROBES_PRUNE_SELECTOR}'"
+fi
 
 echo -n "    Waiting for start new PHP-FPM and Storefront container (In case of fail you need to manually check what is state of application)"
 runCommand "ERROR" "kubectl rollout status --namespace=${PROJECT_NAME} deployment/webserver-php-fpm deployment/storefront --watch"

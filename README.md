@@ -292,11 +292,12 @@ In other environments, or when `TTFB_PROBES` is empty or not declared, no probes
 
 If the domain is behind HTTP auth (`RUNNING_PRODUCTION` is not `1` or the domain is listed in `FORCE_HTTP_AUTH_IN_PRODUCTION`), `HTTP_AUTH_CREDENTIALS` (in the `username:password` format) is automatically URL-encoded and embedded into the probe URL.
 Be aware that the credentials are then stored in plain text in the `Probe` object and in the generated Prometheus configuration (and they are printed to the job log with `DISPLAY_FINAL_CONFIGURATION=1`), so anyone who can read `Probe` objects in the namespace or access the Prometheus UI can see them.
-When HTTP auth is active and `HTTP_AUTH_CREDENTIALS` is not set, no probes are generated.
+When HTTP auth is active and `HTTP_AUTH_CREDENTIALS` is not set, no probes are generated and a warning is printed (the same applies when the variable named in `TTFB_PROBES_DOMAIN` is not set).
 
 Generated `Probe` objects are labeled with `app.kubernetes.io/managed-by: shopsys-deployment`, `app.kubernetes.io/component: ttfb-probe` and `app.kubernetes.io/name: ttfb-<lowercased type>`.
 Every deployment deletes the probes with these labels that are no longer configured, so a removed or renamed probe type (or removing `TTFB_PROBES` completely) is cleaned up from the cluster automatically.
 `Probe` objects without these labels (e.g. created manually) are never deleted.
+When any configured probe is skipped with a warning (invalid type, domain variable not set, missing `HTTP_AUTH_CREDENTIALS` or missing probe template), nothing is deleted in that deployment, so a configuration mistake does not remove probes that are already deployed.
 An already existing probe with the same name is taken over by the deployment and gets the labels.
 
 ### Whitelist IP addresses
