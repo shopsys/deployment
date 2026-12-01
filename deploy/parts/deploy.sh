@@ -7,6 +7,7 @@ assertVariable "DISPLAY_FINAL_CONFIGURATION"
 assertVariable "PROJECT_NAME"
 assertVariable "DOMAIN_HOSTNAME_1"
 
+assertVariable "CI_REGISTRY"
 assertVariable "DEPLOY_REGISTER_USER"
 assertVariable "DEPLOY_REGISTER_PASSWORD"
 
@@ -14,6 +15,12 @@ assertVariable "BASIC_AUTH_PATH"
 assertVariable "ENABLE_AUTOSCALING"
 assertVariable "RUNNING_PRODUCTION"
 FIRST_DEPLOY_LOAD_DEMO_DATA=${FIRST_DEPLOY_LOAD_DEMO_DATA:-0}
+
+if [ "${GCLOUD_DEPLOY}" = "true" ]; then
+    echo "Variable GCLOUD_DEPLOY is no longer supported, docker registry secret is always created from CI_REGISTRY, DEPLOY_REGISTER_USER and DEPLOY_REGISTER_PASSWORD variables."
+    echo "See UPGRADE.md (Upgrade from v5.5.0 to v5.6.0) for more information."
+    exit 1
+fi
 
 echo "Prepare namespace to run project:"
 
@@ -26,11 +33,7 @@ echo -n "    Delete secret for docker registry "
 runCommand "SKIP" "kubectl delete secret dockerregistry -n ${PROJECT_NAME}"
 
 echo -n "    Create new secret for docker registry "
-if [ "${GCLOUD_DEPLOY}" = "true" ]; then
-    runCommand "ERROR" "kubectl create secret docker-registry dockerregistry --docker-server=eu.gcr.io --docker-username _json_key --docker-email ${GCLOUD_CONTAINER_REGISTRY_EMAIL} --docker-password='${GCLOUD_CONTAINER_REGISTRY_ACCOUNT}' -n ${PROJECT_NAME}"
-else
-    runCommand "ERROR" "kubectl create secret docker-registry dockerregistry --docker-server=${CI_REGISTRY} --docker-username=${DEPLOY_REGISTER_USER} --docker-password=${DEPLOY_REGISTER_PASSWORD} -n ${PROJECT_NAME}"
-fi
+runCommand "ERROR" "kubectl create secret docker-registry dockerregistry --docker-server=${CI_REGISTRY} --docker-username=${DEPLOY_REGISTER_USER} --docker-password=${DEPLOY_REGISTER_PASSWORD} -n ${PROJECT_NAME}"
 
 if [ ${RUNNING_PRODUCTION} -eq "0" ] || [ ${#FORCE_HTTP_AUTH_IN_PRODUCTION[@]} -ne "0" ]; then
     echo -n "    Create or update secret for http auth "
