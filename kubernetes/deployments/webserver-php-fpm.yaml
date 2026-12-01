@@ -133,7 +133,7 @@ spec:
                             name: health
                     livenessProbe:
                         httpGet:
-                            path: /health
+                            path: /nginx-health
                             port: health
                         initialDelaySeconds: 30
                         periodSeconds: 10
