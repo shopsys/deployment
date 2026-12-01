@@ -87,13 +87,6 @@ data:
         listen 80;
         root /var/www/html/web;
 
-        # liveness probe of the webserver container, must not depend on PHP-FPM
-        location = /nginx-health {
-            access_log   off;
-            default_type text/plain;
-            return 200 "ok";
-        }
-
         # readiness probe of the webserver container, passes only when PHP-FPM responds to ping
         location /health {
             access_log   off;
@@ -640,11 +633,10 @@ spec:
               - sleep 5 && /usr/sbin/nginx -s quit
         livenessProbe:
           failureThreshold: 6
-          httpGet:
-            path: /nginx-health
-            port: health
           initialDelaySeconds: 30
           periodSeconds: 10
+          tcpSocket:
+            port: health
           timeoutSeconds: 3
         name: webserver
         ports:
