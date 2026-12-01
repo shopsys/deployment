@@ -598,7 +598,7 @@ spec:
           name: fe-api-keys-volume
           readOnly: true
         workingDir: /var/www/html
-      - image: nginx:1.29-alpine
+      - image: nginx:1.31-alpine
         lifecycle:
           preStop:
             exec:
@@ -684,6 +684,10 @@ spec:
 apiVersion: monitoring.coreos.com/v1
 kind: Probe
 metadata:
+  labels:
+    app.kubernetes.io/component: ttfb-probe
+    app.kubernetes.io/managed-by: shopsys-deployment
+    app.kubernetes.io/name: ttfb-category
   name: ttfb-category
   namespace: myproject-prod
 spec:
@@ -705,6 +709,10 @@ spec:
 apiVersion: monitoring.coreos.com/v1
 kind: Probe
 metadata:
+  labels:
+    app.kubernetes.io/component: ttfb-probe
+    app.kubernetes.io/managed-by: shopsys-deployment
+    app.kubernetes.io/name: ttfb-detail
   name: ttfb-detail
   namespace: myproject-prod
 spec:
@@ -726,6 +734,10 @@ spec:
 apiVersion: monitoring.coreos.com/v1
 kind: Probe
 metadata:
+  labels:
+    app.kubernetes.io/component: ttfb-probe
+    app.kubernetes.io/managed-by: shopsys-deployment
+    app.kubernetes.io/name: ttfb-homepage
   name: ttfb-homepage
   namespace: myproject-prod
 spec:
@@ -743,6 +755,31 @@ spec:
         type: Homepage
       static:
       - https://www.example.com
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  labels:
+    app.kubernetes.io/component: ttfb-probe
+    app.kubernetes.io/managed-by: shopsys-deployment
+    app.kubernetes.io/name: ttfb-pre-list
+  name: ttfb-pre-list
+  namespace: myproject-prod
+spec:
+  interval: 60s
+  jobName: ttfb
+  module: http_ttfb
+  prober:
+    url: prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
+  scrapeClass: ttfb
+  scrapeTimeout: 45s
+  targets:
+    staticConfig:
+      labels:
+        project: myproject
+        type: Pre-list
+      static:
+      - https://www.example.com/sample-pre-list
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -806,6 +843,53 @@ spec:
   - hosts:
     - www.example.com
     - example.com
+    secretName: tls-www-example-com
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: 32m
+  name: eshop-mcp
+  namespace: myproject-prod
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: www.example.com
+    http:
+      paths:
+      - backend:
+          service:
+            name: webserver-php-fpm
+            port:
+              number: 8080
+        path: /_mcp
+        pathType: Prefix
+      - backend:
+          service:
+            name: webserver-php-fpm
+            port:
+              number: 8080
+        path: /mcp/oauth
+        pathType: Prefix
+      - backend:
+          service:
+            name: webserver-php-fpm
+            port:
+              number: 8080
+        path: /.well-known/oauth-authorization-server
+        pathType: ImplementationSpecific
+      - backend:
+          service:
+            name: webserver-php-fpm
+            port:
+              number: 8080
+        path: /.well-known/oauth-protected-resource
+        pathType: ImplementationSpecific
+  tls:
+  - hosts:
+    - www.example.com
     secretName: tls-www-example-com
 ---
 apiVersion: networking.k8s.io/v1

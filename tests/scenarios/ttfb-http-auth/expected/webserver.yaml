@@ -598,7 +598,7 @@ spec:
           name: fe-api-keys-volume
           readOnly: true
         workingDir: /var/www/html
-      - image: nginx:1.29-alpine
+      - image: nginx:1.31-alpine
         lifecycle:
           preStop:
             exec:
@@ -684,6 +684,10 @@ spec:
 apiVersion: monitoring.coreos.com/v1
 kind: Probe
 metadata:
+  labels:
+    app.kubernetes.io/component: ttfb-probe
+    app.kubernetes.io/managed-by: shopsys-deployment
+    app.kubernetes.io/name: ttfb-detail
   name: ttfb-detail
   namespace: myproject-prod
 spec:
@@ -700,11 +704,15 @@ spec:
         project: myproject
         type: Detail
       static:
-      - https://testuser:testpass@www.example.com/cz/sample-product
+      - https://test%40user:p%40ss%2Fw%23rd%3F%251%20%2B%3Ax@www.example.com/cz/sample-product
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: Probe
 metadata:
+  labels:
+    app.kubernetes.io/component: ttfb-probe
+    app.kubernetes.io/managed-by: shopsys-deployment
+    app.kubernetes.io/name: ttfb-homepage
   name: ttfb-homepage
   namespace: myproject-prod
 spec:
@@ -721,7 +729,7 @@ spec:
         project: myproject
         type: Homepage
       static:
-      - https://testuser:testpass@www.example.com/cz
+      - https://test%40user:p%40ss%2Fw%23rd%3F%251%20%2B%3Ax@www.example.com/cz
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
@@ -788,6 +796,53 @@ spec:
   - hosts:
     - www.example.com
     - example.com
+    secretName: tls-www-example-com
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: 32m
+  name: eshop-mcp
+  namespace: myproject-prod
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: www.example.com
+    http:
+      paths:
+      - backend:
+          service:
+            name: webserver-php-fpm
+            port:
+              number: 8080
+        path: /_mcp
+        pathType: Prefix
+      - backend:
+          service:
+            name: webserver-php-fpm
+            port:
+              number: 8080
+        path: /mcp/oauth
+        pathType: Prefix
+      - backend:
+          service:
+            name: webserver-php-fpm
+            port:
+              number: 8080
+        path: /.well-known/oauth-authorization-server
+        pathType: ImplementationSpecific
+      - backend:
+          service:
+            name: webserver-php-fpm
+            port:
+              number: 8080
+        path: /.well-known/oauth-protected-resource
+        pathType: ImplementationSpecific
+  tls:
+  - hosts:
+    - www.example.com
     secretName: tls-www-example-com
 ---
 apiVersion: networking.k8s.io/v1
