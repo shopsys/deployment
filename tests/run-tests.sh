@@ -172,9 +172,6 @@ build_outputs() {
         fi
     done
 
-    # Copy individual files that aren't built by kustomize
-    cp "${config_path}/namespace.yaml" "${output_dir}/" 2>/dev/null || true
-
     echo "$output_dir"
 }
 

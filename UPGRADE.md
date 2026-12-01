@@ -12,6 +12,25 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
+- removed `namespace.yaml` manifest from kustomize resources ([#79](https://github.com/shopsys/deployment/pull/79))
+    - the `kubernetes/namespace.yaml` manifest was deleted, the namespace is now only created by `kubectl create namespace` at the beginning of the deploy and it is no longer a part of the applied configuration
+    - **BC break**: if you have your own `kustomization.yaml` in `orchestration/kubernetes/kustomize/webserver/` or in any of `orchestration/kubernetes/kustomize/migrate-application/*/`, remove the `namespace.yaml` line from its resources, otherwise `kustomize build` fails on the missing file and the deploy ends with an error (in the worst case after the `cron` deployment was scaled to zero, so crons are not run until the next successful deploy)
+        - in `kustomize/webserver/kustomization.yaml`:
+            ```diff
+                resources:
+                    - ../../services/storefront.yaml
+            -       - ../../namespace.yaml
+                    - ../../configmap/nginx.yaml
+            ```
+        - in `kustomize/migrate-application/*/kustomization.yaml`:
+            ```diff
+                resources:
+            -       - ../../../namespace.yaml
+            ```
+    - if you have your own `namespace.yaml` in `orchestration/kubernetes/`, it is no longer applied, you can remove it
+        - labels and annotations of the namespace defined in this file (e.g. `pod-security.kubernetes.io/*` or labels used by selectors of network policies and monitoring) stay on the existing namespace, but their changes are no longer propagated and a newly created namespace does not have them at all
+        - manage labels and annotations of the namespace outside of this package (e.g. by `kubectl label namespace` or by the tool you use to provision the cluster)
+    - `namespace` was removed from the metadata of `horizontalPodAutoscaler.yaml` and `horizontalStorefrontAutoscaler.yaml`, it is set by `kustomize/webserver/kustomization.yaml` as for all other resources
 - define autoscaling behavior with rolling update strategy ([#78](https://github.com/shopsys/deployment/pull/78))
     - **BC break**: horizontal pod autoscaling of `webserver-php-fpm` and `storefront` deployments is now enabled by default (`ENABLE_AUTOSCALING` was `false` when not set)
         - default values are `2` for `MIN_PHP_FPM_REPLICAS` and `MIN_STOREFRONT_REPLICAS` and `3` for `MAX_PHP_FPM_REPLICAS` and `MAX_STOREFRONT_REPLICAS`
@@ -139,7 +158,6 @@
                 - ../../deployments/storefront.yaml
         +       - ../../deployments/cron.yaml
                 - ../../services/storefront.yaml
-                - ../../namespace.yaml
                 - ../../configmap/nginx.yaml
                 - ../../configmap/production-php-fpm.yaml
                 - ../../configmap/production-php-opcache.yaml
