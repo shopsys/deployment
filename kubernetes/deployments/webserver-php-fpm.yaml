@@ -96,17 +96,12 @@ spec:
                             exec:
                                 command: ["/bin/sh","-lc","sleep 10; kill -QUIT 1 || true"]
                     livenessProbe:
-                        tcpSocket:
-                            port: 9000
+                        exec:
+                            command: ["php", "-n", "-r", "exit(@fsockopen('127.0.0.1', 9000) ? 0 : 1);"]
                         initialDelaySeconds: 30
                         periodSeconds: 10
-                        timeoutSeconds: 2
-                    readinessProbe:
-                        tcpSocket:
-                            port: 9000
-                        initialDelaySeconds: 2
-                        periodSeconds: 5
-                        timeoutSeconds: 2
+                        timeoutSeconds: 3
+                        failureThreshold: 3
                     volumeMounts:
                         -   name: source-codes
                             mountPath: /var/www/html
