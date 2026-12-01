@@ -54,11 +54,11 @@ if [ "${RUNNING_PRODUCTION}" -eq "0" ] || [ "${DOWNSCALE_RESOURCE:-0}" -eq "1" ]
     yq e -i '.spec.template.spec.containers[0].resources.requests.cpu = "0.01"' "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml"
     yq e -i '.spec.template.spec.containers[0].resources.requests.cpu = "0.01"' "${CONFIGURATION_TARGET_PATH}/deployments/webserver-php-fpm.yaml"
     yq e -i '.spec.template.spec.containers[1].resources.requests.cpu = "0.01"' "${CONFIGURATION_TARGET_PATH}/deployments/webserver-php-fpm.yaml"
-    yq e -i '.spec.template.spec.containers[1].resources.requests.cpu = "0.01"' "${CONFIGURATION_TARGET_PATH}/deployments/redis.yaml"
+    yq e -i '(.spec.template.spec.containers[] | select(.name == "redis") | .resources.requests.cpu) = "0.01"' "${CONFIGURATION_TARGET_PATH}/deployments/redis.yaml"
     yq e -i '.spec.template.spec.containers[0].resources.requests.cpu = "0.01"' "${CONFIGURATION_TARGET_PATH}/deployments/rabbitmq.yaml"
 
     yq e -i '.spec.template.spec.containers[0].resources.requests.memory = "100Mi"' "${CONFIGURATION_TARGET_PATH}/deployments/webserver-php-fpm.yaml"
-    yq e -i '.spec.template.spec.containers[1].resources.requests.memory = "100Mi"' "${CONFIGURATION_TARGET_PATH}/deployments/redis.yaml"
+    yq e -i '(.spec.template.spec.containers[] | select(.name == "redis") | .resources.requests.memory) = "100Mi"' "${CONFIGURATION_TARGET_PATH}/deployments/redis.yaml"
 
     echo -e "[${GREEN}OK${NO_COLOR}]"
 else
@@ -71,6 +71,24 @@ else
 
         if [ -v STOREFRONT_CPU_REQUEST ]; then
             yq e -i ".spec.template.spec.containers[0].resources.requests.cpu = \"${STOREFRONT_CPU_REQUEST}\"" "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml"
+        fi
+
+        echo -e "[${GREEN}OK${NO_COLOR}]"
+    fi
+
+    if [ -v PHP_FPM_MEMORY_REQUEST ] || [ -v REDIS_MEMORY_REQUEST ] || [ -v STOREFRONT_MEMORY_REQUEST ]; then
+        echo -n "    Replace pods memory requests "
+
+        if [ -v PHP_FPM_MEMORY_REQUEST ]; then
+            yq e -i "(.spec.template.spec.containers[] | select(.name == \"php-fpm\") | .resources.requests.memory) = \"${PHP_FPM_MEMORY_REQUEST}\"" "${CONFIGURATION_TARGET_PATH}/deployments/webserver-php-fpm.yaml"
+        fi
+
+        if [ -v REDIS_MEMORY_REQUEST ]; then
+            yq e -i "(.spec.template.spec.containers[] | select(.name == \"redis\") | .resources.requests.memory) = \"${REDIS_MEMORY_REQUEST}\"" "${CONFIGURATION_TARGET_PATH}/deployments/redis.yaml"
+        fi
+
+        if [ -v STOREFRONT_MEMORY_REQUEST ]; then
+            yq e -i "(.spec.template.spec.containers[] | select(.name == \"storefront\") | .resources.requests.memory) = \"${STOREFRONT_MEMORY_REQUEST}\"" "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml"
         fi
 
         echo -e "[${GREEN}OK${NO_COLOR}]"

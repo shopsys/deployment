@@ -10,6 +10,20 @@
 2. Run `composer update shopsys/deployment`
 3. Check files in mentioned pull requests and if you have any of them extended in your project, apply changes manually
 
+## Upgrade from v5.5.0 to v5.6.0
+
+- lowered memory requests of the `redis` (2500Mi -> 128Mi) and `storefront` (800Mi -> 640Mi) containers, memory limits are unchanged ([#86](https://github.com/shopsys/deployment/pull/86))
+  - if your project needs higher requests (e.g. Redis keeps more than 128Mi of data), set them with the new memory request variables below
+  - **WARNING: check the real memory usage of your Redis before upgrading and set `REDIS_MEMORY_REQUEST` accordingly**
+    - production Redis commonly holds hundreds of MB up to ~2 GB of data, which is far above the new default request of 128Mi
+    - a container using more memory than it requests is the first candidate for eviction/OOM kill when the node runs out of memory, and because Redis runs without persistence, all its data (sessions, cache) is lost when it is killed
+    - check the usage with `redis-cli INFO memory` (`used_memory`) or with the `container_memory_working_set_bytes{container="redis"}` metric (use the peak over at least several days) and set `REDIS_MEMORY_REQUEST` to a value above it before the first deploy with the new version
+  - the first production deploy after the upgrade and every later change of `REDIS_MEMORY_REQUEST` restarts Redis, which runs without persistence, so all its data (sessions, cache) is lost; deploy these changes outside of peak hours
+- added `PHP_FPM_MEMORY_REQUEST`, `REDIS_MEMORY_REQUEST` and `STOREFRONT_MEMORY_REQUEST` variables to override the memory requests of the containers (applied on production only, see [Environment Variables](./README.md#environment-variables)) ([#86](https://github.com/shopsys/deployment/pull/86))
+- added `GOTENBERG_ENABLED` variable ([#86](https://github.com/shopsys/deployment/pull/86))
+  - set it to `0` if your project does not use Gotenberg
+  - an already deployed Gotenberg is not removed automatically, delete it with `kubectl delete deployment/gotenberg service/gotenberg --namespace=<project-namespace>`
+
 ## Upgrade from v5.4.0 to v5.5.0
 
 - upgraded nginx to version 1.31 to resolve HTTP/2 vulnerabilities CVE-2026-123007 and CVE-2026-123633 ([#87](https://github.com/shopsys/deployment/pull/87))
