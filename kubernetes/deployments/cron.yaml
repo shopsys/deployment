@@ -64,6 +64,9 @@ spec:
                         - |
                             set -e
 
+                            # stop signal received before cron daemon is started (e.g. during warmup) would be ignored by PID 1 without a handler
+                            trap 'exit 0' TERM QUIT
+
                             ./phing warmup > /dev/null
 
                             # FIFO for logs
