@@ -25,6 +25,10 @@ spec:
                                             operator: In
                                             values:
                                                 - rabbitmq
+            volumes:
+                -   name: config
+                    configMap:
+                        name: rabbitmq
             containers:
                 -   name: rabbitmq
                     image: rabbitmq:4.1-management-alpine
@@ -70,6 +74,9 @@ spec:
                     volumeMounts:
                         -   name: rabbitmq-data
                             mountPath: /var/lib/rabbitmq
+                        -   name: config
+                            mountPath: /etc/rabbitmq/conf.d/20-memory.conf
+                            subPath: memory.conf
             terminationGracePeriodSeconds: 90
             imagePullSecrets:
                 -   name: dockerregistry
