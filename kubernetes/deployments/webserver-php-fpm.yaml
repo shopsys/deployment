@@ -132,8 +132,7 @@ spec:
                         -   containerPort: 80
                             name: health
                     livenessProbe:
-                        httpGet:
-                            path: /nginx-health
+                        tcpSocket:
                             port: health
                         initialDelaySeconds: 30
                         periodSeconds: 10
