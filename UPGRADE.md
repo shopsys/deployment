@@ -12,6 +12,37 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
+- cache warmup is now run as an init container instead of a `postStart` lifecycle hook ([#73](https://github.com/shopsys/deployment/pull/73))
+    - `phing warmup` is run by the new `warmup` init container of the `webserver-php-fpm` deployment, so PHP-FPM is started with already warmed up cache and the output of the warmup is available in the logs of the init container (`kubectl logs <pod> -c warmup`)
+    - environment variables from `ENVIRONMENT_VARIABLES` are set also to the init container named `warmup`
+    - if you have your own `webserver-php-fpm.yaml` in `orchestration/kubernetes/deployments/`, apply these changes manually, otherwise the cache is not warmed up before PHP-FPM is started (or it is warmed up by the `postStart` hook as before, if you keep it):
+        - add the `warmup` init container after the `copy-source-codes-to-volume` init container, the name of the container has to be `warmup`, otherwise it does not get the environment variables
+            ```diff
+                initContainers:
+                    -   name: copy-source-codes-to-volume
+                        # ...
+            +       -   name: warmup
+            +           image: "{{TAG}}"
+            +           workingDir: /var/www/html
+            +           command: ["/var/www/html/phing", "-S", "warmup"]
+            +           volumeMounts:
+            +               -   name: source-codes
+            +                   mountPath: /var/www/html
+            +               -   name: domains-urls
+            +                   mountPath: /var/www/html/{{DOMAINS_URLS_FILEPATH}}
+            +                   subPath: "{{DOMAINS_URLS_FILENAME}}"
+            +               -   name: fe-api-keys-volume
+            +                   readOnly: true
+            +                   mountPath: /var/www/html/config/frontend-api
+            ```
+        - remove the `postStart` hook from the `php-fpm` container
+            ```diff
+                lifecycle:
+            -       postStart:
+            -           exec:
+            -               command: ["/var/www/html/phing", "-S", "warmup"]
+                    preStop:
+            ```
 - cron pod is now always deleted gracefully ([#72](https://github.com/shopsys/deployment/pull/72))
     - locking of crons and waiting for running cron instances was moved from the deploy script to the `preStop` hook of the `cron` pod, so crons are finished gracefully also when the pod is evicted or the node is drained
     - the `cron` pod has `terminationGracePeriodSeconds` set to `3000`, so running cron instances have up to 50 minutes to finish, after that the pod is killed
