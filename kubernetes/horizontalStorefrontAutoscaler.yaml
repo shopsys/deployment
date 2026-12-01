@@ -12,7 +12,7 @@ spec:
     maxReplicas: 2
     behavior:
         scaleUp:
-            stabilizationWindowSeconds: 60
+            stabilizationWindowSeconds: 0
             selectPolicy: Max
             policies:
                 - type: Pods
