@@ -13,6 +13,12 @@
 ## Upgrade from v5.5.0 to v5.6.0
 
 - changed container order for Redis ([#74](https://github.com/shopsys/deployment/pull/74))
+    - the `redis` container is now the first container of the `redis` deployment and the `redis-exporter` container is the second one, so `kubectl logs` and `kubectl exec` target Redis by default
+    - the first deploy after the upgrade restarts the Redis pod once, because the pod template was changed
+        - Redis runs without persistence, so the new pod starts empty and everything stored in Redis is lost, plan the first deploy accordingly
+    - resource requests of Redis on non-production environments (`RUNNING_PRODUCTION=0` or `DOWNSCALE_RESOURCE=1`) are now set to the container named `redis` instead of the container on a fixed position
+    - if you have your own `redis.yaml` in `orchestration/kubernetes/deployments/`, you do not have to change the order of the containers, but the Redis container has to be named `redis`, otherwise its resource requests are not lowered
+        - if you keep the previous order, the Redis pod is not restarted by this change
 - cache warmup is now run as an init container instead of a `postStart` lifecycle hook ([#73](https://github.com/shopsys/deployment/pull/73))
     - `phing warmup` is run by the new `warmup` init container of the `webserver-php-fpm` deployment, so PHP-FPM is started with already warmed up cache and the output of the warmup is available in the logs of the init container (`kubectl logs <pod> -c warmup`)
     - environment variables from `ENVIRONMENT_VARIABLES` are set also to the init container named `warmup`
