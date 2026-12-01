@@ -12,7 +12,13 @@
 
 ## Upgrade from v5.5.0 to v5.6.0
 
-- improved probes and graceful shutdown for storefront ([#76](https://github.com/shopsys/deployment/pull/76))
+- added startup probe and changed timing of liveness and readiness probes of the `storefront` deployment ([#76](https://github.com/shopsys/deployment/pull/76))
+    - the `storefront` container has a new startup probe (`/api/health`, every 2 seconds, timeout 2 seconds, 60 attempts), so the storefront has up to 120 seconds to start before the container is restarted (it was about 45 seconds before)
+        - liveness and readiness probes are not run until the startup probe succeeds, so `initialDelaySeconds` was removed from both of them
+    - liveness probe is now run every 10 seconds (it was every 5 seconds), timeout stays 5 seconds and the container is restarted after 3 failed attempts in a row
+    - readiness probe is now run every 3 seconds (it was every 5 seconds) with timeout 3 seconds (it was 5 seconds), the pod stops receiving traffic after 3 failed attempts in a row
+    - the first deploy after the upgrade restarts the storefront pods by a rolling update, because the pod template was changed
+    - if you have your own `storefront.yaml` in `orchestration/kubernetes/deployments/`, apply the changes of probes manually, otherwise the storefront runs with the previous probes as before
 - added probes and memory resources for RabbitMQ ([#75](https://github.com/shopsys/deployment/pull/75))
     - the `rabbitmq` container has new startup, liveness and readiness probes, so the `rabbitmq` service points to the pod only after RabbitMQ is fully booted
         - the probes run `rabbitmq-diagnostics` as the `rabbitmq` user (`su-exec rabbitmq rabbitmq-diagnostics ...`), so the Erlang cookie in the data volume is never created by `root`
