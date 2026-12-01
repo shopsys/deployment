@@ -1,0 +1,139 @@
+#!/bin/bash -e
+
+# Generates Prometheus Probe manifests for TTFB measurement via blackbox exporter.
+# See README for configuration format.
+
+assertVariable "PROJECT_ENVIRONMENT"
+assertVariable "NAME_OF_PROJECT"
+assertVariable "CONFIGURATION_TARGET_PATH"
+assertVariable "RUNNING_PRODUCTION"
+
+# Names of the probes generated in this run. deploy.sh deletes every probe
+# managed by this package that is not listed here, so the list has to be
+# initialized even when no probe is generated at all.
+TTFB_PROBE_NAMES=()
+
+# Set to 1 when a configured probe could not be generated (see the warnings
+# below). deploy.sh then leaves the probes in the cluster untouched, so a
+# configuration mistake does not delete probes that are already deployed.
+TTFB_PROBES_INCOMPLETE=0
+
+if [ "${PROJECT_ENVIRONMENT}" != "prod" ]; then
+    return 0
+fi
+
+# Silent skip if TTFB_PROBES is not defined at all (project doesn't use probes).
+if ! declare -p TTFB_PROBES >/dev/null 2>&1; then
+    return 0
+fi
+
+if [ ${#TTFB_PROBES[@]} -eq 0 ]; then
+    return 0
+fi
+
+echo "Prepare TTFB probes"
+
+PROBE_TEMPLATE_PATH="${CONFIGURATION_TARGET_PATH}/manifest-templates/probe.template.yaml"
+PROBES_DIR="${CONFIGURATION_TARGET_PATH}/probes"
+PROBES_KUSTOMIZATION="${CONFIGURATION_TARGET_PATH}/kustomize/webserver/kustomization.yaml"
+
+if [ ! -f "${PROBE_TEMPLATE_PATH}" ]; then
+    echo -e "    [${YELLOW}WARN${NO_COLOR}] probe template ${PROBE_TEMPLATE_PATH} not found - skipping all TTFB probes"
+    TTFB_PROBES_INCOMPLETE=1
+    return 0
+fi
+
+mkdir -p "${PROBES_DIR}"
+
+if [ -z "${FORCE_HTTP_AUTH_IN_PRODUCTION}" ]; then
+    FORCE_HTTP_AUTH_IN_PRODUCTION=()
+fi
+
+TTFB_PROBES_DOMAIN=${TTFB_PROBES_DOMAIN:-DOMAIN_HOSTNAME_1}
+DOMAIN=${!TTFB_PROBES_DOMAIN}
+
+if [ -z "${DOMAIN}" ]; then
+    echo -e "    [${YELLOW}WARN${NO_COLOR}] domain variable ${TTFB_PROBES_DOMAIN} is not set - skipping all TTFB probes"
+    TTFB_PROBES_INCOMPLETE=1
+    return 0
+fi
+
+# HTTP auth — same rules as domains.sh:84. Applied once, because all probes
+# target the same domain. Embed user:password@ before the hostname whenever:
+#   - RUNNING_PRODUCTION != 1 (whole site is behind auth), or
+#   - the domain is listed in FORCE_HTTP_AUTH_IN_PRODUCTION.
+AUTH_PREFIX=""
+if [ "${RUNNING_PRODUCTION}" != "1" ] || containsElement "${TTFB_PROBES_DOMAIN}" "${FORCE_HTTP_AUTH_IN_PRODUCTION[@]}"; then
+    if [ -z "${HTTP_AUTH_CREDENTIALS}" ]; then
+        echo -e "    [${YELLOW}WARN${NO_COLOR}] HTTP auth is active for ${TTFB_PROBES_DOMAIN} but HTTP_AUTH_CREDENTIALS is not set - skipping all TTFB probes"
+        TTFB_PROBES_INCOMPLETE=1
+        return 0
+    fi
+    # Credentials are in the "username:password" format. Both parts are
+    # URL-encoded, otherwise characters like "@", "/", "#", "?" or "%" would
+    # produce an invalid URL or a URL pointing to a different host.
+    AUTH_PREFIX="$(urlEncode "${HTTP_AUTH_CREDENTIALS%%:*}")"
+    if [[ "${HTTP_AUTH_CREDENTIALS}" == *:* ]]; then
+        AUTH_PREFIX="${AUTH_PREFIX}:$(urlEncode "${HTTP_AUTH_CREDENTIALS#*:}")"
+    fi
+    AUTH_PREFIX="${AUTH_PREFIX}@"
+fi
+
+# Sort keys for deterministic output (associative array iteration order is
+# implementation-defined and would make snapshots and logs non-reproducible).
+readarray -t SORTED_PROBE_TYPES < <(printf '%s\n' "${!TTFB_PROBES[@]}" | sort)
+
+# Maps already used probe slugs to the probe type that produced them.
+declare -A TTFB_PROBE_SLUGS=()
+
+for PROBE_TYPE in "${SORTED_PROBE_TYPES[@]}"; do
+    PROBE_PATH="${TTFB_PROBES[${PROBE_TYPE}]}"
+
+    # Probe type consists of alphanumeric words optionally joined by single
+    # hyphens (e.g. "Homepage", "Pre-list"). The type is used as-is for the
+    # "type" label, its lowercased form is a valid DNS name used in the
+    # resource name.
+    if [[ ! "${PROBE_TYPE}" =~ ^[a-zA-Z0-9]+(-[a-zA-Z0-9]+)*$ ]] || [ ${#PROBE_TYPE} -gt 58 ]; then
+        echo -e "    [${YELLOW}WARN${NO_COLOR}] invalid probe type \"${PROBE_TYPE}\" (only letters and digits optionally separated by single hyphens are allowed, at most 58 characters) - skipped"
+        TTFB_PROBES_INCOMPLETE=1
+        continue
+    fi
+
+    # Normalize path: accept "", "/", "/foo", "foo", "foo/bar" and produce
+    # either "" or "/foo..." — never a bare "/" and never missing leading /.
+    PROBE_PATH="${PROBE_PATH#/}"
+    [ -n "${PROBE_PATH}" ] && PROBE_PATH="/${PROBE_PATH}"
+
+    PROBE_SLUG=$(echo "${PROBE_TYPE}" | tr '[:upper:]' '[:lower:]')
+
+    # Types differing only in letter case would produce the same resource name
+    # and one probe would silently overwrite the other.
+    if [ -n "${TTFB_PROBE_SLUGS[${PROBE_SLUG}]}" ]; then
+        echo -e "    [${RED}ERROR${NO_COLOR}] probe types \"${TTFB_PROBE_SLUGS[${PROBE_SLUG}]}\" and \"${PROBE_TYPE}\" differ only in letter case and would both create the probe ttfb-${PROBE_SLUG} - rename or remove one of them"
+        exit 1
+    fi
+    TTFB_PROBE_SLUGS[${PROBE_SLUG}]="${PROBE_TYPE}"
+
+    PROBE_URL="https://${AUTH_PREFIX}${DOMAIN}${PROBE_PATH}"
+    PROBE_FILENAME="probe-${PROBE_SLUG}.yaml"
+    PROBE_FILE="${PROBES_DIR}/${PROBE_FILENAME}"
+
+    cp "${PROBE_TEMPLATE_PATH}" "${PROBE_FILE}"
+
+    PROBE_NAME="ttfb-${PROBE_SLUG}" \
+    PROBE_URL="${PROBE_URL}" \
+    PROBE_PROJECT="${NAME_OF_PROJECT}" \
+    PROBE_TYPE_LABEL="${PROBE_TYPE}" \
+    yq e -i '
+        .metadata.name = strenv(PROBE_NAME) |
+        .metadata.labels."app.kubernetes.io/name" = strenv(PROBE_NAME) |
+        .spec.targets.staticConfig.static[0] = strenv(PROBE_URL) |
+        .spec.targets.staticConfig.labels.project = strenv(PROBE_PROJECT) |
+        .spec.targets.staticConfig.labels.type = strenv(PROBE_TYPE_LABEL)
+    ' "${PROBE_FILE}"
+
+    yq e -i ".resources += [\"../../probes/${PROBE_FILENAME}\"]" "${PROBES_KUSTOMIZATION}"
+    TTFB_PROBE_NAMES+=("ttfb-${PROBE_SLUG}")
+
+    echo -e "    [${GREEN}OK${NO_COLOR}] ttfb-${PROBE_SLUG} (${PROBE_TYPE}): ${DOMAIN}${PROBE_PATH}"
+done

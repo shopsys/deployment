@@ -24,6 +24,15 @@ function containsElement () {
     return 1
 }
 
+# Percent-encodes a value so it can be safely used inside a URL (e.g. in the
+# userinfo part). Everything except unreserved characters is encoded.
+function urlEncode() {
+    local encoded
+    encoded=$(VALUE_TO_ENCODE="$1" yq -n 'strenv(VALUE_TO_ENCODE) | @uri')
+    # yq encodes a space as "+", which is taken literally outside of a query string
+    echo "${encoded//+/%20}"
+}
+
 function slack_notification() {
     if [ -n "${SLACK_CHANNEL}" ]; then
         python ${DEPLOY_TARGET_PATH}/slack-notification.py "$1"
