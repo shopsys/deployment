@@ -10,6 +10,44 @@
 2. Run `composer update shopsys/deployment`
 3. Check files in mentioned pull requests and if you have any of them extended in your project, apply changes manually
 
+## Upgrade from v5.5.0 to v5.6.0
+
+- fixed liveness and readiness probes of the `webserver-php-fpm` deployment ([#71](https://github.com/shopsys/deployment/pull/71))
+    - readiness probe of the `webserver` container (`/health`) now uses PHP-FPM `ping` endpoint instead of nginx `stub_status`, so the pod receives traffic only when PHP-FPM is able to respond
+    - liveness probe of the `webserver` container is now a TCP check of the nginx health port (`80`), so it does not depend on PHP-FPM and does not require any location in the nginx configuration
+    - `php-fpm` container has a new liveness probe that checks PHP-FPM is listening on `127.0.0.1:9000`
+    - **BC break**: update the `/health` location of the health check server block in `project-nginx.conf` in your project's `app/orchestration/kubernetes/configmap/nginx.yaml` file before deploying
+        - without this change the deployment still works, but the readiness probe keeps passing on nginx `stub_status` and does not reflect the state of PHP-FPM
+        - the health check server block has to keep listening on all addresses (`listen 80;`), because the probes connect to the pod IP
+        ```diff
+            server {
+                listen 80;
+                root /var/www/html/web;
+
+                location /health {
+        -           stub_status  on;
+                    access_log   off;
+        +
+        +           include fastcgi_params;
+        +           fastcgi_read_timeout 3s;
+        +           fastcgi_param SCRIPT_FILENAME /ping;
+        +           fastcgi_param SCRIPT_NAME     /ping;
+        +           fastcgi_param REQUEST_METHOD  GET;
+        +
+        +           fastcgi_pass php-upstream;
+                }
+            }
+        ```
+    - if you have your own `production-php-fpm.yaml` in `orchestration/kubernetes/configmap/`, enable the ping endpoint in the `[www]` pool, otherwise the readiness probe using the updated `/health` location fails, new pods never become ready and the deployment fails:
+        ```diff
+            [www]
+
+            listen = 127.0.0.1:9000
+        +   ping.path = /ping
+        +   ping.response = pong
+        ```
+    - if you have your own `webserver-php-fpm.yaml` in `orchestration/kubernetes/deployments/`, apply the changes of probes, `health` port name and `preStop` hook of the `php-fpm` container manually
+
 ## Upgrade from v5.4.0 to v5.5.0
 
 - upgraded nginx to version 1.31 to resolve HTTP/2 vulnerabilities CVE-2026-123007 and CVE-2026-123633 ([#87](https://github.com/shopsys/deployment/pull/87))
