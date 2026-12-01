@@ -179,6 +179,8 @@ spec:
           value: amqp://guest:guest@rabbitmq:5672/%2f/messages
         - name: REDIS_PREFIX
           value: myproject-production
+        - name: QUOTED_VALUE
+          value: pa"ss\word\n{"a":"b"}
         - name: DATABASE_PASSWORD
           value: test-db-password
         - name: DATABASE_HOST
@@ -454,6 +456,8 @@ spec:
           value: amqp://guest:guest@rabbitmq:5672/%2f/messages
         - name: REDIS_PREFIX
           value: myproject-production
+        - name: QUOTED_VALUE
+          value: pa"ss\word\n{"a":"b"}
         - name: DATABASE_PASSWORD
           value: test-db-password
         - name: DATABASE_HOST

@@ -15,6 +15,7 @@ data:
     export DATABASE_PORT='5432'
     export MESSENGER_TRANSPORT_DSN='amqp://guest:guest@rabbitmq:5672/%2f/messages'
     export REDIS_PREFIX='myproject-production'
+    export QUOTED_VALUE='pa"ss\word\n{"a":"b"}'
     export DATABASE_PASSWORD='test-db-password'
     export DATABASE_HOST='10.0.0.100'
     export ELASTIC_SEARCH_INDEX_PREFIX='myproject-production'
@@ -530,6 +531,8 @@ spec:
           value: amqp://guest:guest@rabbitmq:5672/%2f/messages
         - name: REDIS_PREFIX
           value: myproject-production
+        - name: QUOTED_VALUE
+          value: pa"ss\word\n{"a":"b"}
         - name: DATABASE_PASSWORD
           value: test-db-password
         - name: DATABASE_HOST
@@ -752,6 +755,8 @@ spec:
           value: amqp://guest:guest@rabbitmq:5672/%2f/messages
         - name: REDIS_PREFIX
           value: myproject-production
+        - name: QUOTED_VALUE
+          value: pa"ss\word\n{"a":"b"}
         - name: DATABASE_PASSWORD
           value: test-db-password
         - name: DATABASE_HOST
@@ -901,6 +906,8 @@ spec:
           value: amqp://guest:guest@rabbitmq:5672/%2f/messages
         - name: REDIS_PREFIX
           value: myproject-production
+        - name: QUOTED_VALUE
+          value: pa"ss\word\n{"a":"b"}
         - name: DATABASE_PASSWORD
           value: test-db-password
         - name: DATABASE_HOST
@@ -927,6 +934,10 @@ spec:
         - mountPath: /var/www/html/config/domains_urls.yaml
           name: domains-urls
           subPath: domains_urls.yaml
+        - mountPath: /var/www/html/config/frontend-api
+          name: fe-api-keys-volume
+          readOnly: true
+        workingDir: /var/www/html
       terminationGracePeriodSeconds: 120
       volumes:
       - emptyDir: {}

@@ -1,1 +1,1 @@
-Check correct escaping of env variables. `479411e7` must not be transformed to number
+Check correct escaping of env variables. `479411e7` must not be transformed to number. Value with double quotes and backslashes must be passed unchanged to all containers including the `warmup` init container

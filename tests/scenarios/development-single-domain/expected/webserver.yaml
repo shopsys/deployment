@@ -912,6 +912,10 @@ spec:
         - mountPath: /var/www/html/config/domains_urls.yaml
           name: domains-urls
           subPath: domains_urls.yaml
+        - mountPath: /var/www/html/config/frontend-api
+          name: fe-api-keys-volume
+          readOnly: true
+        workingDir: /var/www/html
       terminationGracePeriodSeconds: 120
       volumes:
       - emptyDir: {}
