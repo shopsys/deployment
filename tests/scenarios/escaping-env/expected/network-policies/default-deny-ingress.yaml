@@ -4,9 +4,11 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-    name: default-deny-ingress
-    namespace: "myproject-production"
+  name: default-deny-ingress
+  namespace: "myproject-production"
+  labels:
+    app.kubernetes.io/managed-by: shopsys-deployment
 spec:
-    podSelector: {}
-    policyTypes:
-        - Ingress
+  podSelector: {}
+  policyTypes:
+    - Ingress
