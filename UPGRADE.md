@@ -13,6 +13,38 @@
 ## Upgrade from v5.5.0 to v5.6.0
 
 - cron pod is now always deleted gracefully ([#72](https://github.com/shopsys/deployment/pull/72))
+    - locking of crons and waiting for running cron instances was moved from the deploy script to the `preStop` hook of the `cron` pod, so crons are finished gracefully also when the pod is evicted or the node is drained
+    - the `cron` pod has `terminationGracePeriodSeconds` set to `3000`, so running cron instances have up to 50 minutes to finish, after that the pod is killed
+    - deploy script scales the `cron` deployment to zero and waits until the `cron` pod is deleted before the application is migrated
+    - the `cron` deployment and its `cron-env` and `cron-list` configmaps are now deployed together with the webserver from `kustomize/webserver`, the `kustomize/cron` kustomization was removed
+    - **BC break**: your project has to contain the `deploy:cron:lock` and `deploy:cron:watch` console commands (`./bin/console deploy:cron:lock`), because the `preStop` hook calls them instead of the `cron-lock` and `cron-watch` phing targets
+        - without these commands the `preStop` hook does not wait for anything and running cron instances are killed immediately when the pod is deleted
+    - **BC break**: run the first deploy after the upgrade when no long-running cron is in progress
+        - the `cron` pod deployed by the previous version does not have the new `preStop` hook yet and the deploy script no longer locks and watches crons by itself, so cron instances running during this one deploy are killed after 30 seconds
+    - if you have your own `kustomization.yaml` in `orchestration/kubernetes/kustomize/webserver/`, add the cron resources to it, otherwise the `cron` deployment stays scaled to zero after the deploy and no crons are run:
+        ```diff
+            resources:
+                - ../../deployments/webserver-php-fpm.yaml
+                - ../../services/webserver-php-fpm.yaml
+                - ../../deployments/storefront.yaml
+        +       - ../../deployments/cron.yaml
+                - ../../services/storefront.yaml
+                - ../../namespace.yaml
+                - ../../configmap/nginx.yaml
+                - ../../configmap/production-php-fpm.yaml
+                - ../../configmap/production-php-opcache.yaml
+        +       - ../../configmap/cron-env.yaml
+        +       - ../../configmap/cron-list.yaml
+                - ../../ingress/ingress-rabbitmq.yaml
+        ```
+    - if you have your own `kustomization.yaml` in `orchestration/kubernetes/kustomize/cron/`, delete it, it is no longer used
+        - move your changes of this file (e.g. additional resources or patches) to `orchestration/kubernetes/kustomize/webserver/kustomization.yaml`
+    - if you have your own `cron.yaml` in `orchestration/kubernetes/deployments/`, apply these changes manually, otherwise running cron instances are killed after 30 seconds on every deploy:
+        - set `strategy.type` to `Recreate`, so the new `cron` pod is not started until the previous one is terminated
+        - set `terminationGracePeriodSeconds` to `3000` and `progressDeadlineSeconds` to `3600` (it has to be higher than the grace period)
+        - replace the `preStop` hook (`sleep 5`) with the new one that calls `deploy:cron:lock` and `deploy:cron:watch`
+        - take over the new `command` and `args` of the container, the shell has to stay as PID 1, run the cron daemon on background and stop it on `SIGTERM` and `SIGQUIT`
+            - cron daemon running as PID 1 ignores these signals, so the pod would be terminating for the whole grace period and no crons would be run in the meantime
 - fixed liveness and readiness probes of the `webserver-php-fpm` deployment ([#71](https://github.com/shopsys/deployment/pull/71))
     - readiness probe of the `webserver` container (`/health`) now uses PHP-FPM `ping` endpoint instead of nginx `stub_status`, so the pod receives traffic only when PHP-FPM is able to respond
     - liveness probe of the `webserver` container is now a TCP check of the nginx health port (`80`), so it does not depend on PHP-FPM and does not require any location in the nginx configuration
