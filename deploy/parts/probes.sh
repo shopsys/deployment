@@ -61,7 +61,14 @@ if [ "${RUNNING_PRODUCTION}" != "1" ] || containsElement "${TTFB_PROBES_DOMAIN}"
         echo -e "    [${YELLOW}WARN${NO_COLOR}] HTTP auth is active for ${TTFB_PROBES_DOMAIN} but HTTP_AUTH_CREDENTIALS is not set - skipping all TTFB probes"
         return 0
     fi
-    AUTH_PREFIX="${HTTP_AUTH_CREDENTIALS}@"
+    # Credentials are in the "username:password" format. Both parts are
+    # URL-encoded, otherwise characters like "@", "/", "#", "?" or "%" would
+    # produce an invalid URL or a URL pointing to a different host.
+    AUTH_PREFIX="$(urlEncode "${HTTP_AUTH_CREDENTIALS%%:*}")"
+    if [[ "${HTTP_AUTH_CREDENTIALS}" == *:* ]]; then
+        AUTH_PREFIX="${AUTH_PREFIX}:$(urlEncode "${HTTP_AUTH_CREDENTIALS#*:}")"
+    fi
+    AUTH_PREFIX="${AUTH_PREFIX}@"
 fi
 
 # Sort keys for deterministic output (associative array iteration order is
