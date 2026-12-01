@@ -85,6 +85,7 @@ spec:
                             subPath: "{{DOMAINS_URLS_FILENAME}}"
                 -   name: warmup
                     image: "{{TAG}}"
+                    workingDir: /var/www/html
                     command: ["/var/www/html/phing", "-S", "warmup"]
                     volumeMounts:
                         -   name: source-codes
@@ -92,6 +93,9 @@ spec:
                         -   name: domains-urls
                             mountPath: /var/www/html/{{DOMAINS_URLS_FILEPATH}}
                             subPath: "{{DOMAINS_URLS_FILENAME}}"
+                        -   name: fe-api-keys-volume
+                            readOnly: true
+                            mountPath: /var/www/html/config/frontend-api
             containers:
                 -   image: "{{TAG}}"
                     name: php-fpm
