@@ -182,6 +182,15 @@ build_outputs() {
         build_kustomize "${config_path}/kustomize/cron" "${output_dir}/cron.yaml" || true
     fi
 
+    # The error of a failing build contains the path of the test project
+    local built_file
+    for built_file in "${output_dir}"/*.yaml; do
+        if grep -qF "${test_tmp}" "${built_file}"; then
+            replace_test_path "${test_tmp}" < "${built_file}" > "${built_file}.sanitized"
+            mv "${built_file}.sanitized" "${built_file}"
+        fi
+    done
+
     # Copy individual files that aren't built by kustomize
     cp "${config_path}/horizontalPodAutoscaler.yaml" "${output_dir}/" 2>/dev/null || true
     cp "${config_path}/horizontalStorefrontAutoscaler.yaml" "${output_dir}/" 2>/dev/null || true
@@ -211,8 +220,12 @@ sanitize_output() {
     local escape
     escape=$(printf '\033')
 
-    sed -e "s/${escape}\[[0-9;]*[A-Za-z]//g" -e "s/$(printf '\r')//g" "$output_file" \
-        | awk -v path="$test_tmp" '{ while ((i = index($0, path)) > 0) { $0 = substr($0, 1, i - 1) "<BASE_PATH>" substr($0, i + length(path)) } print }'
+    sed -e "s/${escape}\[[0-9;]*[A-Za-z]//g" -e "s/$(printf '\r')//g" "$output_file" | replace_test_path "$test_tmp"
+}
+
+# Replaces the path of the test project by <BASE_PATH> in the standard input
+replace_test_path() {
+    awk -v path="$1" '{ while ((i = index($0, path)) > 0) { $0 = substr($0, 1, i - 1) "<BASE_PATH>" substr($0, i + length(path)) } print }'
 }
 
 # Run a single test scenario

@@ -116,6 +116,15 @@ If you want to define your custom variables see [Define custom variables](#defin
 
 You can add your custom variables. *Do not forget to edit your `deploy-project.sh` file*
 
+## Checks before the deployment
+
+Cron and the webserver are deployed only after the application is migrated, while the maintenance page is turned on. So that a configuration that cannot be deployed does not leave the site in maintenance, `deploy/parts/deploy.sh` checks what it is going to deploy before it does anything (before the crons are locked and the application is migrated):
+
+- every kustomization it deploys has to build, e.g. a missing `orchestration/kubernetes/configmap/nginx.yaml` stops the deployment
+- a placeholder that was not replaced (`{{NAME}}`, usually a variable missing in `VARS`) in an image stops the deployment, a placeholder anywhere else is reported as a warning
+
+Nothing is printed when everything is fine.
+
 ## Customize deployment
 
 You can override Kubernetes manifests by placing your custom manifests into `app/orchestration/kubernetes/` in your project.

@@ -449,6 +449,81 @@ function assert_first_container_kept() {
     fi
 }
 
+##
+# Validation of the configuration
+#
+# deploy.sh deploys cron and the webserver only after the application is migrated, while the
+# maintenance page is turned on. A configuration that cannot be deployed would fail there and leave
+# the site in maintenance, so everything that can be checked without the cluster is checked before
+# the deployment starts.
+##
+
+# configuration_placeholders
+# Prints the placeholders ({{NAME}}) of the manifests on the standard input, separated by commas
+function configuration_placeholders() {
+    grep -oE '\{\{[A-Za-z0-9_]+\}\}' | sort -u | awk 'BEGIN { ORS = "" } { print (NR > 1 ? ", " : "") $0 }'
+}
+
+# validate_configuration <migrate-application-kustomization>
+# Builds what the deployment applies - the kustomizations migrate-application/<kustomization>, cron
+# and webserver and the autoscalers - and checks it:
+# - a kustomization that cannot be built stops the deployment (e.g. a missing nginx.yaml),
+# - a placeholder that was not replaced (a variable missing in VARS) stops the deployment when it
+#   is in an image, the pods could not start, and it is reported anywhere else.
+# Prints nothing when everything is fine.
+function validate_configuration() {
+    local -a ERRORS=()
+    local -a WARNINGS=()
+    local -a CONFIGURATIONS=("kustomization migrate-application/${1}" "kustomization cron" "kustomization webserver")
+    local CONFIGURATION
+    local CONFIGURATION_PATH
+    local MANIFESTS
+    local PLACEHOLDERS
+    local MESSAGE
+    local IMAGE_LINE='^[[:space:]]*(-[[:space:]]+)?image:[[:space:]]'
+
+    if [ "${ENABLE_AUTOSCALING}" = true ]; then
+        CONFIGURATIONS+=("autoscaler horizontalPodAutoscaler.yaml" "autoscaler horizontalStorefrontAutoscaler.yaml")
+    fi
+
+    for CONFIGURATION in "${CONFIGURATIONS[@]}"; do
+        CONFIGURATION_PATH="${CONFIGURATION#* }"
+
+        if [[ "${CONFIGURATION}" == "autoscaler "* ]]; then
+            MANIFESTS=$(cat "${CONFIGURATION_TARGET_PATH}/${CONFIGURATION_PATH}")
+        elif ! MANIFESTS=$(kustomize build --load-restrictor LoadRestrictionsNone "${CONFIGURATION_TARGET_PATH}/kustomize/${CONFIGURATION_PATH}" 2> /dev/null); then
+            # the assignment of a failing command would stop the deployment (errexit)
+            MESSAGE=$(kustomize build --load-restrictor LoadRestrictionsNone "${CONFIGURATION_TARGET_PATH}/kustomize/${CONFIGURATION_PATH}" 2>&1 > /dev/null) || true
+            ERRORS+=("The ${CONFIGURATION} cannot be built:"$'\n'"${MESSAGE}")
+            continue
+        fi
+
+        PLACEHOLDERS=$(grep -E "${IMAGE_LINE}" <<< "${MANIFESTS}" | configuration_placeholders)
+        if [ -n "${PLACEHOLDERS}" ]; then
+            ERRORS+=("The images of the ${CONFIGURATION} contain placeholders that were not replaced: ${PLACEHOLDERS}. Add the variables to VARS in deploy-project.sh.")
+        fi
+
+        PLACEHOLDERS=$(grep -vE "${IMAGE_LINE}" <<< "${MANIFESTS}" | configuration_placeholders)
+        if [ -n "${PLACEHOLDERS}" ]; then
+            WARNINGS+=("The ${CONFIGURATION} contains placeholders that were not replaced: ${PLACEHOLDERS}. Add the variables to VARS in deploy-project.sh if they should be replaced.")
+        fi
+    done
+
+    for MESSAGE in "${WARNINGS[@]}"; do
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] ${MESSAGE}"
+    done
+
+    for MESSAGE in "${ERRORS[@]}"; do
+        echo -e "[${RED}ERROR${NO_COLOR}] ${MESSAGE}"
+    done
+
+    if [ "${#ERRORS[@]}" -gt 0 ]; then
+        echo "The configuration cannot be deployed, nothing was deployed."
+        slack_notification "error"
+        exit 1
+    fi
+}
+
 # Install package for slack notification
 if [ -n "${SLACK_CHANNEL}" ]; then
     pip install requests

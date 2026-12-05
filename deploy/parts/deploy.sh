@@ -15,6 +15,18 @@ assertVariable "ENABLE_AUTOSCALING"
 assertVariable "RUNNING_PRODUCTION"
 FIRST_DEPLOY_LOAD_DEMO_DATA=${FIRST_DEPLOY_LOAD_DEMO_DATA:-0}
 
+if [ $FIRST_DEPLOY -eq "0" ]; then
+    KUSTOMIZE_FOLDER="continuous-deploy"
+else
+    KUSTOMIZE_FOLDER="first-deploy"
+    if [ ${FIRST_DEPLOY_LOAD_DEMO_DATA} -eq "1" ]; then
+        KUSTOMIZE_FOLDER="first-deploy-with-demo-data"
+    fi
+fi
+
+# Stops the deployment before anything is deployed when the configuration cannot be deployed
+validate_configuration "${KUSTOMIZE_FOLDER}"
+
 echo "Prepare namespace to run project:"
 
 slack_notification "start"
@@ -91,15 +103,6 @@ echo "Migrate Application (database migrations, elasticsearch migrations, ...):"
 
 echo -n "    Delete previous migration pod "
 runCommand "SKIP" "kubectl delete job/migrate-application --namespace=${PROJECT_NAME}"
-
-if [ $FIRST_DEPLOY -eq "0" ]; then
-    KUSTOMIZE_FOLDER="continuous-deploy"
-else
-    KUSTOMIZE_FOLDER="first-deploy"
-    if [ ${FIRST_DEPLOY_LOAD_DEMO_DATA} -eq "1" ]; then
-        KUSTOMIZE_FOLDER="first-deploy-with-demo-data"
-    fi
-fi
 
 if [ $DISPLAY_FINAL_CONFIGURATION -eq "1" ]; then
     echo -n "    Show configuration "

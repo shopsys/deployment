@@ -22,6 +22,9 @@
   - containers you add get the environment variables by the new `ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS` and `STOREFRONT_ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS` arrays of `deploy-project.sh`, see [Environment variables of your containers](./README.md#environment-variables-of-your-containers). They are processed by `deploy/parts/environment-variables.sh` of the package - a copy of the part in your project does not know them and the deployment stops when they are set
   - the `patches/` and `resources/` directories of `orchestration/kubernetes/` are reserved for this now: if your project already keeps its own files there (e.g. referenced from an overridden `kustomization.yaml`), move them into the directory of their target and remove them from the `kustomization.yaml`, the deployment stops on a file it cannot assign to a target
 - consumers are added to the `migrate-application` kustomizations regardless of their indentation, so an overridden kustomization may use any indentation now
+- `deploy/parts/deploy.sh` checks the configuration before it deploys anything, see [Checks before the deployment](./README.md#checks-before-the-deployment): a kustomization that cannot be built or a placeholder left in an image stops the deployment right away instead of after the migrations, other placeholders left in the manifests are reported
+  - a resource with a placeholder in its image that the deployment does not wait for (e.g. a `CronJob` of your project) used to be deployed broken, it stops the deployment now
+  - if your project forks `deploy/parts/deploy.sh`, the fork does not check anything; the check is the `validate_configuration` function of `deploy/functions.sh`
 
 ## Upgrade from v5.4.0 to v5.5.0
 
