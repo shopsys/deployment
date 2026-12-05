@@ -70,7 +70,7 @@ tests/
 2. Loads `lib/default-env.sh`, then scenario's `env.sh`
 3. Runs scenario's `deploy-project.sh generate` (under `bash -e`, as the CI does), which generates the manifests and then simulates the deployment (see below)
 4. Builds kustomize outputs
-5. Compares with expected files: the built manifests, the logs of the simulated deployments (`deploy-*.log`) and everything the scenario printed (`output.log`, the colors removed and the path of the test project replaced by `<BASE_PATH>`)
+5. Compares with expected files: the built manifests, the logs of the simulated deployments (`deploy-*.log`) and everything the scenario printed (`output.log`, the colors removed and the path of the test project replaced by `<BASE_PATH>`). When the generation itself fails (a scenario testing a configuration error), only `output.log` is compared
 
 ## Deploy Simulation
 

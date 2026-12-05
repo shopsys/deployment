@@ -1,0 +1,49 @@
+kubectl create namespace myproject-production
+kubectl delete secret dockerregistry -n myproject-production
+kubectl create secret docker-registry dockerregistry --docker-server=registry.example.com --docker-username=deploy-user --docker-password=deploy-password -n myproject-production
+kubectl -n myproject-production describe secrets/fe-api-keys
+openssl genrsa -out <BASE_PATH>/var/private.key
+openssl rsa -in <BASE_PATH>/var/private.key -pubout -out <BASE_PATH>/var/public.key
+kubectl create secret generic fe-api-keys --from-file=private.key=<BASE_PATH>/var/private.key --from-file=public.key=<BASE_PATH>/var/public.key -n myproject-production
+kubectl get pods --namespace=myproject-production --field-selector=status.phase=Running -l app=cron '-o=jsonpath={.items[?(@.status.containerStatuses[0].state.running)].metadata.name}'
+kubectl delete job/migrate-application --namespace=myproject-production
+kubectl apply -f -
+    > Namespace/myproject-production
+    > ConfigMap/domains-urls-f754b25gc4
+    > ConfigMap/redis
+    > ConfigMap/redis-health-configmap
+    > Service/redis
+    > Deployment/consumer-email
+    > Deployment/consumer-order
+    > Deployment/redis
+    > Job/migrate-application
+kubectl wait --for=condition=failed job/migrate-application --timeout=0 --namespace=myproject-production
+kubectl wait --for=condition=complete job/migrate-application --timeout=0 --namespace=myproject-production
+kubectl logs job/migrate-application --namespace=myproject-production
+kubectl apply -f -
+    > Namespace/myproject-production
+    > ConfigMap/cron-env
+    > ConfigMap/cron-list
+    > ConfigMap/domains-urls-f754b25gc4
+    > Deployment/cron
+kubectl apply -f -
+    > Namespace/myproject-production
+    > ConfigMap/domains-urls-f754b25gc4
+    > ConfigMap/nginx-default-config
+    > ConfigMap/production-php-fpm
+    > ConfigMap/production-php-opcache
+    > Service/storefront
+    > Service/webserver-php-fpm
+    > Deployment/storefront
+    > Deployment/webserver-php-fpm
+    > Ingress/eshop-domain-0
+    > Ingress/eshop-mcp
+kubectl rollout status --namespace=myproject-production deployment/webserver-php-fpm deployment/storefront --watch
+kubectl get pods --namespace=myproject-production --field-selector=status.phase=Running -l app=webserver-php-fpm '-o=jsonpath={.items[?(@.status.containerStatuses[0].state.running)].metadata.name}'
+kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-production -- ./phing maintenance-off
+kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-production -- ./phing clean-redis-old
+kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-production -- ./phing clean-redis-storefront
+kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-production -- ./phing -l
+curl -L -s -o /dev/null -w '%{http_code}' https://www.example.com
+kubectl get statefulset.apps/rabbitmq service/rabbitmq ingress.networking.k8s.io/rabbitmq-domain persistentvolumeclaim/rabbitmq-data-rabbitmq-0 deployment.apps/gotenberg service/gotenberg --namespace=myproject-production --ignore-not-found -o name
+exit status: 0

@@ -2,6 +2,7 @@ Prepare Domains [OK]
 Prepare RabbitMQ management domain [OK]
 Prepare environment variables [OK]
 Prepare Kubernetes variables [OK]
+[WARNING] USING_STOREFRONT is not used anymore, the Storefront is deployed. Set STOREFRONT_ENABLED=0 to deploy without it and remove USING_STOREFRONT.
 Prepare Cron [OK]
 Prepare Autoscaling [OK]
 

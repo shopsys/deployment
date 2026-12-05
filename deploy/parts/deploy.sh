@@ -63,25 +63,30 @@ fi
 if [ "${RUNNING_PRODUCTION}" -eq "0" ] || [ "${DOWNSCALE_RESOURCE:-0}" -eq "1" ]; then
     echo -n "    Replace pods CPU requests to minimum (for Devel cluster only) "
 
-    yq e -i '.spec.template.spec.containers[0].resources.requests.cpu = "0.01"' "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml"
+    if component_enabled "STOREFRONT"; then
+        yq e -i '.spec.template.spec.containers[0].resources.requests.cpu = "0.01"' "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml"
+    fi
     yq e -i '.spec.template.spec.containers[0].resources.requests.cpu = "0.01"' "${CONFIGURATION_TARGET_PATH}/deployments/webserver-php-fpm.yaml"
     yq e -i '.spec.template.spec.containers[1].resources.requests.cpu = "0.01"' "${CONFIGURATION_TARGET_PATH}/deployments/webserver-php-fpm.yaml"
     yq e -i '.spec.template.spec.containers[1].resources.requests.cpu = "0.01"' "${CONFIGURATION_TARGET_PATH}/deployments/redis.yaml"
-    yq e -i '.spec.template.spec.containers[0].resources.requests.cpu = "0.01"' "${CONFIGURATION_TARGET_PATH}/deployments/rabbitmq.yaml"
+    if component_enabled "RABBITMQ"; then
+        yq e -i '.spec.template.spec.containers[0].resources.requests.cpu = "0.01"' "${CONFIGURATION_TARGET_PATH}/deployments/rabbitmq.yaml"
+    fi
 
     yq e -i '.spec.template.spec.containers[0].resources.requests.memory = "100Mi"' "${CONFIGURATION_TARGET_PATH}/deployments/webserver-php-fpm.yaml"
     yq e -i '.spec.template.spec.containers[1].resources.requests.memory = "100Mi"' "${CONFIGURATION_TARGET_PATH}/deployments/redis.yaml"
 
     echo -e "[${GREEN}OK${NO_COLOR}]"
 else
-    if [ -v PHP_FPM_CPU_REQUEST ] || [ -v STOREFRONT_CPU_REQUEST ]; then
+    # STOREFRONT_CPU_REQUEST of a switched off Storefront is ignored
+    if [ -v PHP_FPM_CPU_REQUEST ] || { [ -v STOREFRONT_CPU_REQUEST ] && component_enabled "STOREFRONT"; }; then
         echo -n "    Replace pods CPU requests "
 
         if [ -v PHP_FPM_CPU_REQUEST ]; then
             yq e -i ".spec.template.spec.containers[0].resources.requests.cpu = \"${PHP_FPM_CPU_REQUEST}\"" "${CONFIGURATION_TARGET_PATH}/deployments/webserver-php-fpm.yaml"
         fi
 
-        if [ -v STOREFRONT_CPU_REQUEST ]; then
+        if [ -v STOREFRONT_CPU_REQUEST ] && component_enabled "STOREFRONT"; then
             yq e -i ".spec.template.spec.containers[0].resources.requests.cpu = \"${STOREFRONT_CPU_REQUEST}\"" "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml"
         fi
 
@@ -161,8 +166,19 @@ fi
 
 echo "Deploy new Webserver and PHP-FPM container:"
 
+# The deployments of the webserver kustomization the deployment waits for
+if component_enabled "STOREFRONT"; then
+    WEBSERVER_ROLLOUT_DEPLOYMENTS="deployment/webserver-php-fpm deployment/storefront"
+else
+    WEBSERVER_ROLLOUT_DEPLOYMENTS="deployment/webserver-php-fpm"
+fi
+
 if [ $DISPLAY_FINAL_CONFIGURATION -eq "1" ]; then
-    echo -n "    Show PHP-FPM container configuration with Storefront"
+    if component_enabled "STOREFRONT"; then
+        echo -n "    Show PHP-FPM container configuration with Storefront"
+    else
+        echo -n "    Show PHP-FPM container configuration "
+    fi
     runCommand "ERROR" "kustomize build --load-restrictor LoadRestrictionsNone \"${CONFIGURATION_TARGET_PATH}/kustomize/webserver\""
 
     echo ""
@@ -176,15 +192,25 @@ if [ ${ENABLE_AUTOSCALING} = true ]; then
     echo -n "    Delete previous Horizontal pod autoscaler for Backend "
     runCommand "SKIP" "kubectl delete hpa webserver-php-fpm --namespace=${PROJECT_NAME}"
 
-    echo -n "    Delete previous Horizontal pod autoscaler for Storefront "
-    runCommand "SKIP" "kubectl delete hpa storefront --namespace=${PROJECT_NAME}"
+    if component_enabled "STOREFRONT"; then
+        echo -n "    Delete previous Horizontal pod autoscaler for Storefront "
+        runCommand "SKIP" "kubectl delete hpa storefront --namespace=${PROJECT_NAME}"
+    fi
 fi
 
-echo -n "    Deploy Webserver and PHP-FPM container with Storefront"
+if component_enabled "STOREFRONT"; then
+    echo -n "    Deploy Webserver and PHP-FPM container with Storefront"
+else
+    echo -n "    Deploy Webserver and PHP-FPM container "
+fi
 runCommand "ERROR" "kustomize build --load-restrictor LoadRestrictionsNone  \"${CONFIGURATION_TARGET_PATH}/kustomize/webserver\" | kubectl apply -f -"
 
-echo -n "    Waiting for start new PHP-FPM and Storefront container (In case of fail you need to manually check what is state of application)"
-runCommand "ERROR" "kubectl rollout status --namespace=${PROJECT_NAME} deployment/webserver-php-fpm deployment/storefront --watch"
+if component_enabled "STOREFRONT"; then
+    echo -n "    Waiting for start new PHP-FPM and Storefront container (In case of fail you need to manually check what is state of application)"
+else
+    echo -n "    Waiting for start new PHP-FPM container (In case of fail you need to manually check what is state of application) "
+fi
+runCommand "ERROR" "kubectl rollout status --namespace=${PROJECT_NAME} ${WEBSERVER_ROLLOUT_DEPLOYMENTS} --watch"
 
 if [ ${ENABLE_AUTOSCALING} = true ]; then
     echo -n "    Deploy Horizontal pod autoscaler for Backend "
@@ -196,14 +222,16 @@ if [ ${ENABLE_AUTOSCALING} = true ]; then
 
     runCommand "ERROR" "kubectl apply -f ${CONFIGURATION_TARGET_PATH}/horizontalPodAutoscaler.yaml"
 
-    echo -n "    Deploy Horizontal pod autoscaler for Storefront "
+    if component_enabled "STOREFRONT"; then
+        echo -n "    Deploy Horizontal pod autoscaler for Storefront "
 
-    if [ ${RUNNING_PRODUCTION} -eq "0" ]; then
-        yq e -i '.spec.minReplicas = 2' "${CONFIGURATION_TARGET_PATH}/horizontalStorefrontAutoscaler.yaml"
-        yq e -i '.spec.maxReplicas = 2' "${CONFIGURATION_TARGET_PATH}/horizontalStorefrontAutoscaler.yaml"
+        if [ ${RUNNING_PRODUCTION} -eq "0" ]; then
+            yq e -i '.spec.minReplicas = 2' "${CONFIGURATION_TARGET_PATH}/horizontalStorefrontAutoscaler.yaml"
+            yq e -i '.spec.maxReplicas = 2' "${CONFIGURATION_TARGET_PATH}/horizontalStorefrontAutoscaler.yaml"
+        fi
+
+        runCommand "ERROR" "kubectl apply -f ${CONFIGURATION_TARGET_PATH}/horizontalStorefrontAutoscaler.yaml"
     fi
-
-    runCommand "ERROR" "kubectl apply -f ${CONFIGURATION_TARGET_PATH}/horizontalStorefrontAutoscaler.yaml"
 fi
 
 RUNNING_WEBSERVER_PHP_FPM_POD=$(kubectl get pods --namespace=${PROJECT_NAME} --field-selector=status.phase=Running -l app=webserver-php-fpm -o=jsonpath='{.items[?(@.status.containerStatuses[0].state.running)].metadata.name}')
@@ -214,8 +242,10 @@ runCommand "ERROR" "kubectl exec ${RUNNING_WEBSERVER_PHP_FPM_POD} --namespace=${
 echo -n "Clean old redis keys "
 runCommand "FAILED" "kubectl exec ${RUNNING_WEBSERVER_PHP_FPM_POD} --namespace=${PROJECT_NAME} -- ./phing clean-redis-old"
 
-echo -n "Clean storefront cache (queries and translations) "
-runCommand "FAILED" "kubectl exec ${RUNNING_WEBSERVER_PHP_FPM_POD} --namespace=${PROJECT_NAME} -- ./phing clean-redis-storefront"
+if component_enabled "STOREFRONT"; then
+    echo -n "Clean storefront cache (queries and translations) "
+    runCommand "FAILED" "kubectl exec ${RUNNING_WEBSERVER_PHP_FPM_POD} --namespace=${PROJECT_NAME} -- ./phing clean-redis-storefront"
+fi
 
 if kubectl exec ${RUNNING_WEBSERVER_PHP_FPM_POD} --namespace=${PROJECT_NAME} -- ./phing -l 2>/dev/null | grep -q "build-deploy-part-3-non-blocking"; then
     echo -n "Run non-blocking post-deploy tasks "
@@ -266,9 +296,16 @@ fi
 # Resources deployed earlier that this deployment does not deploy are reported, not deleted
 LEFTOVER_CANDIDATES=()
 
+# The resources of the switched off components
+for COMPONENT in "${SWITCHABLE_COMPONENTS[@]}"; do
+    if ! component_enabled "${COMPONENT}"; then
+        LEFTOVER_CANDIDATES+=($(component_cluster_resources "${COMPONENT}"))
+    fi
+done
+
 # An earlier deployment without deploy/parts/domain-rabbitmq-management.sh applied the RabbitMQ
 # management Ingress without a hostname, kubernetes-variables.sh does not deploy it anymore
-if ! configuration_deploys "Ingress/rabbitmq-domain" \
+if component_enabled "RABBITMQ" && ! configuration_deploys "Ingress/rabbitmq-domain" \
     && [ "$(yq e '.spec.rules[0].host == null' "${CONFIGURATION_TARGET_PATH}/ingress/ingress-rabbitmq.yaml")" = "true" ]
 then
     LEFTOVER_CANDIDATES+=("ingress.networking.k8s.io/rabbitmq-domain")

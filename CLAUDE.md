@@ -28,6 +28,11 @@ Merge configurations (prepare Kubernetes manifests):
 
 ### Testing & Validation
 
+Run the test scenarios (manifest generation and a simulated deployment with stubbed `kubectl`, see `tests/README.md`):
+```bash
+docker run --rm --user "$(id -u):$(id -g)" -v "$(pwd)":/workspace -w /workspace shopsys/kubernetes-buildpack:2.0 ./tests/run-tests.sh
+```
+
 Check if deployment configuration is valid:
 ```bash
 kubectl apply --dry-run=client -f kubernetes/namespace.yaml
@@ -53,21 +58,24 @@ DISPLAY_FINAL_CONFIGURATION=1 ./deploy/deploy-project.sh deploy
      - `autoscaling.sh`: Horizontal pod autoscaling
 
 2. **Kubernetes Manifests** (`kubernetes/`)
-   - `deployments/`: Application deployments (webserver, php-fpm, redis, rabbitmq, cron)
+   - `deployments/`: Application deployments (webserver, php-fpm, redis, rabbitmq, gotenberg, storefront, cron)
    - `configmap/`: Configuration files for services
    - `services/`: Kubernetes service definitions
    - `kustomize/`: Kustomization overlays for different deployment scenarios
 
 3. **Deployment Flow**
+   - Validation of the configuration before anything is deployed (kustomize builds, unreplaced placeholders, switched off components)
    - Namespace creation and secret management
    - Database migrations via temporary job pod
    - Rolling deployment of webserver/PHP-FPM containers
-   - Storefront deployment (Next.js application)
+   - Storefront deployment (Next.js application, unless switched off)
    - Optional horizontal pod autoscaling
    - Health checks and maintenance mode management
+   - Report of resources of earlier deployments that are no longer deployed (never deleted automatically)
 
 ### Key Concepts
 
+- **Optional Components**: The Storefront, RabbitMQ and Gotenberg can be switched off by `STOREFRONT_ENABLED=0`, `RABBITMQ_ENABLED=0`, `GOTENBERG_ENABLED=0` (see "Components that can be switched off" in `deploy/functions.sh`)
 - **Multi-Domain Support**: Configure multiple domains via `DOMAIN_HOSTNAME_*` variables
 - **Environment Separation**: Different configurations for production vs development
 - **HTTP Auth**: Optional basic authentication for non-production environments
@@ -92,4 +100,4 @@ Override default Kubernetes manifests by placing custom versions in:
 orchestration/kubernetes/
 ```
 
-The deployment system will automatically use your custom manifests instead of the defaults.
+The deployment system will automatically use your custom manifests instead of the defaults. Strategic merge patches in `orchestration/kubernetes/patches/<kustomization>/` and additional manifests in `orchestration/kubernetes/resources/<kustomization>/` are added to the kustomizations without overriding them.

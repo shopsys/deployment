@@ -29,6 +29,13 @@
   - nothing changes for projects loading the part
   - the `rabbitmq-domain` ingress applied by an earlier deployment is not deleted, the deployment lists it with the command deleting it, see [Resources that are no longer deployed](./README.md#resources-that-are-no-longer-deployed)
   - an overridden webserver `kustomization.yaml` listing the ingress under another path than `../../ingress/ingress-rabbitmq.yaml` stops the deployment, load the part or remove the ingress from the kustomization
+- the Storefront, RabbitMQ and Gotenberg can be switched off by `STOREFRONT_ENABLED=0`, `RABBITMQ_ENABLED=0` and `GOTENBERG_ENABLED=0`, see [Deploy without the Storefront, RabbitMQ or Gotenberg](./README.md#deploy-without-the-storefront-rabbitmq-or-gotenberg)
+  - nothing changes for projects that do not set them, all the components are deployed as before
+  - if your project forks or patches `deploy/parts/deploy.sh`, or overrides a kustomization, only to deploy without a component, drop the fork, the patch or the override and set the switch instead; check your `nginx.yaml`, `VARS` and `ENVIRONMENT_VARIABLES` as the README describes
+  - `USING_STOREFRONT` of the former deployment is not used, the deployment warns when it is set
+  - the resources of a component switched off on an existing environment are not deleted, the deployment lists them with the command deleting them
+  - a patch in `orchestration/kubernetes/patches/` of a resource of a switched off component is not applied, a file patching such a resource together with others stops the deployment
+  - the switches are read when the project is deployed: `deploy-project.sh` may set them before or after it loads `deploy/functions.sh`, and they can be CI/CD variables of an environment
 
 ## Upgrade from v5.4.0 to v5.5.0
 

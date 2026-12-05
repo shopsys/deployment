@@ -1,0 +1,435 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: oldshop-devel
+---
+apiVersion: v1
+data:
+  domains_urls.yaml: |
+    domains_urls:
+      - id: 1
+        url: https://devel.oldshop.example
+      - id: 2
+        url: https://devel.oldshop.example.sk
+kind: ConfigMap
+metadata:
+  name: domains-urls-78g4c65h5b
+  namespace: oldshop-devel
+---
+apiVersion: v1
+data:
+  nginx.conf: |
+    user  nginx;
+    worker_processes 2;
+
+    error_log   /dev/stderr warn;
+    pid         /var/run/nginx.pid;
+
+    events {
+        worker_connections 512;
+    }
+
+    http {
+        include       /etc/nginx/mime.types;
+        default_type  application/octet-stream;
+
+        access_log /dev/stdout;
+
+        sendfile        on;
+        tcp_nopush      on;
+        tcp_nodelay     on;
+
+        keepalive_timeout  65;
+
+        include /etc/nginx/conf.d/*.conf;
+    }
+  project-nginx.conf: |
+    # The whole shop is rendered by the application (Twig), there is no Storefront to proxy to
+    upstream php-upstream {
+        server php-fpm:9000;
+    }
+
+    server {
+        listen 80;
+        root /var/www/html/web;
+
+        location /health {
+            stub_status  on;
+            access_log   off;
+        }
+    }
+
+    server {
+        listen 8080;
+        root /var/www/html/web;
+        server_tokens off;
+        client_max_body_size 32m;
+
+        location / {
+            # hide dotfiles
+            location ~ /\. {
+                return 404;
+            }
+
+            try_files $uri @app;
+        }
+
+        location ~ ^/(content)/ {
+            proxy_http_version      1.1;
+            proxy_set_header        Authorization "";
+            proxy_pass              https://s3.example.com/oldshop-devel/web$request_uri;
+        }
+
+        location @app {
+            fastcgi_pass php-upstream;
+            include fastcgi_params;
+            fastcgi_param DOCUMENT_ROOT $realpath_root;
+            fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;
+            fastcgi_param HTTPS $http_x_forwarded_proto;
+        }
+    }
+kind: ConfigMap
+metadata:
+  name: nginx-default-config
+  namespace: oldshop-devel
+---
+apiVersion: v1
+data:
+  www.conf: |
+    ; The below default configuration is based on a server without much resources.
+    ; Don't forget to tweak it to fit expected workload and hardware.
+    ;
+    ; https://www.php.net/manual/en/install.fpm.configuration.php
+    [global]
+
+    log_level = warning
+
+    [www]
+
+    listen = 127.0.0.1:9000
+
+    pm = dynamic
+    pm.max_children = 20
+    pm.start_servers = 5
+    pm.min_spare_servers = 5
+    pm.max_spare_servers = 10
+    pm.max_requests = 400
+
+    request_terminate_timeout = 60s
+
+    access.log = /dev/null
+kind: ConfigMap
+metadata:
+  name: production-php-fpm
+  namespace: oldshop-devel
+---
+apiVersion: v1
+data:
+  php-opcache.ini: |
+    opcache.enable = 1
+    opcache.fast_shutdown = true
+    opcache.interned_strings_buffer = 24
+    opcache.max_accelerated_files = 60000
+    opcache.memory_consumption = 256
+    opcache.revalidate_path = 0
+    opcache.revalidate_freq = 0
+    opcache.validate_timestamps = 0
+    opcache.use_cwd = 0
+    opcache.preload = "/var/www/html/app/preload.php"
+kind: ConfigMap
+metadata:
+  name: production-php-opcache
+  namespace: oldshop-devel
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: webserver-php-fpm
+  namespace: oldshop-devel
+spec:
+  ports:
+  - name: http
+    port: 8080
+    targetPort: 8080
+  selector:
+    app: webserver-php-fpm
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: webserver-php-fpm
+  name: webserver-php-fpm
+  namespace: oldshop-devel
+spec:
+  progressDeadlineSeconds: 1500
+  replicas: 1
+  selector:
+    matchLabels:
+      app: webserver-php-fpm
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        logging/enabled: "true"
+        project/app: app
+        project/environment: devel
+        project/name: oldshop
+      labels:
+        app: webserver-php-fpm
+    spec:
+      affinity:
+        podAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - redis
+              topologyKey: kubernetes.io/hostname
+            weight: 100
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - webserver-php-fpm
+              topologyKey: kubernetes.io/hostname
+            weight: 100
+      containers:
+      - env:
+        - name: ELASTICSEARCH_HOST
+          value: http://elasticsearch:9200
+        - name: TRUSTED_PROXY
+          value: 10.0.0.0/8
+        - name: DATABASE_NAME
+          value: oldshop-devel
+        - name: S3_ENDPOINT
+          value: https://s3.example.com
+        - name: MAILER_FORCE_WHITELIST
+          value: "true"
+        - name: DATABASE_USER
+          value: oldshop-devel
+        - name: DATABASE_PORT
+          value: "5432"
+        - name: REDIS_PREFIX
+          value: oldshop-devel
+        - name: DATABASE_PASSWORD
+          value: test-db-password
+        - name: DATABASE_HOST
+          value: 10.0.0.100
+        - name: ELASTIC_SEARCH_INDEX_PREFIX
+          value: oldshop-devel
+        - name: S3_SECRET
+          value: test-s3-secret
+        - name: MAILER_DSN
+          value: smtp://mailhog:1025
+        - name: S3_BUCKET_NAME
+          value: oldshop-devel
+        - name: S3_ACCESS_KEY
+          value: oldshop-devel
+        - name: APP_SECRET
+          value: test-app-secret-key
+        image: devel-latest
+        imagePullPolicy: IfNotPresent
+        lifecycle:
+          postStart:
+            exec:
+              command:
+              - /var/www/html/phing
+              - -S
+              - warmup
+          preStop:
+            exec:
+              command:
+              - sh
+              - -c
+              - sleep 10 && kill -SIGQUIT 1
+        name: php-fpm
+        resources:
+          limits:
+            memory: 2Gi
+          requests:
+            cpu: 500m
+            memory: 500Mi
+        volumeMounts:
+        - mountPath: /var/www/html
+          name: source-codes
+        - mountPath: /var/www/html/config/domains_urls.yaml
+          name: domains-urls
+          subPath: domains_urls.yaml
+        - mountPath: /usr/local/etc/php-fpm.d/www.conf
+          name: production-php-fpm
+          subPath: www.conf
+        - mountPath: /usr/local/etc/php/conf.d/php-opcache.ini
+          name: production-php-opcache
+          subPath: php-opcache.ini
+        - mountPath: /var/www/html/config/frontend-api
+          name: fe-api-keys-volume
+          readOnly: true
+        workingDir: /var/www/html
+      - image: nginx:1.31-alpine
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - sh
+              - -c
+              - sleep 5 && /usr/sbin/nginx -s quit
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 80
+          initialDelaySeconds: 30
+          periodSeconds: 5
+          timeoutSeconds: 5
+        name: webserver
+        ports:
+        - containerPort: 8080
+          name: http
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 80
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 5
+        resources:
+          limits:
+            memory: 300Mi
+          requests:
+            cpu: 50m
+            memory: 100Mi
+        volumeMounts:
+        - mountPath: /etc/nginx/nginx.conf
+          name: nginx-default-config
+          subPath: nginx.conf
+        - mountPath: /etc/nginx/conf.d/default.conf
+          name: nginx-default-config
+          subPath: project-nginx.conf
+        - mountPath: /var/www/html
+          name: source-codes
+      hostAliases:
+      - hostnames:
+        - webserver-php-fpm
+        - php-fpm
+        - webserver
+        ip: 127.0.0.1
+      imagePullSecrets:
+      - name: dockerregistry
+      initContainers:
+      - command:
+        - sh
+        - -c
+        - cp -r -n /var/www/html/. /tmp/source-codes
+        image: devel-latest
+        name: copy-source-codes-to-volume
+        volumeMounts:
+        - mountPath: /tmp/source-codes
+          name: source-codes
+        - mountPath: /var/www/html/config/domains_urls.yaml
+          name: domains-urls
+          subPath: domains_urls.yaml
+      terminationGracePeriodSeconds: 120
+      volumes:
+      - emptyDir: {}
+        name: source-codes
+      - configMap:
+          name: domains-urls-78g4c65h5b
+        name: domains-urls
+      - configMap:
+          name: nginx-default-config
+        name: nginx-default-config
+      - configMap:
+          name: production-php-fpm
+        name: production-php-fpm
+      - configMap:
+          name: production-php-opcache
+        name: production-php-opcache
+      - name: fe-api-keys-volume
+        secret:
+          defaultMode: 420
+          secretName: fe-api-keys
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/auth-realm: Authentication Required - ok
+    nginx.ingress.kubernetes.io/auth-secret: http-auth
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/configuration-snippet: if ($scheme = http) { return
+      308 https://$host$request_uri; } if ($host ~ ^www\.(?<domain>.+)$) { return
+      308 https://$domain$request_uri; }
+    nginx.ingress.kubernetes.io/proxy-body-size: 32m
+    nginx.ingress.kubernetes.io/satisfy: any
+    nginx.ingress.kubernetes.io/whitelist-source-range: 10.0.0.0/8
+  name: eshop-domain-0
+  namespace: oldshop-devel
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: devel.oldshop.example
+    http:
+      paths:
+      - backend:
+          service:
+            name: webserver-php-fpm
+            port:
+              number: 8080
+        path: /
+        pathType: Prefix
+  - host: www.devel.oldshop.example
+  tls:
+  - hosts:
+    - devel.oldshop.example
+    - www.devel.oldshop.example
+    secretName: tls-devel-oldshop-example
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+    ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/auth-realm: Authentication Required - ok
+    nginx.ingress.kubernetes.io/auth-secret: http-auth
+    nginx.ingress.kubernetes.io/auth-type: basic
+    nginx.ingress.kubernetes.io/configuration-snippet: if ($scheme = http) { return
+      308 https://$host$request_uri; } if ($host ~ ^www\.(?<domain>.+)$) { return
+      308 https://$domain$request_uri; }
+    nginx.ingress.kubernetes.io/proxy-body-size: 32m
+    nginx.ingress.kubernetes.io/satisfy: any
+    nginx.ingress.kubernetes.io/whitelist-source-range: 10.0.0.0/8
+  name: eshop-domain-1
+  namespace: oldshop-devel
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: devel.oldshop.example.sk
+    http:
+      paths:
+      - backend:
+          service:
+            name: webserver-php-fpm
+            port:
+              number: 8080
+        path: /
+        pathType: Prefix
+  - host: www.devel.oldshop.example.sk
+  tls:
+  - hosts:
+    - devel.oldshop.example.sk
+    - www.devel.oldshop.example.sk
+    secretName: tls-devel-oldshop-example-sk

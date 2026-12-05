@@ -289,10 +289,16 @@ run_scenario() {
 
     echo "exit status of deploy-project.sh: ${generate_status}" >> "${test_tmp}/output.raw"
 
-    # Build kustomize outputs
-    print_info "Building kustomize outputs..."
-    local output_dir
-    output_dir=$(build_outputs "$test_tmp")
+    # Build kustomize outputs, a failed generation has only its output (the manifests are not complete)
+    local output_dir="${test_tmp}/output"
+    if [ "${generate_status}" -eq 0 ]; then
+        print_info "Building kustomize outputs..."
+        output_dir=$(build_outputs "$test_tmp")
+    else
+        print_info "The generation failed, only its output is compared"
+        mkdir -p "$output_dir"
+        sanitize_output "${test_tmp}/output.raw" "${test_tmp}" > "${output_dir}/output.log"
+    fi
 
     # A scenario generating its manifests by a function of its own has to call simulate_deploy as well
     if [ "${generate_status}" -eq 0 ] && ! compgen -G "${output_dir}/deploy-*.log" > /dev/null; then

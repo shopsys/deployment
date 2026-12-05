@@ -1,0 +1,1 @@
+Production without RabbitMQ and Gotenberg (consumers on Doctrine): a patch of RabbitMQ is not applied, GOTENBERG_DSN and the components left behind are reported
