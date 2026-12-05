@@ -1,0 +1,12 @@
+# Gets the environment variables of the Storefront (STOREFRONT_ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: storefront
+spec:
+    template:
+        spec:
+            initContainers:
+                -   name: download-translations
+                    image: "{{STOREFRONT_TAG}}"
+                    command: ["sh", "-c", "npm run download-translations"]
