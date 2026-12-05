@@ -10,6 +10,10 @@
 2. Run `composer update shopsys/deployment`
 3. Check files in mentioned pull requests and if you have any of them extended in your project, apply changes manually
 
+## Upgrade from v5.5.0 to v5.6.0
+
+- the default RabbitMQ management hostname is now derived from the hostname of the first domain even if the domain is path-based
+
 ## Upgrade from v5.4.0 to v5.5.0
 
 - upgraded nginx to version 1.31 to resolve HTTP/2 vulnerabilities CVE-2026-123007 and CVE-2026-123633 ([#87](https://github.com/shopsys/deployment/pull/87))

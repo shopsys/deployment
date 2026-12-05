@@ -34,7 +34,7 @@ fi
 
 if [ ${RUNNING_PRODUCTION} -eq "0" ] || [ ${#FORCE_HTTP_AUTH_IN_PRODUCTION[@]} -ne "0" ]; then
     echo -n "    Create or update secret for http auth "
-    runCommand "ERROR" "kubectl create secret generic http-auth --from-file=auth=${BASIC_AUTH_PATH} -n ${PROJECT_NAME} --dry-run -o yaml | kubectl apply -f -"
+    runCommand "ERROR" "kubectl create secret generic http-auth --from-file=auth=${BASIC_AUTH_PATH} -n ${PROJECT_NAME} --dry-run=client -o yaml | kubectl apply -f -"
 fi
 
 IS_FE_API_SECRET_GENERATED=$(kubectl -n ${PROJECT_NAME} describe secrets/fe-api-keys > /dev/null 2>&1)$? || true

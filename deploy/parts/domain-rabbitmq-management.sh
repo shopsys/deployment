@@ -6,7 +6,7 @@ assertVariable "CONFIGURATION_TARGET_PATH"
 assertVariable "DOMAIN_HOSTNAME_1"
 
 if [ -z "${RABBITMQ_DOMAIN_HOSTNAME}" ]; then
-    RABBITMQ_DOMAIN_HOSTNAME="rabbitmq.${DOMAIN_HOSTNAME_1}"
+    RABBITMQ_DOMAIN_HOSTNAME="rabbitmq.${DOMAIN_HOSTNAME_1%%/*}"
 fi
 
 yq e -i ".spec.rules[0].host=\"${RABBITMQ_DOMAIN_HOSTNAME}\"" "${CONFIGURATION_TARGET_PATH}/ingress/ingress-rabbitmq.yaml"
