@@ -1,0 +1,1 @@
+Failed migration job: the deployment restores cron, turns the maintenance page off and fails

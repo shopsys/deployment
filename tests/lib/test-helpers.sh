@@ -103,7 +103,7 @@ compare_directories() {
 
         # A different file must not stop the comparison of the others, the result is counted
         compare_yaml "$expected_file" "$actual_file" "$test_name" || true
-    done < <(find "$expected_dir" -type f \( -name "*.yaml" -o -name "*.yml" \) -print0)
+    done < <(find "$expected_dir" -type f \( -name "*.yaml" -o -name "*.yml" -o -name "*.log" \) -print0)
 }
 
 # Build kustomize output for a given path the same way as deploy/parts/deploy.sh does. A failing

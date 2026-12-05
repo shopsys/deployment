@@ -1,0 +1,24 @@
+#!/bin/bash
+# curl stand-in of the deploy simulation (see ../simulate-deploy.sh): every website responds
+# with 200, a command matching a pattern of DEPLOY_SIMULATION_FAIL with 503
+
+source "$(dirname "${BASH_SOURCE[0]}")/../stub-functions.sh"
+
+# The response headers are written to a temporary file, its name differs in every run
+ARGUMENTS=("$@")
+
+for INDEX in "${!ARGUMENTS[@]}"; do
+    if [ "${ARGUMENTS[INDEX]}" = "-D" ]; then
+        ARGUMENTS[INDEX + 1]="<response headers file>"
+    fi
+done
+
+simulation_record "curl $(simulation_quote_arguments "${ARGUMENTS[@]}")"
+
+# The values of the write-out of deploy/parts/deploy.sh: status code, final URL, redirects, remote IP address, times
+if simulation_fails "curl $*"; then
+    echo "    ! simulated failure" >> "${DEPLOY_SIMULATION_LOG}"
+    printf '503|%s|0|192.0.2.1|0.100000|0.200000' "${ARGUMENTS[-1]}"
+else
+    printf '200|%s|0|192.0.2.1|0.100000|0.200000' "${ARGUMENTS[-1]}"
+fi

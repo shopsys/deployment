@@ -187,7 +187,32 @@ build_outputs() {
     cp "${config_path}/horizontalStorefrontAutoscaler.yaml" "${output_dir}/" 2>/dev/null || true
     cp "${config_path}/namespace.yaml" "${output_dir}/" 2>/dev/null || true
 
+    # Commands recorded by the deploy simulation (see lib/deploy-simulation/simulate-deploy.sh)
+    local simulation_dir
+    for simulation_dir in "${test_tmp}"/var/deploy-simulation-*/; do
+        if [ -f "${simulation_dir}/deploy.log" ]; then
+            local simulation_name
+            simulation_name=$(basename "${simulation_dir}")
+            cp "${simulation_dir}/deploy.log" "${output_dir}/deploy-${simulation_name#deploy-simulation-}.log"
+        fi
+    done
+
+    # What the scenario printed: the generation and the simulated deployments
+    sanitize_output "${test_tmp}/output.raw" "${test_tmp}" > "${output_dir}/output.log"
+
     echo "$output_dir"
+}
+
+# Removes the colors and the carriage returns from the output and replaces the path of the
+# test project, so the output does not depend on the test run
+sanitize_output() {
+    local output_file="$1"
+    local test_tmp="$2"
+    local escape
+    escape=$(printf '\033')
+
+    sed -e "s/${escape}\[[0-9;]*[A-Za-z]//g" -e "s/$(printf '\r')//g" "$output_file" \
+        | awk -v path="$test_tmp" '{ while ((i = index($0, path)) > 0) { $0 = substr($0, 1, i - 1) "<BASE_PATH>" substr($0, i + length(path)) } print }'
 }
 
 # Run a single test scenario
@@ -219,10 +244,11 @@ run_scenario() {
     local test_tmp
     test_tmp=$(setup_test_environment "$scenario_name" "$domain_count")
 
-    # Generate manifests using scenario's deploy-project.sh
-    print_info "Generating manifests using deploy-project.sh..."
+    # Generate manifests using scenario's deploy-project.sh, which simulates the deployment at the end
+    print_info "Generating manifests and simulating the deployment using deploy-project.sh..."
 
-    # Export environment variables and run deploy-project.sh
+    # Export environment variables and run deploy-project.sh, its output is compared as output.log
+    local generate_status=0
     (
         # Source default environment variables
         source "${SCRIPT_DIR}/lib/default-env.sh"
@@ -246,12 +272,21 @@ run_scenario() {
 
         # Run the scenario's deploy-project.sh
         bash -e "${scenario_dir}/deploy-project.sh" generate
-    )
+    ) > "${test_tmp}/output.raw" 2>&1 || generate_status=$?
+
+    echo "exit status of deploy-project.sh: ${generate_status}" >> "${test_tmp}/output.raw"
 
     # Build kustomize outputs
     print_info "Building kustomize outputs..."
     local output_dir
     output_dir=$(build_outputs "$test_tmp")
+
+    # A scenario generating its manifests by a function of its own has to call simulate_deploy as well
+    if [ "${generate_status}" -eq 0 ] && ! compgen -G "${output_dir}/deploy-*.log" > /dev/null; then
+        print_error "${scenario_name}: the deployment was not simulated, call simulate_deploy at the end of the generation (see lib/scenario-base.sh)"
+        TESTS_FAILED=$((TESTS_FAILED + 1))
+        return 1
+    fi
 
     # Update mode: copy generated to expected
     if [ "${UPDATE_MODE}" = "1" ]; then

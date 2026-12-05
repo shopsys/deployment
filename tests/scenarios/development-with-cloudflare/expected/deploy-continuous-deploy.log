@@ -1,0 +1,59 @@
+kubectl create namespace myproject-cloudflare-dev
+kubectl delete secret dockerregistry -n myproject-cloudflare-dev
+kubectl create secret docker-registry dockerregistry --docker-server=registry.example.com --docker-username=deploy-user --docker-password=deploy-password -n myproject-cloudflare-dev
+kubectl create secret generic http-auth --from-file=auth=<BASE_PATH>/deploy/basicHttpAuth -n myproject-cloudflare-dev --dry-run -o yaml
+kubectl apply -f -
+    > Secret/http-auth
+kubectl -n myproject-cloudflare-dev describe secrets/fe-api-keys
+kubectl get pods --namespace=myproject-cloudflare-dev --field-selector=status.phase=Running -l app=cron '-o=jsonpath={.items[?(@.status.containerStatuses[0].state.running)].metadata.name}'
+kubectl exec -t --namespace=myproject-cloudflare-dev cron-5d8f7c9b6-k2x4m -- bash -c './phing -S cron-lock > /dev/null 2>&1 & disown'
+kubectl exec --namespace=myproject-cloudflare-dev cron-5d8f7c9b6-k2x4m -- ./phing -S cron-watch
+kubectl delete job/migrate-application --namespace=myproject-cloudflare-dev
+kubectl apply -f -
+    > Namespace/myproject-cloudflare-dev
+    > ConfigMap/domains-urls-5f46tgkghd
+    > ConfigMap/redis
+    > ConfigMap/redis-health-configmap
+    > Service/gotenberg
+    > Service/rabbitmq
+    > Service/redis
+    > Deployment/gotenberg
+    > Deployment/redis
+    > StatefulSet/rabbitmq
+    > Job/migrate-application
+kubectl wait --for=condition=failed job/migrate-application --timeout=0 --namespace=myproject-cloudflare-dev
+kubectl wait --for=condition=complete job/migrate-application --timeout=0 --namespace=myproject-cloudflare-dev
+kubectl logs job/migrate-application --namespace=myproject-cloudflare-dev
+kubectl apply -f -
+    > Namespace/myproject-cloudflare-dev
+    > ConfigMap/cron-env
+    > ConfigMap/cron-list
+    > ConfigMap/domains-urls-5f46tgkghd
+    > Deployment/cron
+kubectl delete hpa webserver-php-fpm --namespace=myproject-cloudflare-dev
+kubectl delete hpa storefront --namespace=myproject-cloudflare-dev
+kubectl apply -f -
+    > Namespace/myproject-cloudflare-dev
+    > ConfigMap/domains-urls-5f46tgkghd
+    > ConfigMap/nginx-default-config
+    > ConfigMap/production-php-fpm
+    > ConfigMap/production-php-opcache
+    > Service/storefront
+    > Service/webserver-php-fpm
+    > Deployment/storefront
+    > Deployment/webserver-php-fpm
+    > Ingress/eshop-domain-0
+    > Ingress/eshop-mcp
+    > Ingress/rabbitmq-domain
+kubectl rollout status --namespace=myproject-cloudflare-dev deployment/webserver-php-fpm deployment/storefront --watch
+kubectl apply -f <CONFIGURATION_TARGET_PATH>/horizontalPodAutoscaler.yaml
+    > HorizontalPodAutoscaler/webserver-php-fpm
+kubectl apply -f <CONFIGURATION_TARGET_PATH>/horizontalStorefrontAutoscaler.yaml
+    > HorizontalPodAutoscaler/storefront
+kubectl get pods --namespace=myproject-cloudflare-dev --field-selector=status.phase=Running -l app=webserver-php-fpm '-o=jsonpath={.items[?(@.status.containerStatuses[0].state.running)].metadata.name}'
+kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-cloudflare-dev -- ./phing maintenance-off
+kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-cloudflare-dev -- ./phing clean-redis-old
+kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-cloudflare-dev -- ./phing clean-redis-storefront
+kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-cloudflare-dev -- ./phing -l
+curl --user username:password -L -s -S -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://dev.example.com
+exit status: 0
