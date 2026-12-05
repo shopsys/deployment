@@ -1,0 +1,24 @@
+# Generates the error pages into the source codes volume before the application starts.
+# The patch moves the init containers it lists to the beginning of the list, the init container
+# copying the source codes is listed (by its name only) to keep running first.
+# The environment variables of the application are added by ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS,
+# MAILER_DSN defined here is kept.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: webserver-php-fpm
+spec:
+    template:
+        spec:
+            initContainers:
+                -   name: copy-source-codes-to-volume
+                -   name: grunt
+                    image: "{{TAG}}"
+                    workingDir: /var/www/html
+                    command: ["sh", "-c", "./phing grunt error-pages-generate"]
+                    env:
+                        -   name: MAILER_DSN
+                            value: "null://null"
+                    volumeMounts:
+                        -   name: source-codes
+                            mountPath: /var/www/html

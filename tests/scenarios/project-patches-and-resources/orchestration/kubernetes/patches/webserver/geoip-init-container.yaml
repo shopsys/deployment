@@ -1,0 +1,17 @@
+# Downloads the GeoIP database, gets only the GEOIP_* variables (ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: webserver-php-fpm
+spec:
+    template:
+        spec:
+            initContainers:
+                -   name: copy-source-codes-to-volume
+                -   name: download-geoip-database
+                    image: "{{TAG}}"
+                    workingDir: /var/www/html
+                    command: ["sh", "-c", "./phing geoip-database-download"]
+                    volumeMounts:
+                        -   name: source-codes
+                            mountPath: /var/www/html

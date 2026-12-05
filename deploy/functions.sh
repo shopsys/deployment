@@ -99,10 +99,354 @@ function create_consumer_manifests() {
         sed -i "s|{{TRANSPORT_NAMES}}|${TRANSPORT_NAMES}|g" "${CONSUMER_MANIFEST_PATH}"
         sed -i "s|{{REPLICAS_COUNT}}|${REPLICAS_COUNT}|g" "${CONSUMER_MANIFEST_PATH}"
 
-        sed -i "/resources:/a\    - ../../../deployments/consumer-${NAME}.yaml" "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/continuous-deploy/kustomization.yaml"
-        sed -i "/resources:/a\    - ../../../deployments/consumer-${NAME}.yaml" "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/first-deploy/kustomization.yaml"
-        sed -i "/resources:/a\    - ../../../deployments/consumer-${NAME}.yaml" "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/first-deploy-with-demo-data/kustomization.yaml"
+        kustomization_insert_resource "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/continuous-deploy/kustomization.yaml" "../../../deployments/consumer-${NAME}.yaml"
+        kustomization_insert_resource "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/first-deploy/kustomization.yaml" "../../../deployments/consumer-${NAME}.yaml"
+        kustomization_insert_resource "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/first-deploy-with-demo-data/kustomization.yaml" "../../../deployments/consumer-${NAME}.yaml"
     done
+}
+
+# kustomization_insert_resource <kustomization-filepath> <resource>
+# Inserts the resource as the first item of the top-level "resources:" of a kustomization. It is
+# used by the merge step, which projects run in the image of the application without yq, so it
+# uses sed only (GNU sed and BusyBox sed). The item gets the indentation of the existing items,
+# so the kustomization stays valid YAML whatever its indentation (an overridden kustomization
+# or one written by yq may use 2 spaces). Comments and blank lines before the first item are
+# skipped, "resources:" without items gets an item indented by 4 spaces and an inline list
+# ("resources: [...]") gets the resource inline.
+function kustomization_insert_resource() {
+    local SCRIPT
+
+    SCRIPT="$(cat <<EOF
+/^resources:[[:space:]]*\[/{
+s|\[[[:space:]]*\]|[${2}]|
+t
+s|\[|[${2}, |
+}
+/^resources:[[:space:]]*\(#.*\)\{0,1\}\$/{
+:item
+n
+/^[[:space:]]*\(#.*\)\{0,1\}\$/b item
+/^[[:space:]]*- /{
+s|^\([[:space:]]*\)- .*\$|\1- ${2}\\
+&|
+b
+}
+s|^|    - ${2}\\
+|
+}
+EOF
+)"
+
+    sed -i "${SCRIPT}" "${1}"
+}
+
+##
+# Environment variables
+#
+# The variables of ENVIRONMENT_VARIABLES and STOREFRONT_ENVIRONMENT_VARIABLES are written to the env of
+# the containers listed in deploy/parts/environment-variables.sh, followed by the containers of the
+# project (ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS and STOREFRONT_ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS).
+# A container is described by "<manifest>:<container>[:<variable>,<variable>,...]":
+# - <manifest> is a path relative to the kubernetes configuration (orchestration/kubernetes/ of the
+#   project merged with the package),
+# - <container> is the name of a container or an init container of the pod template of the manifest,
+#   the variables the container does not define yet are added to the end of its env,
+# - <container> "containers[<n>]" is the container at the position. The package addresses its own
+#   containers this way and writes the variables to the env positions from 0 on, replacing what is
+#   there, as it always did - an overridden manifest gets the same env even if it renames the container
+#   or defines an env of its own,
+# - the listed variables, if any, limit the variables given to the container.
+##
+
+# environment_variables_names <variables-map-name> <names-array-name>
+# Fills the array with the names of the variables of the map in the order of the map, a variable
+# with an empty value is reported and left out
+function environment_variables_names() {
+    local -n NAMES_OF_VARIABLES="${1}"
+    local -n NAMES_RESULT="${2}"
+    local NAME
+
+    NAMES_RESULT=()
+
+    for NAME in "${!NAMES_OF_VARIABLES[@]}"; do
+        if [ -z "${NAMES_OF_VARIABLES[${NAME}]}" ]; then
+            echo "Variable '${NAME}' couldn't be set because it's empty"
+        else
+            NAMES_RESULT+=("${NAME}")
+        fi
+    done
+}
+
+# write_environment_variables <manifest-filepath> <container> <first-env-index|append> [<name>=<value> ...]
+# Writes the variables to the env of the container (see above) by a single yq call: to the env
+# positions from <first-env-index> on, replacing what is there, or with "append" the variables the
+# container does not define yet to the end of its env. The values are passed to yq in the environment
+# and written by strenv(), so a value like 479411e7 or true stays a string.
+function write_environment_variables() {
+    local MANIFEST_FILEPATH="${1}"
+    local CONTAINER="${2}"
+    local FIRST_ENV_INDEX="${3}"
+    local -a CONTAINER_PATHS
+    local -a YQ_ENVIRONMENT=()
+    local -a ENTRIES=()
+    local -a DEFINED_NAMES=()
+    local VARIABLE
+    local CONTAINER_PATH
+    local INDEX
+    local EXPRESSION=""
+
+    if [[ "${CONTAINER}" =~ ^containers\[([0-9]+)\]$ ]]; then
+        CONTAINER_PATHS=(".spec.template.spec.containers[${BASH_REMATCH[1]}]")
+    else
+        # The lists are traversed only in the documents having them, yq would add them as null
+        # otherwise (in a strategic merge patch, null deletes the list of the patched resource)
+        CONTAINER_PATHS=(
+            '(select(.spec.template.spec.initContainers | tag == "!!seq") | .spec.template.spec.initContainers[] | select(.name == strenv(CONTAINER_NAME)))'
+            '(select(.spec.template.spec.containers | tag == "!!seq") | .spec.template.spec.containers[] | select(.name == strenv(CONTAINER_NAME)))'
+        )
+        YQ_ENVIRONMENT+=("CONTAINER_NAME=${CONTAINER}")
+    fi
+
+    if [ "${FIRST_ENV_INDEX}" = "append" ]; then
+        # yq gives "," a lower precedence than "|"
+        mapfile -t DEFINED_NAMES < <(env "${YQ_ENVIRONMENT[@]}" yq ea "($(IFS=,; echo "${CONTAINER_PATHS[*]}")) | .env[].name" "${MANIFEST_FILEPATH}")
+    fi
+
+    for VARIABLE in "${@:4}"; do
+        if [ "${FIRST_ENV_INDEX}" = "append" ]; then
+            if containsElement "${VARIABLE%%=*}" "${DEFINED_NAMES[@]}"; then
+                continue
+            fi
+
+            DEFINED_NAMES+=("${VARIABLE%%=*}")
+        fi
+
+        INDEX=${#ENTRIES[@]}
+        YQ_ENVIRONMENT+=("ENV_NAME_${INDEX}=${VARIABLE%%=*}" "ENV_VALUE_${INDEX}=${VARIABLE#*=}")
+        ENTRIES+=("{\"name\": strenv(ENV_NAME_${INDEX}), \"value\": strenv(ENV_VALUE_${INDEX})}")
+    done
+
+    if [ "${#ENTRIES[@]}" -eq 0 ]; then
+        return 0
+    fi
+
+    for CONTAINER_PATH in "${CONTAINER_PATHS[@]}"; do
+        if [ "${FIRST_ENV_INDEX}" = "append" ]; then
+            EXPRESSION+=" | ${CONTAINER_PATH}.env += [$(IFS=,; echo "${ENTRIES[*]}")]"
+        else
+            for INDEX in "${!ENTRIES[@]}"; do
+                EXPRESSION+=" | ${CONTAINER_PATH}.env[$(( FIRST_ENV_INDEX + INDEX ))] = ${ENTRIES[${INDEX}]}"
+            done
+        fi
+    done
+
+    env "${YQ_ENVIRONMENT[@]}" yq e -i "${EXPRESSION# | }" "${MANIFEST_FILEPATH}"
+}
+
+# environment_variables_to_containers <variables-map-name> <names-array-name> <containers-array-name>
+# Gives the variables (<names-array-name>, see environment_variables_names) to every container of the
+# array (see above). A container addressed by its name is checked first: a manifest with an unquoted
+# placeholder, a missing container or a listed variable that is not defined stops the deployment.
+function environment_variables_to_containers() {
+    local -n TO_CONTAINERS_VARIABLES="${1}"
+    local -n TO_CONTAINERS_NAMES="${2}"
+    local -n TO_CONTAINERS_TARGETS="${3}"
+    local TARGET
+    local MANIFEST
+    local CONTAINER
+    local LISTED_NAMES
+    local MANIFEST_FILEPATH
+    local FIRST_ENV_INDEX
+    local NAME
+    local -a NAMES
+    local -a VARIABLES
+
+    for TARGET in "${TO_CONTAINERS_TARGETS[@]}"; do
+        IFS=":" read -r MANIFEST CONTAINER LISTED_NAMES <<< "${TARGET}"
+        MANIFEST_FILEPATH="${CONFIGURATION_TARGET_PATH}/${MANIFEST}"
+
+        if [ -z "${MANIFEST}" ] || [ ! -f "${MANIFEST_FILEPATH}" ]; then
+            echo -e "[${RED}ERROR${NO_COLOR}] ${3} contains \"${TARGET}\", but the manifest \"${MANIFEST}\" does not exist (the path is relative to orchestration/kubernetes/)"
+            exit 1
+        fi
+
+        if [[ "${CONTAINER}" =~ ^containers\[[0-9]+\]$ ]]; then
+            FIRST_ENV_INDEX=0
+        else
+            FIRST_ENV_INDEX="append"
+
+            # yq would read an unquoted placeholder ({{TAG}}) as a mapping and rewrite it
+            if grep -qE '(:|-)[[:space:]]+\{\{' "${MANIFEST_FILEPATH}"; then
+                echo -e "[${RED}ERROR${NO_COLOR}] ${3} contains \"${TARGET}\", but the manifest \"${MANIFEST}\" contains an unquoted placeholder, quote it (e.g. image: \"{{TAG}}\")"
+                exit 1
+            fi
+
+            # yq gives "," a lower precedence than "|"
+            if [ "$(CONTAINER_NAME="${CONTAINER}" yq ea '[((select(.spec.template.spec.initContainers | tag == "!!seq") | .spec.template.spec.initContainers[]), (select(.spec.template.spec.containers | tag == "!!seq") | .spec.template.spec.containers[])) | select(.name == strenv(CONTAINER_NAME))] | length' "${MANIFEST_FILEPATH}")" = "0" ]; then
+                echo -e "[${RED}ERROR${NO_COLOR}] ${3} contains \"${TARGET}\", but the manifest \"${MANIFEST}\" has no container or init container named \"${CONTAINER}\" in spec.template.spec"
+                exit 1
+            fi
+        fi
+
+        VARIABLES=()
+
+        if [ -n "${LISTED_NAMES}" ]; then
+            IFS="," read -r -a NAMES <<< "${LISTED_NAMES// /}"
+
+            for NAME in "${NAMES[@]}"; do
+                if [ -z "${TO_CONTAINERS_VARIABLES[${NAME}]+set}" ]; then
+                    echo -e "[${RED}ERROR${NO_COLOR}] ${3} contains \"${TARGET}\", but the variable \"${NAME}\" is not defined in ${1}"
+                    exit 1
+                fi
+
+                # A variable with an empty value is not set (see environment_variables_names)
+                if containsElement "${NAME}" "${TO_CONTAINERS_NAMES[@]}"; then
+                    VARIABLES+=("${NAME}=${TO_CONTAINERS_VARIABLES[${NAME}]}")
+                fi
+            done
+        else
+            for NAME in "${TO_CONTAINERS_NAMES[@]}"; do
+                VARIABLES+=("${NAME}=${TO_CONTAINERS_VARIABLES[${NAME}]}")
+            done
+        fi
+
+        write_environment_variables "${MANIFEST_FILEPATH}" "${CONTAINER}" "${FIRST_ENV_INDEX}" "${VARIABLES[@]}"
+    done
+}
+
+##
+# Patches and additional resources of the project
+#
+# Manifests placed into orchestration/kubernetes/patches/<directory>/ are added to the patches
+# (strategic merge patches) and manifests placed into orchestration/kubernetes/resources/<directory>/
+# to the resources of the kustomization the directory is named after (kustomize/<directory>).
+# The migrate-application/ directory stands for all the migrate-application kustomizations.
+# Files and directories starting with a dot are ignored. The manifests are registered by
+# kubernetes-variables.sh.
+##
+
+# Kustomizations the project can add patches and resources to
+PROJECT_KUSTOMIZATIONS=(
+    "webserver"
+    "cron"
+    "migrate-application/continuous-deploy"
+    "migrate-application/first-deploy"
+    "migrate-application/first-deploy-with-demo-data"
+)
+
+# project_kustomize_directories <kustomization>
+# Prints the directories (in patches/ and resources/) whose manifests are added to the
+# kustomization, the more specific one last, so its patches are applied after the shared ones
+function project_kustomize_directories() {
+    if [[ "${1}" == migrate-application/* ]]; then
+        echo "migrate-application"
+    fi
+
+    echo "${1}"
+}
+
+# assert_project_kustomize_files <patches|resources>
+# A manifest that would not be deployed must not be ignored silently. Fails on a directory that
+# is not named after a kustomization (e.g. a typo), on a file placed outside of such a directory
+# and on a file that is not a .yaml or .yml manifest.
+function assert_project_kustomize_files() {
+    local DIRECTORY_PATH="${CONFIGURATION_TARGET_PATH}/${1}"
+    local -a DIRECTORIES=("${PROJECT_KUSTOMIZATIONS[@]}" "migrate-application")
+    local DIRECTORIES_LIST
+    local FILEPATH
+    local RELATIVE_PATH
+
+    if [ ! -d "${DIRECTORY_PATH}" ]; then
+        return 0
+    fi
+
+    DIRECTORIES_LIST="$(printf ', %s' "${DIRECTORIES[@]}")"
+    DIRECTORIES_LIST="${DIRECTORIES_LIST:2}"
+
+    while IFS= read -r -d '' FILEPATH; do
+        RELATIVE_PATH="${FILEPATH#"${DIRECTORY_PATH}/"}"
+
+        if [ -d "${FILEPATH}" ]; then
+            if ! containsElement "${RELATIVE_PATH}" "${DIRECTORIES[@]}"; then
+                echo -e "[${RED}ERROR${NO_COLOR}] Directory orchestration/kubernetes/${1}/${RELATIVE_PATH} is not named after a kustomization, use one of: ${DIRECTORIES_LIST}"
+                exit 1
+            fi
+        elif [[ "${RELATIVE_PATH}" != */* ]]; then
+            echo -e "[${RED}ERROR${NO_COLOR}] File orchestration/kubernetes/${1}/${RELATIVE_PATH} has to be placed into a directory named after a kustomization: ${DIRECTORIES_LIST}"
+            exit 1
+        elif [[ "${RELATIVE_PATH}" != *.yaml && "${RELATIVE_PATH}" != *.yml ]]; then
+            echo -e "[${RED}ERROR${NO_COLOR}] File orchestration/kubernetes/${1}/${RELATIVE_PATH} is not a .yaml or .yml manifest (files and directories starting with a dot are ignored)"
+            exit 1
+        fi
+    done < <(find "${DIRECTORY_PATH}" -mindepth 1 -name '.*' -prune -o -print0)
+}
+
+# list_project_kustomize_files <patches|resources> <directory>
+# Prints the manifests of the directory (NUL-terminated) in a stable alphabetical order
+function list_project_kustomize_files() {
+    local DIRECTORY_PATH="${CONFIGURATION_TARGET_PATH}/${1}/${2}"
+
+    if [ ! -d "${DIRECTORY_PATH}" ]; then
+        return 0
+    fi
+
+    find "${DIRECTORY_PATH}" -mindepth 1 -maxdepth 1 ! -type d ! -name '.*' \( -name '*.yaml' -o -name '*.yml' \) -print0 | LC_ALL=C sort -z
+}
+
+# kustomization_add <kustomization> <patches|resources> <filepath-relative-to-configuration>
+# Adds a strategic merge patch or a resource to a kustomization (once). The kustomization keeps
+# the indentation of the package (4 spaces): kustomization_insert_resource copes with any
+# indentation, but deploy-project.sh scripts of projects may still add items by the former
+# sed "/resources:/a\    - ..." idiom, which works with 4 spaces only.
+function kustomization_add() {
+    local KUSTOMIZATION_FILEPATH="${CONFIGURATION_TARGET_PATH}/kustomize/${1}/kustomization.yaml"
+    local ENTRY="../../${3}"
+
+    # The migrate-application kustomizations are nested one level deeper
+    if [[ "${1}" == */* ]]; then
+        ENTRY="../${ENTRY}"
+    fi
+
+    if [ "${2}" = "patches" ]; then
+        if [ -z "$(ENTRY="${ENTRY}" yq e '.patches[] | select(.path == strenv(ENTRY)) | .path' "${KUSTOMIZATION_FILEPATH}")" ]; then
+            ENTRY="${ENTRY}" yq -I4 e -i '.patches += [{"path": strenv(ENTRY)}]' "${KUSTOMIZATION_FILEPATH}"
+        fi
+    else
+        if [ -z "$(ENTRY="${ENTRY}" yq e '.resources[] | select(. == strenv(ENTRY))' "${KUSTOMIZATION_FILEPATH}")" ]; then
+            ENTRY="${ENTRY}" yq -I4 e -i '.resources += [strenv(ENTRY)]' "${KUSTOMIZATION_FILEPATH}"
+        fi
+    fi
+}
+
+# assert_kustomization_builds <kustomization>
+# deploy.sh builds most of the kustomizations only after the application is migrated, a patch
+# whose target does not exist or an invalid manifest would fail the deployment there
+function assert_kustomization_builds() {
+    local KUSTOMIZE_ERROR
+
+    if ! KUSTOMIZE_ERROR=$(kustomize build --load-restrictor LoadRestrictionsNone "${CONFIGURATION_TARGET_PATH}/kustomize/${1}" 2>&1 > /dev/null); then
+        echo -e "[${RED}ERROR${NO_COLOR}] The patches and resources of the project cannot be applied to the kustomization ${1}:"
+        echo "${KUSTOMIZE_ERROR}"
+        exit 1
+    fi
+}
+
+# assert_first_container_kept <kustomization> <deployment>
+# deploy.sh runs its commands (kubectl exec without a container name) in the first container of
+# the webserver-php-fpm and cron pods. A strategic merge patch moves the containers it lists to
+# the beginning of the list, so a patch of another container would make that one the first.
+function assert_first_container_kept() {
+    local EXPECTED_CONTAINER_NAME
+    local CONTAINER_NAME
+
+    EXPECTED_CONTAINER_NAME=$(yq e '.spec.template.spec.containers[0].name' "${CONFIGURATION_TARGET_PATH}/deployments/${2}.yaml")
+    CONTAINER_NAME=$(kustomize build --load-restrictor LoadRestrictionsNone "${CONFIGURATION_TARGET_PATH}/kustomize/${1}" 2> /dev/null \
+        | DEPLOYMENT_NAME="${2}" yq e 'select(.kind == "Deployment" and .metadata.name == strenv(DEPLOYMENT_NAME)) | .spec.template.spec.containers[0].name' -)
+
+    if [ -n "${CONTAINER_NAME}" ] && [ "${CONTAINER_NAME}" != "${EXPECTED_CONTAINER_NAME}" ]; then
+        echo -e "[${RED}ERROR${NO_COLOR}] The patches of the project make \"${CONTAINER_NAME}\" the first container of the ${2} deployment instead of \"${EXPECTED_CONTAINER_NAME}\", which the deployment runs its commands in. A strategic merge patch moves the containers it lists to the beginning of the list, list \"- name: ${EXPECTED_CONTAINER_NAME}\" as the first container in the patch."
+        exit 1
+    fi
 }
 
 # Install package for slack notification
