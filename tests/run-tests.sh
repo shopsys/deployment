@@ -113,6 +113,8 @@ check_requirements() {
 setup_test_environment() {
     local scenario_name="$1"
     local domain_count="$2"
+    # The configuration directory of the application and the file of its domains
+    local domains_urls_dist="${3:-config/domains_urls.yaml.dist}"
     local test_tmp="${TMP_DIR}/${scenario_name}"
 
     # Clean up previous run
@@ -122,7 +124,7 @@ setup_test_environment() {
     # Create project structure that mimics a real project
     mkdir -p "${test_tmp}/vendor/shopsys/deployment"
     mkdir -p "${test_tmp}/orchestration"
-    mkdir -p "${test_tmp}/config"
+    mkdir -p "$(dirname "${test_tmp}/${domains_urls_dist}")"
     mkdir -p "${test_tmp}/var/deployment"
     mkdir -p "${test_tmp}/deploy"
 
@@ -142,10 +144,10 @@ setup_test_environment() {
     fi
 
     # Create domains_urls.yaml.dist dynamically based on domain count
-    echo "domains_urls:" > "${test_tmp}/config/domains_urls.yaml.dist"
+    echo "domains_urls:" > "${test_tmp}/${domains_urls_dist}"
     for i in $(seq 1 ${domain_count}); do
-        echo "    -   id: ${i}" >> "${test_tmp}/config/domains_urls.yaml.dist"
-        echo "        url: ~" >> "${test_tmp}/config/domains_urls.yaml.dist"
+        echo "    -   id: ${i}" >> "${test_tmp}/${domains_urls_dist}"
+        echo "        url: ~" >> "${test_tmp}/${domains_urls_dist}"
     done
 
     # Create basicHttpAuth file (required by deploy.sh)
@@ -246,16 +248,18 @@ run_scenario() {
         return 1
     fi
 
-    # Get domain count from env.sh
+    # Get domain count and the file of the domains of the application (TEST_DOMAINS_URLS_DIST) from env.sh
     local domain_count=1
+    local domains_urls_dist="config/domains_urls.yaml.dist"
     if [ -f "${scenario_dir}/env.sh" ]; then
         domain_count=$(source "${scenario_dir}/env.sh" && echo "${DOMAIN_COUNT:-1}")
+        domains_urls_dist=$(source "${scenario_dir}/env.sh" && echo "${TEST_DOMAINS_URLS_DIST:-config/domains_urls.yaml.dist}")
     fi
 
     # Set up test environment
     print_info "Setting up test environment..."
     local test_tmp
-    test_tmp=$(setup_test_environment "$scenario_name" "$domain_count")
+    test_tmp=$(setup_test_environment "$scenario_name" "$domain_count" "$domains_urls_dist")
 
     # Generate manifests using scenario's deploy-project.sh, which simulates the deployment at the end
     print_info "Generating manifests and simulating the deployment using deploy-project.sh..."

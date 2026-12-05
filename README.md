@@ -115,6 +115,7 @@ If you want to define your custom variables see [Define custom variables](#defin
 | STOREFRONT_ENABLED           | _1_ OR _0_                       | Set to 0 when the project has no Storefront, see [Deploy without the Storefront, RabbitMQ or Gotenberg](#deploy-without-the-storefront-rabbitmq-or-gotenberg) (default: 1) | All |
 | RABBITMQ_ENABLED             | _1_ OR _0_                       | Set to 0 when the project does not use RabbitMQ, see [Deploy without the Storefront, RabbitMQ or Gotenberg](#deploy-without-the-storefront-rabbitmq-or-gotenberg) (default: 1) | All |
 | GOTENBERG_ENABLED            | _1_ OR _0_                       | Set to 0 when the project does not use Gotenberg, see [Deploy without the Storefront, RabbitMQ or Gotenberg](#deploy-without-the-storefront-rabbitmq-or-gotenberg) (default: 1) | All |
+| CONFIG_DIRECTORY             | app/config                       | Directory of the configuration of the application relative to it, where `domains_urls.yaml.dist` (or `.yml.dist`) is; the generated `domains_urls.yaml` is mounted to the same path in the containers (default: config) | All |
 
 *1) Credentials can be generated in Gitlab (Settings -> Repository -> Deploy Tokens) with `read_registry` scope only 
 

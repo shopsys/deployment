@@ -25,6 +25,7 @@
 - the RabbitMQ management ingress is deployed only when `deploy-project.sh` loads `deploy/parts/domain-rabbitmq-management.sh`, see [Publish the RabbitMQ management](./README.md#publish-the-rabbitmq-management) ([#90](https://github.com/shopsys/deployment/pull/90))
 - the Storefront, RabbitMQ and Gotenberg can be switched off by `STOREFRONT_ENABLED=0`, `RABBITMQ_ENABLED=0` and `GOTENBERG_ENABLED=0`, see [Deploy without the Storefront, RabbitMQ or Gotenberg](./README.md#deploy-without-the-storefront-rabbitmq-or-gotenberg) ([#90](https://github.com/shopsys/deployment/pull/90))
   - if you changed `deploy/parts/deploy.sh` or a kustomization only to deploy without them, use the switches instead
+- set `CONFIG_DIRECTORY` if your application keeps its configuration elsewhere than in `config/` (e.g. `app/config`) ([#90](https://github.com/shopsys/deployment/pull/90))
 
 ## Upgrade from v5.4.0 to v5.5.0
 
