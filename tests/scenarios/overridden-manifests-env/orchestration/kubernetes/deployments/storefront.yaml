@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storefront
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: storefront
+  template:
+    metadata:
+      annotations:
+        logging/enabled: "false"
+        project/app: "storefront"
+        project/environment: "{{PROJECT_ENVIRONMENT}}"
+        project/name: "{{NAME_OF_PROJECT}}"
+      labels:
+        app: storefront
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: "kubernetes.io/hostname"
+                labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values:
+                        - storefront
+      containers:
+        - name: storefront
+          image: "{{STOREFRONT_TAG}}"
+          ports:
+            - name: storefront
+              containerPort: 3000
+              protocol: TCP
+          lifecycle:
+            preStop:
+              exec:
+                command:
+                  - sleep
+                  - '10'
+          resources:
+            limits:
+              memory: "1.5Gi"
+            requests:
+              cpu: "500m"
+              memory: "800Mi"
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 30
+            periodSeconds: 5
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 5
+          env:
+            - name: S1
+              value: "1"
+            - name: S2
+              value: "2"
+            - name: S3
+              value: "3"
+            - name: S4
+              value: "4"
+            - name: S5
+              value: "5"
+            - name: S6
+              value: "6"
+            - name: S7
+              value: "7"
+            - name: S8
+              value: "8"
+      terminationGracePeriodSeconds: 60
+      imagePullSecrets:
+        - name: dockerregistry

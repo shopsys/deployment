@@ -8,144 +8,75 @@ else
     ENVIRONMENT_VARIABLES["MAILER_FORCE_WHITELIST"]=true
 fi
 
-# Webserver Deployment configuration files
-ITERATOR=0
+# Containers receiving the variables (see "Environment variables" in functions.sh): the consumers,
+# PHP-FPM, cron and the migration jobs get ENVIRONMENT_VARIABLES, the Storefront gets
+# STOREFRONT_ENVIRONMENT_VARIABLES
+ENVIRONMENT_VARIABLES_CONTAINERS=()
 
-for key in "${!ENVIRONMENT_VARIABLES[@]}"; do
-    if [ -z "${ENVIRONMENT_VARIABLES[$key]}" ]
-    then
-        echo "Variable '${key}' couldn't be set because it's empty"
-    else
-        export YQ_KEY="${key}"
-        export YQ_VALUE="${ENVIRONMENT_VARIABLES[$key]}"
-
-        # Consumer deployments
-        for CONSUMER_FILE in "${CONFIGURATION_TARGET_PATH}/deployments/"consumer-*.yaml; do
-            if [ -f "$CONSUMER_FILE" ]; then
-                yq e -i "
-                      .spec.template.spec.containers[0].env[${ITERATOR}] = {
-                        \"name\": strenv(YQ_KEY),
-                        \"value\": strenv(YQ_VALUE)
-                      }
-                    " "${CONSUMER_FILE}"
-            fi
-        done
-
-        # Webserver PHP-FPM deployment
-        yq e -i "
-          .spec.template.spec.containers[0].env[${ITERATOR}] = {
-            \"name\": strenv(YQ_KEY),
-            \"value\": strenv(YQ_VALUE)
-          }
-        " "${CONFIGURATION_TARGET_PATH}/deployments/webserver-php-fpm.yaml"
-
-        # Cron deployment
-        yq e -i "
-          .spec.template.spec.containers[0].env[${ITERATOR}] = {
-            \"name\": strenv(YQ_KEY),
-            \"value\": strenv(YQ_VALUE)
-          }
-        " "${CONFIGURATION_TARGET_PATH}/deployments/cron.yaml"
-
-        # Environment configmap for cronjob: the value is single-quoted for the shell (a quote in it is
-        # written as '\'') and the lines of a multi-line value are indented as a part of the YAML block
-        ENV_VALUE="${ENVIRONMENT_VARIABLES[${key}]//\'/\'\\\'\'}"
-        ENV_VALUE="${ENV_VALUE//$'\n'/$'\n'        }"
-        ENV_LINE="        export ${key}='${ENV_VALUE}'"
-        echo "${ENV_LINE}" >> "${CONFIGURATION_TARGET_PATH}/configmap/cron-env.yaml"
-
-        # Migration Job - First deploy
-        yq e -i "
-          .spec.template.spec.containers[0].env[${ITERATOR}] = {
-            \"name\": strenv(YQ_KEY),
-            \"value\": strenv(YQ_VALUE)
-          }
-        " "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/first-deploy/migrate-application.yaml"
-
-        # Migration Job - First deploy with demo data
-        yq e -i "
-          .spec.template.spec.containers[0].env[${ITERATOR}] = {
-            \"name\": strenv(YQ_KEY),
-            \"value\": strenv(YQ_VALUE)
-          }
-        " "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/first-deploy-with-demo-data/migrate-application.yaml"
-
-        # Migration Job - Continuous deploy
-        yq e -i "
-          .spec.template.spec.containers[0].env[${ITERATOR}] = {
-            \"name\": strenv(YQ_KEY),
-            \"value\": strenv(YQ_VALUE)
-          }
-        " "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/continuous-deploy/migrate-application.yaml"
-
-        ITERATOR=$(expr $ITERATOR + 1)
+for CONSUMER_FILE in "${CONFIGURATION_TARGET_PATH}/deployments/"consumer-*.yaml; do
+    if [ -f "${CONSUMER_FILE}" ]; then
+        ENVIRONMENT_VARIABLES_CONTAINERS+=("deployments/$(basename "${CONSUMER_FILE}"):containers[0]")
     fi
 done
+
+ENVIRONMENT_VARIABLES_CONTAINERS+=(
+    "deployments/webserver-php-fpm.yaml:containers[0]"
+    "deployments/cron.yaml:containers[0]"
+    "kustomize/migrate-application/first-deploy/migrate-application.yaml:containers[0]"
+    "kustomize/migrate-application/first-deploy-with-demo-data/migrate-application.yaml:containers[0]"
+    "kustomize/migrate-application/continuous-deploy/migrate-application.yaml:containers[0]"
+)
+
+STOREFRONT_ENVIRONMENT_VARIABLES_CONTAINERS=(
+    "deployments/storefront.yaml:containers[0]"
+)
+
+environment_variables_names ENVIRONMENT_VARIABLES ENVIRONMENT_VARIABLES_NAMES
+environment_variables_to_containers ENVIRONMENT_VARIABLES ENVIRONMENT_VARIABLES_NAMES ENVIRONMENT_VARIABLES_CONTAINERS
+
+# Environment of the cron jobs: every value is single-quoted for the shell (a quote in it is written
+# as '\'') and the lines of a multi-line value are indented as a part of the YAML block
+for ENV_NAME in "${ENVIRONMENT_VARIABLES_NAMES[@]}"; do
+    ENV_VALUE="${ENVIRONMENT_VARIABLES[${ENV_NAME}]//\'/\'\\\'\'}"
+    ENV_VALUE="${ENV_VALUE//$'\n'/$'\n'        }"
+    echo "        export ${ENV_NAME}='${ENV_VALUE}'" >> "${CONFIGURATION_TARGET_PATH}/configmap/cron-env.yaml"
+done
+
 unset ENVIRONMENT_VARIABLES
-unset YQ_KEY
-unset YQ_VALUE
+unset ENVIRONMENT_VARIABLES_NAMES
+unset ENVIRONMENT_VARIABLES_CONTAINERS
 
-# Storefront Deployment configuration files
-ITERATOR=0
-for key in "${!STOREFRONT_ENVIRONMENT_VARIABLES[@]}"; do
+environment_variables_names STOREFRONT_ENVIRONMENT_VARIABLES STOREFRONT_ENVIRONMENT_VARIABLES_NAMES
+environment_variables_to_containers STOREFRONT_ENVIRONMENT_VARIABLES STOREFRONT_ENVIRONMENT_VARIABLES_NAMES STOREFRONT_ENVIRONMENT_VARIABLES_CONTAINERS
 
-    if [ -z "${STOREFRONT_ENVIRONMENT_VARIABLES[${key}]}" ]
-    then
-        echo "Variable '${key}' couldn't be set because it's empty"
-    else
-        export YQ_KEY="${key}"
-        export YQ_VALUE="${STOREFRONT_ENVIRONMENT_VARIABLES[$key]}"
-        yq e -i "
-          .spec.template.spec.containers[0].env[${ITERATOR}] = {
-            \"name\": strenv(YQ_KEY),
-            \"value\": strenv(YQ_VALUE)
-          }
-        " "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml"
+# Position of the next variable of the Storefront container, the variables of the domains follow
+ITERATOR=${#STOREFRONT_ENVIRONMENT_VARIABLES_NAMES[@]}
 
-        ITERATOR=$(expr $ITERATOR + 1)
-    fi
-done
 unset STOREFRONT_ENVIRONMENT_VARIABLES
-unset YQ_KEY
-unset YQ_VALUE
+unset STOREFRONT_ENVIRONMENT_VARIABLES_NAMES
+unset STOREFRONT_ENVIRONMENT_VARIABLES_CONTAINERS
 
 find ${CONFIGURATION_TARGET_PATH} -type f | xargs sed -i  's/nullPlaceholder//' # Remove nullPlaceholder from deployment files
 
 # Add domains configuration to storefront container
+STOREFRONT_DOMAIN_VARIABLES=()
+
 for DOMAIN in ${DOMAINS[@]}; do
     BASENAME=${!DOMAIN}
 
-    export YQ_KEY="${DOMAIN}"
-    export YQ_VALUE="https://${BASENAME}/"
-    yq e -i "
-      .spec.template.spec.containers[0].env[${ITERATOR}] = {
-        \"name\": strenv(YQ_KEY),
-        \"value\": strenv(YQ_VALUE)
-      }
-    " "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml"
-
-    ITERATOR=$(expr $ITERATOR + 1)
-
-    export YQ_KEY="${DOMAIN/DOMAIN_HOSTNAME/PUBLIC_GRAPHQL_ENDPOINT_HOSTNAME}"
-    export YQ_VALUE="https://${BASENAME}/graphql/"
-    yq e -i "
-      .spec.template.spec.containers[0].env[${ITERATOR}] = {
-        \"name\": strenv(YQ_KEY),
-        \"value\": strenv(YQ_VALUE)
-      }
-    " "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml"
-
-    ITERATOR=$(expr $ITERATOR + 1)
+    STOREFRONT_DOMAIN_VARIABLES+=(
+        "${DOMAIN}=https://${BASENAME}/"
+        "${DOMAIN/DOMAIN_HOSTNAME/PUBLIC_GRAPHQL_ENDPOINT_HOSTNAME}=https://${BASENAME}/graphql/"
+    )
 done
 
-yq e -i "
-  .spec.template.spec.containers[0].env[${ITERATOR}] = {
-    \"name\": \"INTERNAL_ENDPOINT\",
-    \"value\": \"http://webserver-php-fpm:8080/\"
-  }
-" "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml"
+STOREFRONT_DOMAIN_VARIABLES+=("INTERNAL_ENDPOINT=http://webserver-php-fpm:8080/")
 
-unset YQ_KEY
-unset YQ_VALUE
+write_environment_variables "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml" "containers[0]" "${ITERATOR}" "${STOREFRONT_DOMAIN_VARIABLES[@]}"
+
+# ITERATOR ends at the position of INTERNAL_ENDPOINT as before, for deploy-project.sh scripts using it
+ITERATOR=$(( ITERATOR + ${#STOREFRONT_DOMAIN_VARIABLES[@]} - 1 ))
+
+unset STOREFRONT_DOMAIN_VARIABLES
 
 echo -e "[${GREEN}OK${NO_COLOR}]"

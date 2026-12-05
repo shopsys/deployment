@@ -16,6 +16,7 @@
   - if your project has its own copy of `deploy/parts/deploy.sh`, update it
 - the images of nginx, RabbitMQ and the Redis exporter can be changed by `NGINX_VERSION`, `RABBITMQ_VERSION` and `REDIS_EXPORTER_VERSION`, the same way as `REDIS_VERSION` and `GOTENBERG_VERSION`, see [Set custom versions of the images](./README.md#set-custom-versions-of-the-images) ([#93](https://github.com/shopsys/deployment/pull/93))
   - if your project has its own copy of `deploy/parts/kubernetes-variables.sh`, update it, otherwise the images are not set
+- `deploy/parts/environment-variables.sh` was rewritten, if your project has its own copy of it, update it ([#89](https://github.com/shopsys/deployment/pull/89))
 
 ## Upgrade from v5.4.0 to v5.5.0
 
