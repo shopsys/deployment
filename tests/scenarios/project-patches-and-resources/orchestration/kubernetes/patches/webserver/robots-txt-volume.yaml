@@ -1,0 +1,20 @@
+# Mounts the ConfigMap from resources/webserver/configmap-robots-txt.yaml into the webserver container.
+# The php-fpm container is listed (by its name only) to stay the first container of the pod.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: webserver-php-fpm
+spec:
+    template:
+        spec:
+            volumes:
+                -   name: robots-txt
+                    configMap:
+                        name: robots-txt
+            containers:
+                -   name: php-fpm
+                -   name: webserver
+                    volumeMounts:
+                        -   name: robots-txt
+                            mountPath: /var/www/html/web/robots.txt
+                            subPath: robots.txt

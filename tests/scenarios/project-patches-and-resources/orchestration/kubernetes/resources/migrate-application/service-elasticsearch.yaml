@@ -1,0 +1,8 @@
+# Deployed together with the other services of the application (Redis, RabbitMQ, ...)
+apiVersion: v1
+kind: Service
+metadata:
+    name: elasticsearch
+spec:
+    type: ExternalName
+    externalName: "{{PROJECT_NAME}}.elasticsearch.example.com"

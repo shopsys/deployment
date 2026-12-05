@@ -1,0 +1,1 @@
+Project patching manifests of the package, adding its own manifests and passing environment variables to its containers

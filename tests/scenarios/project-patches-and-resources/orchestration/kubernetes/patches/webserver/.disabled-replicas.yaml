@@ -1,0 +1,7 @@
+# Ignored, the files starting with a dot are not added to the kustomization
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: webserver-php-fpm
+spec:
+    replicas: 99
