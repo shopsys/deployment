@@ -259,6 +259,8 @@ fi
 
 function checkDomainIsRunning() {
     local domainHostname=$1
+    local forcedHttpAuthDomain
+    local -a forcedHttpAuthHostnames=()
     local curlHeadersFile
     local curlErrorFile
     local curlExitCode=0
@@ -266,13 +268,20 @@ function checkDomainIsRunning() {
     local curlFinalUrl curlRedirects curlRemoteIp curlTimeFirstByte curlTimeTotal
     echo -n "Check if website is running (${domainHostname}) "
 
+    # FORCE_HTTP_AUTH_IN_PRODUCTION lists the names of the variables of the domains (as domains.sh reads it)
+    for forcedHttpAuthDomain in "${FORCE_HTTP_AUTH_IN_PRODUCTION[@]}"; do
+        if [[ "${forcedHttpAuthDomain}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+            forcedHttpAuthHostnames+=("${!forcedHttpAuthDomain}")
+        fi
+    done
+
     curlHeadersFile=$(mktemp)
     curlErrorFile=$(mktemp)
 
     # -S and the write-out are used only for the report of a failed check
     local curlOptions=(-L -s -S -o /dev/null -D "${curlHeadersFile}" -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}')
 
-    if [ ${RUNNING_PRODUCTION} -eq "1" ] && ! containsElement ${domainHostname} ${FORCE_HTTP_AUTH_IN_PRODUCTION[@]}; then
+    if [ ${RUNNING_PRODUCTION} -eq "1" ] && ! containsElement "${domainHostname}" "${forcedHttpAuthHostnames[@]}"; then
         curlResult=$(curl "${curlOptions[@]}" https://${domainHostname} 2> "${curlErrorFile}") || curlExitCode=$?
     else
         if [ -z ${HTTP_AUTH_CREDENTIALS} ]; then

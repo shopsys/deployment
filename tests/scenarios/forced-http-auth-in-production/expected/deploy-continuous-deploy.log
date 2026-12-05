@@ -57,5 +57,5 @@ kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-production 
 kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-production -- ./phing clean-redis-storefront
 kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-production -- ./phing -l
 curl -L -s -S -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://www.example.com
-curl -L -s -S -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://www.example.sk
+curl --user tester:secret -L -s -S -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://www.example.sk
 exit status: 0
