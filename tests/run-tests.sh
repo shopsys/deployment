@@ -284,8 +284,9 @@ main() {
 
     check_requirements
 
-    # Clean tmp directory
-    rm -rf "$TMP_DIR"
+    # Clean tmp directory, unless the files of the previous runs are kept (every scenario
+    # recreates its own directory anyway)
+    [ "$KEEP_TMP" = "1" ] || rm -rf "$TMP_DIR"
     mkdir -p "$TMP_DIR"
 
     reset_counters
