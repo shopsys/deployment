@@ -1,0 +1,22 @@
+# Route redirecting a hostname served by its own HTTPS listener to a domain of the project,
+# keeping the path. Rendered for the www/non-www counterpart of every domain (with the
+# hsts SnippetsFilter appended) and for the additional domains from REDIRECT_DOMAINS.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+    name: "{{ROUTE_NAME}}"
+spec:
+    parentRefs:
+        -   group: gateway.networking.k8s.io
+            kind: ListenerSet
+            name: eshop
+            sectionName: "https-{{REDIRECT_HOSTNAME}}"
+    hostnames:
+        - "{{REDIRECT_HOSTNAME}}"
+    rules:
+        -   filters:
+                -   type: RequestRedirect
+                    requestRedirect:
+                        scheme: https
+                        hostname: "{{HOSTNAME}}"
+                        statusCode: 308

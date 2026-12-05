@@ -1,0 +1,26 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+    name: feeds
+spec:
+    parentRefs:
+        -   group: gateway.networking.k8s.io
+            kind: ListenerSet
+            name: eshop
+            sectionName: "https-{{DOMAIN_HOSTNAME_1}}"
+    hostnames:
+        - "{{DOMAIN_HOSTNAME_1}}"
+    rules:
+        -   matches:
+                -   path:
+                        type: PathPrefix
+                        value: /feeds
+            filters:
+                -   type: ExtensionRef
+                    extensionRef:
+                        group: gateway.nginx.org
+                        kind: SnippetsFilter
+                        name: feeds
+            backendRefs:
+                -   name: webserver-php-fpm
+                    port: 8080

@@ -1,0 +1,14 @@
+# ListenerSet holding the HTTPS listeners of the project. It attaches to the shared cluster
+# Gateway, which must allow it via spec.allowedListeners. A listener rendered from
+# .listener.yaml is appended for every published hostname.
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+    name: eshop
+spec:
+    parentRef:
+        group: gateway.networking.k8s.io
+        kind: Gateway
+        name: "{{GATEWAY_NAME}}"
+        namespace: "{{GATEWAY_NAMESPACE}}"
+    listeners: []

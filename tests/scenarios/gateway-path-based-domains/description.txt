@@ -1,0 +1,1 @@
+Production with a path-based domain sharing its hostname with another domain and a custom Gateway

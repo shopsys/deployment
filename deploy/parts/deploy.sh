@@ -77,6 +77,13 @@ else
     fi
 fi
 
+if [ "${GATEWAY_API_ENABLED}" = "1" ]; then
+    # Missing CRDs or permissions would otherwise fail the deployment after the migrations,
+    # with the maintenance page still turned on
+    echo -n "    Validate Gateway API configuration "
+    runCommand "ERROR" "kustomize build --load-restrictor LoadRestrictionsNone \"${CONFIGURATION_TARGET_PATH}/kustomize/webserver\" | kubectl apply --dry-run=server -f -"
+fi
+
 DEPLOYED_CRON_POD=$(kubectl get pods --namespace=${PROJECT_NAME} --field-selector=status.phase=Running -l app=cron -o=jsonpath='{.items[?(@.status.containerStatuses[0].state.running)].metadata.name}') || true
 
 if [[ -n ${DEPLOYED_CRON_POD} ]]; then
@@ -177,6 +184,30 @@ if [ ${ENABLE_AUTOSCALING} = true ]; then
     runCommand "SKIP" "kubectl delete hpa storefront --namespace=${PROJECT_NAME}"
 fi
 
+if [ "${GATEWAY_API_ENABLED}" = "1" ]; then
+    # kubectl apply never deletes anything, so resources that are no longer rendered (a route
+    # of a removed domain, an IP allowlist that was turned off) would stay in effect.
+    # Only resources labeled by the deployment are deleted, and only when both lists were
+    # obtained - an empty list of rendered resources must never delete everything.
+    GATEWAY_RESOURCE_TYPES="httproutes.gateway.networking.k8s.io,listenersets.gateway.networking.k8s.io,certificates.cert-manager.io,accesspolicies.gateway.nginx.org,authenticationfilters.gateway.nginx.org,snippetsfilters.gateway.nginx.org"
+    GATEWAY_LABEL_SELECTOR="${GATEWAY_MANAGED_BY_LABEL}=${GATEWAY_MANAGED_BY_VALUE}"
+
+    if GATEWAY_DEPLOYED_RESOURCES=$(kubectl get "${GATEWAY_RESOURCE_TYPES}" --namespace=${PROJECT_NAME} -l "${GATEWAY_LABEL_SELECTOR}" -o name 2>/dev/null) \
+        && GATEWAY_RENDERED_RESOURCES=$(kustomize build --load-restrictor LoadRestrictionsNone "${CONFIGURATION_TARGET_PATH}/kustomize/webserver" | gateway_list_rendered_resources) \
+        && [ -n "${GATEWAY_RENDERED_RESOURCES}" ]
+    then
+        GATEWAY_STALE_RESOURCES=$(echo "${GATEWAY_DEPLOYED_RESOURCES}" | grep -vxF -f <(echo "${GATEWAY_RENDERED_RESOURCES}") | grep . || true)
+
+        if [ -n "${GATEWAY_STALE_RESOURCES}" ]; then
+            echo -n "    Delete Gateway API resources that are no longer used "
+            runCommand "ERROR" "kubectl delete --namespace=${PROJECT_NAME} ${GATEWAY_STALE_RESOURCES//$'\n'/ }"
+            echo "${GATEWAY_STALE_RESOURCES}"
+        fi
+    else
+        echo -e "    Delete Gateway API resources that are no longer used [${YELLOW}SKIP${NO_COLOR}]"
+    fi
+fi
+
 echo -n "    Deploy Webserver and PHP-FPM container with Storefront"
 runCommand "ERROR" "kustomize build --load-restrictor LoadRestrictionsNone  \"${CONFIGURATION_TARGET_PATH}/kustomize/webserver\" | kubectl apply -f -"
 
@@ -258,6 +289,17 @@ if [ ${DISABLE_WEBSITE_RUNNING_CHECK} = false ]; then
         domainHostname="${!domain}"
         checkDomainIsRunning "$domainHostname"
     done
+fi
+
+if [ "${GATEWAY_API_ENABLED}" = "1" ]; then
+    LEGACY_INGRESSES=$(kubectl get ingress --namespace=${PROJECT_NAME} -o name 2>/dev/null) || true
+
+    if [ -n "${LEGACY_INGRESSES}" ]; then
+        echo ""
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] The project is published via Gateway API, but its namespace still contains Ingress resources:"
+        echo "${LEGACY_INGRESSES}"
+        echo "Delete them once the traffic is switched to the Gateway (see README.md)."
+    fi
 fi
 
 slack_notification "end"

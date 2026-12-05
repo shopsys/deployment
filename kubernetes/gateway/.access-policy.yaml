@@ -1,0 +1,14 @@
+# IP allowlist restricting access to a route: MCP_IP_WHITELIST, RABBITMQ_IP_WHITELIST and
+# the Cloudflare ranges for the routes of the domains behind Cloudflare.
+# The rules are filled in with the allowed IP addresses (64 at most).
+apiVersion: gateway.nginx.org/v1alpha1
+kind: AccessPolicy
+metadata:
+    name: "{{ROUTE_NAME}}"
+spec:
+    targetRefs:
+        -   group: gateway.networking.k8s.io
+            kind: HTTPRoute
+            name: "{{ROUTE_NAME}}"
+    action: Allow
+    rules: []
