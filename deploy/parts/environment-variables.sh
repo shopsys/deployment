@@ -47,8 +47,11 @@ for key in "${!ENVIRONMENT_VARIABLES[@]}"; do
           }
         " "${CONFIGURATION_TARGET_PATH}/deployments/cron.yaml"
 
-        # Environment configmap for cronjob
-        ENV_LINE="        export ${key}='${ENVIRONMENT_VARIABLES[${key}]}'"
+        # Environment configmap for cronjob: the value is single-quoted for the shell (a quote in it is
+        # written as '\'') and the lines of a multi-line value are indented as a part of the YAML block
+        ENV_VALUE="${ENVIRONMENT_VARIABLES[${key}]//\'/\'\\\'\'}"
+        ENV_VALUE="${ENV_VALUE//$'\n'/$'\n'        }"
+        ENV_LINE="        export ${key}='${ENV_VALUE}'"
         echo "${ENV_LINE}" >> "${CONFIGURATION_TARGET_PATH}/configmap/cron-env.yaml"
 
         # Migration Job - First deploy
@@ -84,9 +87,9 @@ unset YQ_VALUE
 
 # Storefront Deployment configuration files
 ITERATOR=0
-for key in ${!STOREFRONT_ENVIRONMENT_VARIABLES[@]}; do
+for key in "${!STOREFRONT_ENVIRONMENT_VARIABLES[@]}"; do
 
-    if [ -z ${STOREFRONT_ENVIRONMENT_VARIABLES[${key}]} ]
+    if [ -z "${STOREFRONT_ENVIRONMENT_VARIABLES[${key}]}" ]
     then
         echo "Variable '${key}' couldn't be set because it's empty"
     else

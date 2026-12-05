@@ -10,6 +10,11 @@
 2. Run `composer update shopsys/deployment`
 3. Check files in mentioned pull requests and if you have any of them extended in your project, apply changes manually
 
+## Upgrade from v5.5.0 to v5.6.0
+
+- a value of `ENVIRONMENT_VARIABLES` containing a single quote or a line break no longer breaks the environment of the cron jobs (the `cron-env` configmap)
+- `STOREFRONT_ENVIRONMENT_VARIABLES` are checked for emptiness the same way as `ENVIRONMENT_VARIABLES`: a value consisting of spaces is set instead of being skipped as empty, and values with spaces or `*` no longer print shell errors
+
 ## Upgrade from v5.4.0 to v5.5.0
 
 - upgraded nginx to version 1.31 to resolve HTTP/2 vulnerabilities CVE-2026-123007 and CVE-2026-123633 ([#87](https://github.com/shopsys/deployment/pull/87))

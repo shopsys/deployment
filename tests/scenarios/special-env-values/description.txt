@@ -1,0 +1,1 @@
+Environment variable values with a quote, line breaks, spaces, only a space and a glob character
