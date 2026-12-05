@@ -94,7 +94,7 @@ else
     fi
 fi
 
-DEPLOYED_CRON_POD=$(kubectl get pods --namespace=${PROJECT_NAME} --field-selector=status.phase=Running -l app=cron -o=jsonpath='{.items[?(@.status.containerStatuses[0].state.running)].metadata.name}') || true
+DEPLOYED_CRON_POD=$(ready_pod_name "cron") || true
 
 if [[ -n ${DEPLOYED_CRON_POD} ]]; then
     echo -n "Lock crons to prevent run next iteration "
@@ -140,7 +140,7 @@ if [ ${MIGRATION_COMPLETE_EXIT_CODE} -eq 1 ]; then
     echo -n "Restore previous cron container "
     runCommand "SKIP" "kubectl delete pod --namespace=${PROJECT_NAME} ${DEPLOYED_CRON_POD}"
 
-    RUNNING_WEBSERVER_PHP_FPM_POD=$(kubectl get pods --namespace=${PROJECT_NAME} --field-selector=status.phase=Running -l app=webserver-php-fpm -o=jsonpath='{.items[0].metadata.name}')
+    RUNNING_WEBSERVER_PHP_FPM_POD=$(ready_pod_name "webserver-php-fpm")
 
     echo -n "Disable Maintenance page if exists "
     runCommand "SKIP" "kubectl exec ${RUNNING_WEBSERVER_PHP_FPM_POD} --namespace=${PROJECT_NAME} -- ./phing maintenance-off"
@@ -234,7 +234,8 @@ if [ ${ENABLE_AUTOSCALING} = true ]; then
     fi
 fi
 
-RUNNING_WEBSERVER_PHP_FPM_POD=$(kubectl get pods --namespace=${PROJECT_NAME} --field-selector=status.phase=Running -l app=webserver-php-fpm -o=jsonpath='{.items[?(@.status.containerStatuses[0].state.running)].metadata.name}')
+# A pod of the new version, those of the previous one may still be terminating
+RUNNING_WEBSERVER_PHP_FPM_POD=$(ready_pod_name "webserver-php-fpm")
 
 echo -n "Disable maintenance page "
 runCommand "ERROR" "kubectl exec ${RUNNING_WEBSERVER_PHP_FPM_POD} --namespace=${PROJECT_NAME} -- ./phing maintenance-off"
