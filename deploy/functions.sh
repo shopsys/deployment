@@ -99,10 +99,45 @@ function create_consumer_manifests() {
         sed -i "s|{{TRANSPORT_NAMES}}|${TRANSPORT_NAMES}|g" "${CONSUMER_MANIFEST_PATH}"
         sed -i "s|{{REPLICAS_COUNT}}|${REPLICAS_COUNT}|g" "${CONSUMER_MANIFEST_PATH}"
 
-        sed -i "/resources:/a\    - ../../../deployments/consumer-${NAME}.yaml" "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/continuous-deploy/kustomization.yaml"
-        sed -i "/resources:/a\    - ../../../deployments/consumer-${NAME}.yaml" "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/first-deploy/kustomization.yaml"
-        sed -i "/resources:/a\    - ../../../deployments/consumer-${NAME}.yaml" "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/first-deploy-with-demo-data/kustomization.yaml"
+        kustomization_insert_resource "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/continuous-deploy/kustomization.yaml" "../../../deployments/consumer-${NAME}.yaml"
+        kustomization_insert_resource "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/first-deploy/kustomization.yaml" "../../../deployments/consumer-${NAME}.yaml"
+        kustomization_insert_resource "${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/first-deploy-with-demo-data/kustomization.yaml" "../../../deployments/consumer-${NAME}.yaml"
     done
+}
+
+# kustomization_insert_resource <kustomization-filepath> <resource>
+# Inserts the resource as the first item of the top-level "resources:" of a kustomization. It is
+# used by the merge step, which projects run in the image of the application without yq, so it
+# uses sed only (GNU sed and BusyBox sed). The item gets the indentation of the existing items,
+# so the kustomization stays valid YAML whatever its indentation (an overridden kustomization
+# or one written by yq may use 2 spaces). Comments and blank lines before the first item are
+# skipped, "resources:" without items gets an item indented by 4 spaces and an inline list
+# ("resources: [...]") gets the resource inline.
+function kustomization_insert_resource() {
+    local SCRIPT
+
+    SCRIPT="$(cat <<EOF
+/^resources:[[:space:]]*\[/{
+s|\[[[:space:]]*\]|[${2}]|
+t
+s|\[|[${2}, |
+}
+/^resources:[[:space:]]*\(#.*\)\{0,1\}\$/{
+:item
+n
+/^[[:space:]]*\(#.*\)\{0,1\}\$/b item
+/^[[:space:]]*- /{
+s|^\([[:space:]]*\)- .*\$|\1- ${2}\\
+&|
+b
+}
+s|^|    - ${2}\\
+|
+}
+EOF
+)"
+
+    sed -i "${SCRIPT}" "${1}"
 }
 
 # Install package for slack notification
