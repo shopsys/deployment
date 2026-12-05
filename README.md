@@ -413,6 +413,8 @@ Add new variables to `deploy-project.sh` to enable pod autoscaling:
   ...
   ```
 
+  The check of the websites at the end of the deployment signs in to these domains by `HTTP_AUTH_CREDENTIALS`, see [Change HTTP auth](#change-http-auth).
+
 ### Change HTTP auth
 
 1. Generate new HTTP auth string (for example [here](https://www.web2generators.com/apache-tools/htpasswd-generator)), or by command `htpasswd -nb username password`

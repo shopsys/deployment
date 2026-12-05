@@ -259,9 +259,18 @@ fi
 
 function checkDomainIsRunning() {
     local domainHostname=$1
+    local forcedHttpAuthDomain
+    local -a forcedHttpAuthHostnames=()
     echo -n "Check if website is running (${domainHostname}) "
 
-    if [ ${RUNNING_PRODUCTION} -eq "1" ] && ! containsElement ${domainHostname} ${FORCE_HTTP_AUTH_IN_PRODUCTION[@]}; then
+    # FORCE_HTTP_AUTH_IN_PRODUCTION lists the names of the variables of the domains (as domains.sh reads it)
+    for forcedHttpAuthDomain in "${FORCE_HTTP_AUTH_IN_PRODUCTION[@]}"; do
+        if [[ "${forcedHttpAuthDomain}" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+            forcedHttpAuthHostnames+=("${!forcedHttpAuthDomain}")
+        fi
+    done
+
+    if [ ${RUNNING_PRODUCTION} -eq "1" ] && ! containsElement "${domainHostname}" "${forcedHttpAuthHostnames[@]}"; then
         CURL_RETURN_CODE=$(curl -L -s -o /dev/null -w "%{http_code}" https://${domainHostname})
     else
         if [ -z ${HTTP_AUTH_CREDENTIALS} ]; then

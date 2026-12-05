@@ -36,6 +36,7 @@
   - the resources of a component switched off on an existing environment are not deleted, the deployment lists them with the command deleting them
   - a patch in `orchestration/kubernetes/patches/` of a resource of a switched off component is not applied, a file patching such a resource together with others stops the deployment
   - the switches are read when the project is deployed: `deploy-project.sh` may set them before or after it loads `deploy/functions.sh`, and they can be CI/CD variables of an environment
+- the check of the websites at the end of the deployment signs in by `HTTP_AUTH_CREDENTIALS` to the domains listed in `FORCE_HTTP_AUTH_IN_PRODUCTION` in production; they were checked without the credentials and skipped (401). A domain that does not respond with 200 now fails the deployment, as the other domains do; with wrong credentials it is still skipped
 
 ## Upgrade from v5.4.0 to v5.5.0
 
