@@ -56,6 +56,8 @@ tests/
         └── expected/         # Expected output files
 ```
 
+A scenario may set `TEST_DOMAINS_URLS_DIST` in its `env.sh` to the path of the `domains_urls.yaml.dist` of the application (default: `config/domains_urls.yaml.dist`), e.g. for an application using `CONFIG_DIRECTORY`.
+
 ## Creating a New Scenario
 
 1. Copy an existing scenario directory

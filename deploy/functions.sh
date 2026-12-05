@@ -15,6 +15,10 @@ function assertVariable() {
     fi
 }
 
+# Directory of the configuration of the application relative to BASE_PATH, where domains_urls.yaml
+# is (default: config, an older application may use app/config)
+CONFIG_DIRECTORY=${CONFIG_DIRECTORY:-config}
+
 function containsElement () {
     local e match="$1"
     shift

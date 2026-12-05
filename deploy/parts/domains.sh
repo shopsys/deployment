@@ -7,7 +7,20 @@ assertVariable "CONFIGURATION_TARGET_PATH"
 assertVariable "DOMAINS"
 assertVariable "RUNNING_PRODUCTION"
 
-DOMAINS_URLS_DIST_FILEPATH="$(find_file "${BASE_PATH}/config" "domains_urls" 1)"
+# The path is a part of the manifests (the mount of domains_urls.yaml), it has to be relative
+CONFIG_DIRECTORY="${CONFIG_DIRECTORY%/}"
+if [[ -z "${CONFIG_DIRECTORY}" || "${CONFIG_DIRECTORY}" == /* || "/${CONFIG_DIRECTORY}/" == */../* ]]; then
+    echo -e "[${RED}ERROR${NO_COLOR}] CONFIG_DIRECTORY has to be a directory relative to the application (e.g. app/config), \"${CONFIG_DIRECTORY}\" given"
+    exit 1
+fi
+
+DOMAINS_URLS_DIST_FILEPATH="$(find_file "${BASE_PATH}/${CONFIG_DIRECTORY}" "domains_urls" 1)"
+
+if [ -z "${DOMAINS_URLS_DIST_FILEPATH}" ]; then
+    echo -e "[${RED}ERROR${NO_COLOR}] ${CONFIG_DIRECTORY}/domains_urls.yaml.dist (or .yml.dist) of the application does not exist, set CONFIG_DIRECTORY to the directory of the configuration of the application"
+    exit 1
+fi
+
 DOMAINS_URLS_FILEPATH="$(remove_dist "${DOMAINS_URLS_DIST_FILEPATH}")"
 
 cp "${DOMAINS_URLS_DIST_FILEPATH}" "${DOMAINS_URLS_FILEPATH}"

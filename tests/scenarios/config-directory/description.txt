@@ -1,0 +1,1 @@
+Older application with its configuration in app/config (CONFIG_DIRECTORY)
