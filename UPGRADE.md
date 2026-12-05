@@ -37,6 +37,8 @@
   - a patch in `orchestration/kubernetes/patches/` of a resource of a switched off component is not applied, a file patching such a resource together with others stops the deployment
   - the switches are read when the project is deployed: `deploy-project.sh` may set them before or after it loads `deploy/functions.sh`, and they can be CI/CD variables of an environment
 - an application keeping its configuration in another directory than `config/` (e.g. `app/config/`) sets it by `CONFIG_DIRECTORY`, the deployment generates `domains_urls.yaml` there and mounts it to the same path; nothing changes for projects that do not set it. A missing `domains_urls.yaml.dist` is reported by a clear error now
+- the commands run after the rollout (`maintenance-off`, `clean-redis-old`, ...) and the locking of the crons run in a pod that is ready and not being deleted (`ready_pod_name` of `deploy/functions.sh`): a pod of the previous version, still running during its termination grace period, could be chosen and the command was killed with it (exit code 137)
+  - if your project replaces the selection of the pod in `deploy/parts/deploy.sh` (e.g. by `sed`), check that it still applies, it is probably not needed anymore
 - the check of the websites at the end of the deployment signs in by `HTTP_AUTH_CREDENTIALS` to the domains listed in `FORCE_HTTP_AUTH_IN_PRODUCTION` in production; they were checked without the credentials and skipped (401). A domain that does not respond with 200 now fails the deployment, as the other domains do; with wrong credentials it is still skipped
 
 ## Upgrade from v5.4.0 to v5.5.0

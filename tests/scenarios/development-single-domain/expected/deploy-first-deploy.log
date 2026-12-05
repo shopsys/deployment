@@ -8,7 +8,7 @@ kubectl -n myproject-dev describe secrets/fe-api-keys
 openssl genrsa -out <BASE_PATH>/var/private.key
 openssl rsa -in <BASE_PATH>/var/private.key -pubout -out <BASE_PATH>/var/public.key
 kubectl create secret generic fe-api-keys --from-file=private.key=<BASE_PATH>/var/private.key --from-file=public.key=<BASE_PATH>/var/public.key -n myproject-dev
-kubectl get pods --namespace=myproject-dev --field-selector=status.phase=Running -l app=cron '-o=jsonpath={.items[?(@.status.containerStatuses[0].state.running)].metadata.name}'
+kubectl get pods --namespace=myproject-dev -l app=cron -o json
 kubectl delete job/migrate-application --namespace=myproject-dev
 kubectl apply -f -
     > Namespace/myproject-dev
@@ -50,10 +50,10 @@ kubectl apply -f <CONFIGURATION_TARGET_PATH>/horizontalPodAutoscaler.yaml
     > HorizontalPodAutoscaler/webserver-php-fpm
 kubectl apply -f <CONFIGURATION_TARGET_PATH>/horizontalStorefrontAutoscaler.yaml
     > HorizontalPodAutoscaler/storefront
-kubectl get pods --namespace=myproject-dev --field-selector=status.phase=Running -l app=webserver-php-fpm '-o=jsonpath={.items[?(@.status.containerStatuses[0].state.running)].metadata.name}'
-kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-dev -- ./phing maintenance-off
-kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-dev -- ./phing clean-redis-old
-kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-dev -- ./phing clean-redis-storefront
-kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-dev -- ./phing -l
+kubectl get pods --namespace=myproject-dev -l app=webserver-php-fpm -o json
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-dev -- ./phing maintenance-off
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-dev -- ./phing clean-redis-old
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-dev -- ./phing clean-redis-storefront
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-dev -- ./phing -l
 curl --user username:password -L -s -o /dev/null -w '%{http_code}' https://dev.example.com
 exit status: 0

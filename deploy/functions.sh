@@ -28,6 +28,21 @@ function containsElement () {
     return 1
 }
 
+# ready_pod_name <app>
+# Prints the name of a running pod of the app (label app=<app>) that is not being deleted and whose
+# containers are all ready, nothing when there is none. After a rollout, the pods of the previous
+# version keep running during their termination grace period; a command run in one of them would be
+# killed with it (exit code 137).
+function ready_pod_name() {
+    kubectl get pods --namespace="${PROJECT_NAME}" -l "app=${1}" -o json \
+        | yq e -p json -o yaml '
+            .items[] | select(.metadata.deletionTimestamp == null and .status.phase == "Running") |
+            select((.status.containerStatuses | length) > 0 and ([.status.containerStatuses[] | select(.ready != true)] | length) == 0) |
+            .metadata.name
+          ' - \
+        | head -n 1
+}
+
 function slack_notification() {
     if [ -n "${SLACK_CHANNEL}" ]; then
         python ${DEPLOY_TARGET_PATH}/slack-notification.py "$1"

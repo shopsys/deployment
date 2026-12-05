@@ -100,6 +100,34 @@ case " $* " in
             exit 1
         fi
         ;;
+    " get pods "*" -o json "*)
+        # The pods of the app: the pod of the previous version runs until the deployment is applied,
+        # then it is terminating (still running and ready, but being deleted) next to the new one
+        APP=""
+        for ARGUMENT in "$@"; do
+            if [[ "${ARGUMENT}" == app=* ]]; then
+                APP="${ARGUMENT#app=}"
+            fi
+        done
+
+        PODS=()
+        APPLIED=0
+        if [ -f "${DEPLOY_SIMULATION_DIR}/applied-resources" ] && grep -qxF "Deployment/${APP}" "${DEPLOY_SIMULATION_DIR}/applied-resources"; then
+            APPLIED=1
+        fi
+
+        CONTAINER_STATUSES='"containerStatuses": [{"name": "'"${APP}"'", "ready": true, "state": {"running": {}}}]'
+        if [ "${DEPLOY_SIMULATION_ENVIRONMENT}" = "existing" ] && [ "${APPLIED}" = "0" ]; then
+            PODS+=('{"metadata": {"name": "'"${APP}"'-5d8f7c9b6-k2x4m"}, "status": {"phase": "Running", '"${CONTAINER_STATUSES}"'}}')
+        elif [ "${DEPLOY_SIMULATION_ENVIRONMENT}" = "existing" ]; then
+            PODS+=('{"metadata": {"name": "'"${APP}"'-5d8f7c9b6-k2x4m", "deletionTimestamp": "2026-12-05T10:00:00Z"}, "status": {"phase": "Running", '"${CONTAINER_STATUSES}"'}}')
+        fi
+        if [ "${APPLIED}" = "1" ]; then
+            PODS+=('{"metadata": {"name": "'"${APP}"'-7c4d9f8b5-n6p3q"}, "status": {"phase": "Running", '"${CONTAINER_STATUSES}"'}}')
+        fi
+
+        printf '{"apiVersion": "v1", "kind": "List", "items": [%s]}\n' "$(IFS=,; echo "${PODS[*]}")"
+        ;;
     " get pods "*)
         for ARGUMENT in "$@"; do
             if [[ "${ARGUMENT}" == app=* ]] && simulation_applied "Deployment/${ARGUMENT#app=}"; then

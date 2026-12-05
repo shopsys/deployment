@@ -8,7 +8,7 @@ kubectl -n oldshop-devel describe secrets/fe-api-keys
 openssl genrsa -out <BASE_PATH>/var/private.key
 openssl rsa -in <BASE_PATH>/var/private.key -pubout -out <BASE_PATH>/var/public.key
 kubectl create secret generic fe-api-keys --from-file=private.key=<BASE_PATH>/var/private.key --from-file=public.key=<BASE_PATH>/var/public.key -n oldshop-devel
-kubectl get pods --namespace=oldshop-devel --field-selector=status.phase=Running -l app=cron '-o=jsonpath={.items[?(@.status.containerStatuses[0].state.running)].metadata.name}'
+kubectl get pods --namespace=oldshop-devel -l app=cron -o json
 kubectl delete job/migrate-application --namespace=oldshop-devel
 kubectl apply -f -
     > Namespace/oldshop-devel
@@ -42,10 +42,10 @@ kubectl apply -f -
 kubectl rollout status --namespace=oldshop-devel deployment/webserver-php-fpm --watch
 kubectl apply -f <CONFIGURATION_TARGET_PATH>/horizontalPodAutoscaler.yaml
     > HorizontalPodAutoscaler/webserver-php-fpm
-kubectl get pods --namespace=oldshop-devel --field-selector=status.phase=Running -l app=webserver-php-fpm '-o=jsonpath={.items[?(@.status.containerStatuses[0].state.running)].metadata.name}'
-kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=oldshop-devel -- ./phing maintenance-off
-kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=oldshop-devel -- ./phing clean-redis-old
-kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=oldshop-devel -- ./phing -l
+kubectl get pods --namespace=oldshop-devel -l app=webserver-php-fpm -o json
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=oldshop-devel -- ./phing maintenance-off
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=oldshop-devel -- ./phing clean-redis-old
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=oldshop-devel -- ./phing -l
 curl --user username:password -L -s -o /dev/null -w '%{http_code}' https://devel.oldshop.example
 curl --user username:password -L -s -o /dev/null -w '%{http_code}' https://devel.oldshop.example.sk
 kubectl get deployment.apps/storefront service/storefront horizontalpodautoscaler.autoscaling/storefront statefulset.apps/rabbitmq service/rabbitmq ingress.networking.k8s.io/rabbitmq-domain persistentvolumeclaim/rabbitmq-data-rabbitmq-0 deployment.apps/gotenberg service/gotenberg --namespace=oldshop-devel --ignore-not-found -o name

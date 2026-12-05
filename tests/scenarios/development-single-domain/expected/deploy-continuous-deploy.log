@@ -5,7 +5,7 @@ kubectl create secret generic http-auth --from-file=auth=<BASE_PATH>/deploy/basi
 kubectl apply -f -
     > Secret/http-auth
 kubectl -n myproject-dev describe secrets/fe-api-keys
-kubectl get pods --namespace=myproject-dev --field-selector=status.phase=Running -l app=cron '-o=jsonpath={.items[?(@.status.containerStatuses[0].state.running)].metadata.name}'
+kubectl get pods --namespace=myproject-dev -l app=cron -o json
 kubectl exec -t --namespace=myproject-dev cron-5d8f7c9b6-k2x4m -- bash -c './phing -S cron-lock > /dev/null 2>&1 & disown'
 kubectl exec --namespace=myproject-dev cron-5d8f7c9b6-k2x4m -- ./phing -S cron-watch
 kubectl delete job/migrate-application --namespace=myproject-dev
@@ -49,10 +49,10 @@ kubectl apply -f <CONFIGURATION_TARGET_PATH>/horizontalPodAutoscaler.yaml
     > HorizontalPodAutoscaler/webserver-php-fpm
 kubectl apply -f <CONFIGURATION_TARGET_PATH>/horizontalStorefrontAutoscaler.yaml
     > HorizontalPodAutoscaler/storefront
-kubectl get pods --namespace=myproject-dev --field-selector=status.phase=Running -l app=webserver-php-fpm '-o=jsonpath={.items[?(@.status.containerStatuses[0].state.running)].metadata.name}'
-kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-dev -- ./phing maintenance-off
-kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-dev -- ./phing clean-redis-old
-kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-dev -- ./phing clean-redis-storefront
-kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-dev -- ./phing -l
+kubectl get pods --namespace=myproject-dev -l app=webserver-php-fpm -o json
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-dev -- ./phing maintenance-off
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-dev -- ./phing clean-redis-old
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-dev -- ./phing clean-redis-storefront
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-dev -- ./phing -l
 curl --user username:password -L -s -o /dev/null -w '%{http_code}' https://dev.example.com
 exit status: 0
