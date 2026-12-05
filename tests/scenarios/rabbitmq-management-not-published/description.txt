@@ -1,0 +1,1 @@
+Project not sourcing the RabbitMQ management part: its Ingress without a hostname is not applied, the earlier one is reported

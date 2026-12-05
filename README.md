@@ -108,6 +108,7 @@ If you want to define your custom variables see [Define custom variables](#defin
 | RABBITMQ_DEFAULT_USER        | rabbitadmin                      | Default user used for RabbitMQ and the management service                                                                   |              All |
 | RABBITMQ_DEFAULT_PASS        | *******                          | Password for the default RabbitMQ user                                                                                      |              All |
 | RABBITMQ_IP_WHITELIST        | 123.456.123.422, 423.534.223.234 | IP Addresses (separated by comma) for which is the RabbitMQ Management accessible                                           |              All |
+| RABBITMQ_DOMAIN_HOSTNAME     | rabbitmq.example.com             | Hostname of the RabbitMQ Management, see [Publish the RabbitMQ management](#publish-the-rabbitmq-management) (default: rabbitmq.<first domain>) | production/devel |
 | USING_CLOUDFLARE             | _1_ OR _0_                       | Set to 1 if your site is using Cloudflare (enables IP whitelisting)                                                         | production/devel |
 | MCP_INGRESS_ENABLED          | _1_ OR _0_                       | Set to 0 to disable the separate ingress publishing the MCP endpoints without HTTP basic auth (default: 1)                  | production/devel |
 | MCP_IP_WHITELIST             | 203.0.113.0/24, 198.51.100.10/32 | VPN egress IP ranges allowed to access MCP; when empty, MCP access is not restricted by source IP                           | production/devel |
@@ -122,8 +123,24 @@ Cron and the webserver are deployed only after the application is migrated, whil
 
 - every kustomization it deploys has to build, e.g. a missing `orchestration/kubernetes/configmap/nginx.yaml` stops the deployment
 - a placeholder that was not replaced (`{{NAME}}`, usually a variable missing in `VARS`) in an image stops the deployment, a placeholder anywhere else is reported as a warning
+- the RabbitMQ management `Ingress` without a hostname stops the deployment, see [Publish the RabbitMQ management](#publish-the-rabbitmq-management)
 
 Nothing is printed when everything is fine.
+
+## Resources that are no longer deployed
+
+`kubectl apply` never deletes anything, so a resource an earlier deployment applied stays in the namespace when the deployment no longer deploys it. The deployment does not delete such resources automatically, a wrong setting must not delete anything. At its end it lists those that still exist, with the command deleting them:
+
+```
+[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see README.md):
+    ingress.networking.k8s.io/rabbitmq-domain
+They are not deleted automatically. Delete them once they are not needed:
+    kubectl delete --namespace=my-project-production ingress.networking.k8s.io/rabbitmq-domain
+```
+
+These resources are looked for:
+
+- the RabbitMQ management `Ingress` (`rabbitmq-domain`) when the management is not published
 
 ## Customize deployment
 
@@ -294,6 +311,12 @@ The variables of `ENVIRONMENT_VARIABLES` are given to the consumers, PHP-FPM, cr
    Left part is name of variable in application and right part is name of variable Gitlab.
 
    The variables are given to the consumers, PHP-FPM, cron and the migration jobs, see [Environment variables of your containers](#environment-variables-of-your-containers) to give them to a container of your own.
+
+### Publish the RabbitMQ management
+
+The management of RabbitMQ is published on `rabbitmq.<first domain>` (or the hostname set in `RABBITMQ_DOMAIN_HOSTNAME`) when `deploy-project.sh` loads `deploy/parts/domain-rabbitmq-management.sh` before `deploy/parts/kubernetes-variables.sh`. The access can be restricted to `RABBITMQ_IP_WHITELIST`.
+
+Without the part, the management is not published. The `Ingress` of the management (`kubernetes/ingress/ingress-rabbitmq.yaml`) has no hostname then, it would be a catch-all of the ingress class, so it is removed from the webserver kustomization (also from an overridden one, if it lists it as `../../ingress/ingress-rabbitmq.yaml`). An `Ingress` without a hostname that remains in a kustomization stops the deployment, and the one applied by an earlier deployment is [reported](#resources-that-are-no-longer-deployed).
 
 ### Set custom versions of the images
 

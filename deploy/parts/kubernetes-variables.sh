@@ -81,6 +81,21 @@ done
 unset FILES
 unset VARS
 
+# Messages printed once the part is done
+KUBERNETES_VARIABLES_MESSAGES=()
+
+# The RabbitMQ management Ingress gets its hostname from deploy/parts/domain-rabbitmq-management.sh.
+# Without the part it would be applied without a hostname, i.e. as a catch-all of the ingress class
+# publishing the management, so the management is not published at all. An Ingress without a
+# hostname that the deployment cannot remove (e.g. listed under another path by an overridden
+# kustomization) stops the deployment in deploy.sh.
+if kustomization_has_resource "webserver" "ingress/ingress-rabbitmq.yaml" \
+    && [ "$(yq e '.spec.rules[0].host == null' "${CONFIGURATION_TARGET_PATH}/ingress/ingress-rabbitmq.yaml")" = "true" ]
+then
+    kustomization_remove_resource "webserver" "ingress/ingress-rabbitmq.yaml"
+    KUBERNETES_VARIABLES_MESSAGES+=("    The RabbitMQ management is not published, its Ingress has no hostname: source deploy/parts/domain-rabbitmq-management.sh before deploy/parts/kubernetes-variables.sh to publish it")
+fi
+
 # Patches and additional resources of the project (see README.md): every manifest placed into
 # orchestration/kubernetes/patches/<directory>/ is added to the patches (strategic merge patches)
 # and every manifest placed into orchestration/kubernetes/resources/<directory>/ to the resources
@@ -122,3 +137,9 @@ fi
 unset PROJECT_CHANGED_KUSTOMIZATIONS PROJECT_KUSTOMIZATION PROJECT_FILES_KIND PROJECT_FILES_DIRECTORY PROJECT_FILEPATH
 
 echo -e "[${GREEN}OK${NO_COLOR}]"
+
+for KUBERNETES_VARIABLES_MESSAGE in "${KUBERNETES_VARIABLES_MESSAGES[@]}"; do
+    echo -e "${KUBERNETES_VARIABLES_MESSAGE}"
+done
+
+unset KUBERNETES_VARIABLES_MESSAGES KUBERNETES_VARIABLES_MESSAGE
