@@ -1,0 +1,1 @@
+Variables missing in VARS: a placeholder in an image stops the deployment before anything is deployed, others are reported

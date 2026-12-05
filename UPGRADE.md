@@ -21,6 +21,7 @@
   - containers added by a patch get the environment variables by `ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS` and `STOREFRONT_ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS`, see [Environment variables of your containers](./README.md#environment-variables-of-your-containers)
   - if your project already has its own `orchestration/kubernetes/patches/` or `resources/` directory, move the files into the directory of their target and remove them from your `kustomization.yaml`
 - `deploy/parts/environment-variables.sh` was rewritten, if your project has its own copy of it, update it ([#89](https://github.com/shopsys/deployment/pull/89))
+- `deploy/parts/deploy.sh` was changed (among others it checks the configuration before it deploys anything, see [Checks before the deployment](./README.md#checks-before-the-deployment)), if your project has its own copy of it or patches it, update it ([#90](https://github.com/shopsys/deployment/pull/90))
 
 ## Upgrade from v5.4.0 to v5.5.0
 
