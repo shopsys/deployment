@@ -1,0 +1,12 @@
+# Adds the HSTS header to the redirect from the www/non-www counterpart of a domain, which
+# is answered by the Gateway itself (the application sends the header on its own and
+# NGINX Gateway Fabric does not apply the ResponseHeaderModifier filter to redirects).
+# The value matches the header sent by the application (nginx.yaml of the project).
+apiVersion: gateway.nginx.org/v1alpha1
+kind: SnippetsFilter
+metadata:
+    name: hsts
+spec:
+    snippets:
+        -   context: http.server.location
+            value: add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;

@@ -1,0 +1,12 @@
+# HTTP basic auth referenced by the main application routes. The http-auth secret
+# (Opaque, htpasswd content under the "auth" key) is created by deploy/parts/deploy.sh.
+apiVersion: gateway.nginx.org/v1alpha1
+kind: AuthenticationFilter
+metadata:
+    name: http-auth
+spec:
+    type: Basic
+    basic:
+        realm: Authentication Required
+        secretRef:
+            name: http-auth

@@ -1,0 +1,36 @@
+# Route publishing the MCP server endpoints without HTTP basic auth, rendered for the first
+# domain only (can be disabled with MCP_INGRESS_ENABLED=0). Basic auth and the MCP Bearer
+# token both use the single Authorization header, so the MCP paths must not be covered by
+# the basic auth filter. The /_mcp path is protected by the application itself (Bearer
+# token), the OAuth paths are public by the OAuth specification.
+# The paths are more specific than the main application route, so they take precedence
+# over it by the Gateway API routing rules.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+    name: "{{ROUTE_NAME}}"
+spec:
+    parentRefs:
+        -   group: gateway.networking.k8s.io
+            kind: ListenerSet
+            name: eshop
+            sectionName: "https-{{HOSTNAME}}"
+    hostnames:
+        - "{{HOSTNAME}}"
+    rules:
+        -   matches:
+                -   path:
+                        type: PathPrefix
+                        value: /_mcp
+                -   path:
+                        type: PathPrefix
+                        value: /mcp/oauth
+                -   path:
+                        type: PathPrefix
+                        value: /.well-known/oauth-authorization-server
+                -   path:
+                        type: PathPrefix
+                        value: /.well-known/oauth-protected-resource
+            backendRefs:
+                -   name: webserver-php-fpm
+                    port: 8080

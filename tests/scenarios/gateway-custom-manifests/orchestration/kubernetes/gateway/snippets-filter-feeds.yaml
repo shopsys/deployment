@@ -1,0 +1,8 @@
+apiVersion: gateway.nginx.org/v1alpha1
+kind: SnippetsFilter
+metadata:
+    name: feeds
+spec:
+    snippets:
+        -   context: http.server.location
+            value: proxy_read_timeout 300s;

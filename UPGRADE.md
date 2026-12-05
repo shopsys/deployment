@@ -10,6 +10,15 @@
 2. Run `composer update shopsys/deployment`
 3. Check files in mentioned pull requests and if you have any of them extended in your project, apply changes manually
 
+## Upgrade from v5.5.0 to v5.6.0
+
+- the project can now be published via [Gateway API](https://gateway-api.sigs.k8s.io/) (NGINX Gateway Fabric) instead of `Ingress` resources by setting `GATEWAY_API_ENABLED=1`
+  - nothing changes for projects without the variable - `Ingress` stays the default until all the projects are switched, then it is going to be removed
+  - see [Publish the project via Gateway API](./README.md#publish-the-project-via-gateway-api) for the cluster requirements, the steps to switch a project and the differences from the `Ingress` implementation
+  - with Gateway API, additional domains can be redirected to a domain of the project by the new `REDIRECT_DOMAINS` array, see [Redirect additional domains](./README.md#redirect-additional-domains)
+  - if you override the `kustomize/webserver/kustomization.yaml` in your project, keep the `../../ingress/ingress-rabbitmq.yaml` resource in it, it is removed automatically when Gateway API is enabled
+- the default RabbitMQ management hostname is now derived from the hostname of the first domain even if the domain is path-based
+
 ## Upgrade from v5.4.0 to v5.5.0
 
 - upgraded nginx to version 1.31 to resolve HTTP/2 vulnerabilities CVE-2026-123007 and CVE-2026-123633 ([#87](https://github.com/shopsys/deployment/pull/87))

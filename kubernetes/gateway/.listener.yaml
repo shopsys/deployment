@@ -1,0 +1,16 @@
+# HTTPS listener appended to the ListenerSet (.listener-set.yaml) for every published
+# hostname. The TLS secret is issued into the project namespace by the Certificate
+# rendered from .certificate.yaml.
+name: "https-{{HOSTNAME}}"
+hostname: "{{HOSTNAME}}"
+port: 443
+protocol: HTTPS
+tls:
+    mode: Terminate
+    certificateRefs:
+        -   group: ""
+            kind: Secret
+            name: "{{TLS_SECRET_NAME}}"
+allowedRoutes:
+    namespaces:
+        from: Same

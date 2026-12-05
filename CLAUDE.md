@@ -46,7 +46,7 @@ DISPLAY_FINAL_CONFIGURATION=1 ./deploy/deploy-project.sh deploy
    - `deploy-project.sh`: Main deployment entry point
    - `functions.sh`: Shared utility functions
    - `parts/`: Modular deployment components
-     - `domains.sh`: Domain configuration
+     - `domains.sh`: Domain configuration, publishes the domains by `domains-ingress.sh` (default) or `domains-gateway.sh` (`GATEWAY_API_ENABLED=1`)
      - `environment-variables.sh`: Environment variable management
      - `deploy.sh`: Core deployment logic
      - `cron.sh`: Cron job configuration
@@ -56,6 +56,8 @@ DISPLAY_FINAL_CONFIGURATION=1 ./deploy/deploy-project.sh deploy
    - `deployments/`: Application deployments (webserver, php-fpm, redis, rabbitmq, cron)
    - `configmap/`: Configuration files for services
    - `services/`: Kubernetes service definitions
+   - `ingress/`: Ingress templates (default way of publishing the project)
+   - `gateway/`: Gateway API templates (ListenerSet, Certificate, HTTPRoute, NGINX Gateway Fabric policies) rendered by `gateway_*` functions in `deploy/functions.sh`
    - `kustomize/`: Kustomization overlays for different deployment scenarios
 
 3. **Deployment Flow**

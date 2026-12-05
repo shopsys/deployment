@@ -1,0 +1,1 @@
+Development environment published via Gateway API with HTTP authentication and the MCP route

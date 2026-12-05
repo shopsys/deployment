@@ -1,0 +1,12 @@
+# Lets the whitelisted IP addresses bypass the HTTP basic auth ("satisfy any"), there is
+# no native Gateway API / NGINX Gateway Fabric resource for that. The snippet value is
+# filled in from WHITELIST_IPS and DEFAULT_WHITELIST_IPS.
+# Requires snippets to be enabled in NGINX Gateway Fabric (--snippets).
+apiVersion: gateway.nginx.org/v1alpha1
+kind: SnippetsFilter
+metadata:
+    name: http-auth-whitelist
+spec:
+    snippets:
+        -   context: http.server.location
+            value: ~

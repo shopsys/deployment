@@ -1,0 +1,19 @@
+# cert-manager Certificate issued for every published hostname (dnsNames are filled in with
+# the hostname and its www/non-www counterpart). The Certificate is named after its TLS
+# secret, which is the same name the former ingress-shim used - an already issued
+# certificate is reused.
+# The acme-solver label lets the ClusterIssuer pick the HTTP-01 solver answering the
+# challenges through the Gateway (see "Cluster requirements" in README.md).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+    name: "{{TLS_SECRET_NAME}}"
+    labels:
+        acme-solver: gateway
+spec:
+    secretName: "{{TLS_SECRET_NAME}}"
+    dnsNames: []
+    issuerRef:
+        group: cert-manager.io
+        kind: ClusterIssuer
+        name: letsencrypt-prod
