@@ -7,6 +7,21 @@ assertVariable "CONFIGURATION_TARGET_PATH"
 assertVariable "S3_ENDPOINT"
 assertVariable "PROJECT_NAME"
 
+# environment-variables.sh unsets the arrays once it gives the variables to the containers, an array
+# still set was defined after it or the part was replaced by a copy not knowing the arrays
+for EXTRA_CONTAINERS_ARRAY in ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS STOREFRONT_ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS; do
+    declare -n EXTRA_CONTAINERS="${EXTRA_CONTAINERS_ARRAY}"
+
+    if [ "${#EXTRA_CONTAINERS[@]}" -gt 0 ]; then
+        echo -e "[${RED}ERROR${NO_COLOR}] ${EXTRA_CONTAINERS_ARRAY} was not processed, define it before deploy/parts/environment-variables.sh of the package is loaded"
+        exit 1
+    fi
+
+    unset -n EXTRA_CONTAINERS
+done
+
+unset EXTRA_CONTAINERS_ARRAY
+
 if [ -z "${REDIS_VERSION}" ]; then
   REDIS_VERSION='redis:7.4-alpine'
 fi
@@ -57,5 +72,45 @@ for FILE in $FILES; do
 done
 unset FILES
 unset VARS
+
+# Patches and additional resources of the project (see README.md): every manifest placed into
+# orchestration/kubernetes/patches/<directory>/ is added to the patches (strategic merge patches)
+# and every manifest placed into orchestration/kubernetes/resources/<directory>/ to the resources
+# of the kustomization the directory is named after, in alphabetical order with the manifests of
+# migrate-application/ first. Their placeholders are already replaced above.
+assert_project_kustomize_files "patches"
+assert_project_kustomize_files "resources"
+
+PROJECT_CHANGED_KUSTOMIZATIONS=()
+
+for PROJECT_KUSTOMIZATION in "${PROJECT_KUSTOMIZATIONS[@]}"; do
+    for PROJECT_FILES_KIND in resources patches; do
+        for PROJECT_FILES_DIRECTORY in $(project_kustomize_directories "${PROJECT_KUSTOMIZATION}"); do
+            while IFS= read -r -d '' PROJECT_FILEPATH; do
+                kustomization_add "${PROJECT_KUSTOMIZATION}" "${PROJECT_FILES_KIND}" "${PROJECT_FILES_KIND}/${PROJECT_FILES_DIRECTORY}/$(basename "${PROJECT_FILEPATH}")"
+
+                if ! containsElement "${PROJECT_KUSTOMIZATION}" "${PROJECT_CHANGED_KUSTOMIZATIONS[@]}"; then
+                    PROJECT_CHANGED_KUSTOMIZATIONS+=("${PROJECT_KUSTOMIZATION}")
+                fi
+            done < <(list_project_kustomize_files "${PROJECT_FILES_KIND}" "${PROJECT_FILES_DIRECTORY}")
+        done
+    done
+done
+
+# The changed kustomizations are built right away, so a patch whose target does not exist or an
+# invalid manifest fails the deployment before anything is applied
+for PROJECT_KUSTOMIZATION in "${PROJECT_CHANGED_KUSTOMIZATIONS[@]}"; do
+    assert_kustomization_builds "${PROJECT_KUSTOMIZATION}"
+done
+
+if containsElement "webserver" "${PROJECT_CHANGED_KUSTOMIZATIONS[@]}"; then
+    assert_first_container_kept "webserver" "webserver-php-fpm"
+fi
+
+if containsElement "cron" "${PROJECT_CHANGED_KUSTOMIZATIONS[@]}"; then
+    assert_first_container_kept "cron" "cron"
+fi
+
+unset PROJECT_CHANGED_KUSTOMIZATIONS PROJECT_KUSTOMIZATION PROJECT_FILES_KIND PROJECT_FILES_DIRECTORY PROJECT_FILEPATH
 
 echo -e "[${GREEN}OK${NO_COLOR}]"

@@ -1,0 +1,15 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: cron
+spec:
+    template:
+        spec:
+            containers:
+                -   name: cron
+                    resources:
+                        limits:
+                            memory: 4Gi
+                        requests:
+                            cpu: 200m
+                            memory: 1Gi

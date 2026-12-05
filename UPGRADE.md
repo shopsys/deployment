@@ -17,6 +17,11 @@
 - `deploy/parts/environment-variables.sh` writes all the variables of a container by a single yq call (the functions in the "Environment variables" section of `deploy/functions.sh`), which makes the step several times faster; the generated manifests are the same
   - if your project uses its own copy of the part, it keeps working as before (without the two fixes above)
   - if your `deploy-project.sh` works with the variables of the part after it is loaded: `ITERATOR` still ends at the position of `INTERNAL_ENDPOINT` in the Storefront container, the loop variables `key` and `ENV_LINE` are no longer left set
+- manifests of the package can now be patched by strategic merge patches placed into `orchestration/kubernetes/patches/<target>/` and additional manifests deployed from `orchestration/kubernetes/resources/<target>/`, without overriding the whole manifest or the `kustomization.yaml`, see [Patch a manifest or add a resource](./README.md#patch-a-manifest-or-add-a-resource)
+  - consider replacing the manifests you override only to change a few fields by patches, so they get the later changes of the package
+  - containers you add get the environment variables by the new `ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS` and `STOREFRONT_ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS` arrays of `deploy-project.sh`, see [Environment variables of your containers](./README.md#environment-variables-of-your-containers). They are processed by `deploy/parts/environment-variables.sh` of the package - a copy of the part in your project does not know them and the deployment stops when they are set
+  - the `patches/` and `resources/` directories of `orchestration/kubernetes/` are reserved for this now: if your project already keeps its own files there (e.g. referenced from an overridden `kustomization.yaml`), move them into the directory of their target and remove them from the `kustomization.yaml`, the deployment stops on a file it cannot assign to a target
+- consumers are added to the `migrate-application` kustomizations regardless of their indentation, so an overridden kustomization may use any indentation now
 
 ## Upgrade from v5.4.0 to v5.5.0
 

@@ -1,0 +1,14 @@
+# Applied to the first-deploy-with-demo-data kustomization only, after the patches of migrate-application/
+apiVersion: batch/v1
+kind: Job
+metadata:
+    name: migrate-application
+spec:
+    activeDeadlineSeconds: 7200
+    template:
+        spec:
+            containers:
+                -   name: migrate-application
+                    resources:
+                        limits:
+                            memory: 4Gi

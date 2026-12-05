@@ -1,0 +1,13 @@
+# Applied to all the migrate-application kustomizations
+apiVersion: batch/v1
+kind: Job
+metadata:
+    name: migrate-application
+spec:
+    template:
+        spec:
+            containers:
+                -   name: migrate-application
+                    resources:
+                        limits:
+                            memory: 2Gi
