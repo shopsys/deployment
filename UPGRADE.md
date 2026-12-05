@@ -14,6 +14,9 @@
 
 - a value of `ENVIRONMENT_VARIABLES` containing a single quote or a line break no longer breaks the environment of the cron jobs (the `cron-env` configmap)
 - `STOREFRONT_ENVIRONMENT_VARIABLES` are checked for emptiness the same way as `ENVIRONMENT_VARIABLES`: a value consisting of spaces is set instead of being skipped as empty, and values with spaces or `*` no longer print shell errors
+- `deploy/parts/environment-variables.sh` writes all the variables of a container by a single yq call (the functions in the "Environment variables" section of `deploy/functions.sh`), which makes the step several times faster; the generated manifests are the same
+  - if your project uses its own copy of the part, it keeps working as before (without the two fixes above)
+  - if your `deploy-project.sh` works with the variables of the part after it is loaded: `ITERATOR` still ends at the position of `INTERNAL_ENDPOINT` in the Storefront container, the loop variables `key` and `ENV_LINE` are no longer left set
 
 ## Upgrade from v5.4.0 to v5.5.0
 
