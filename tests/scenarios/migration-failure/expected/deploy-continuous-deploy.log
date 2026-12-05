@@ -1,0 +1,29 @@
+kubectl create namespace myproject-production
+kubectl delete secret dockerregistry -n myproject-production
+kubectl create secret docker-registry dockerregistry --docker-server=registry.example.com --docker-username=deploy-user --docker-password=deploy-password -n myproject-production
+kubectl -n myproject-production describe secrets/fe-api-keys
+kubectl get pods --namespace=myproject-production --field-selector=status.phase=Running -l app=cron '-o=jsonpath={.items[?(@.status.containerStatuses[0].state.running)].metadata.name}'
+kubectl exec -t --namespace=myproject-production cron-5d8f7c9b6-k2x4m -- bash -c './phing -S cron-lock > /dev/null 2>&1 & disown'
+kubectl exec --namespace=myproject-production cron-5d8f7c9b6-k2x4m -- ./phing -S cron-watch
+kubectl delete job/migrate-application --namespace=myproject-production
+kubectl apply -f -
+    > Namespace/myproject-production
+    > ConfigMap/domains-urls-f754b25gc4
+    > ConfigMap/redis
+    > ConfigMap/redis-health-configmap
+    > Service/gotenberg
+    > Service/rabbitmq
+    > Service/redis
+    > Deployment/consumer-email
+    > Deployment/gotenberg
+    > Deployment/redis
+    > StatefulSet/rabbitmq
+    > Job/migrate-application
+kubectl wait --for=condition=failed job/migrate-application --timeout=0 --namespace=myproject-production
+kubectl wait --for=condition=complete job/migrate-application --timeout=0 --namespace=myproject-production
+    ! simulated failure
+kubectl delete pod --namespace=myproject-production cron-5d8f7c9b6-k2x4m
+kubectl get pods --namespace=myproject-production --field-selector=status.phase=Running -l app=webserver-php-fpm '-o=jsonpath={.items[0].metadata.name}'
+kubectl exec webserver-php-fpm-5d8f7c9b6-k2x4m --namespace=myproject-production -- ./phing maintenance-off
+kubectl logs job/migrate-application --namespace=myproject-production
+exit status: 1

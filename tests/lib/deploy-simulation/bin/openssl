@@ -1,0 +1,7 @@
+#!/bin/bash
+# openssl stand-in of the deploy simulation (see ../simulate-deploy.sh): generating the keys of
+# the FE API is only recorded
+
+source "$(dirname "${BASH_SOURCE[0]}")/../stub-functions.sh"
+
+simulation_record "openssl $(simulation_quote_arguments "$@")"

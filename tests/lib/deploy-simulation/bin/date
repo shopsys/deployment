@@ -1,0 +1,11 @@
+#!/bin/bash
+# date stand-in of the deploy simulation (see ../simulate-deploy.sh): the timestamps printed by
+# the deployment (GitLab sections) are frozen, so its output is deterministic
+
+if [ "$*" = "+%s" ]; then
+    echo "1234567890"
+    exit 0
+fi
+
+# Any other use is passed to the real date
+PATH="${PATH#"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd):"}" exec date "$@"

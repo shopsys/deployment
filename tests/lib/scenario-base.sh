@@ -1,6 +1,8 @@
 #!/bin/bash
 # Base configuration shared by all test scenarios
 
+source "$(dirname "${BASH_SOURCE[0]}")/deploy-simulation/simulate-deploy.sh"
+
 # Path setup - uses exported paths from test runner or defaults
 BASE_PATH="${BASE_PATH:-$(realpath "$(dirname "$0")/../../tmp/${SCENARIO_NAME}")}"
 CONFIGURATION_TARGET_PATH="${CONFIGURATION_TARGET_PATH:-${BASE_PATH}/var/deployment/kubernetes}"
@@ -52,6 +54,8 @@ function run_generate() {
     source "${DEPLOY_TARGET_PATH}/parts/kubernetes-variables.sh"
     source "${DEPLOY_TARGET_PATH}/parts/cron.sh"
     source "${DEPLOY_TARGET_PATH}/parts/autoscaling.sh"
+
+    simulate_deploy
 }
 
 function run_merge() {

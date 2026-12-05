@@ -1,0 +1,13 @@
+#!/bin/bash
+# sleep stand-in of the deploy simulation (see ../simulate-deploy.sh): does not wait, but stops
+# a simulation that would wait forever
+
+COUNTER_FILE="${DEPLOY_SIMULATION_DIR}/sleep-count"
+COUNT=$(( $(cat "${COUNTER_FILE}" 2>/dev/null || echo 0) + 1 ))
+echo "${COUNT}" > "${COUNTER_FILE}"
+
+if [ "${COUNT}" -gt 100 ]; then
+    echo "    ! the deployment would wait forever (sleep called ${COUNT} times)" >> "${DEPLOY_SIMULATION_LOG}"
+    echo "error: the simulated deployment would wait forever" >&2
+    exit 1
+fi
