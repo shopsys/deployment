@@ -1,0 +1,14 @@
+#!/bin/bash
+# curl stand-in of the deploy simulation (see ../simulate-deploy.sh): every website responds
+# with 200, a command matching a pattern of DEPLOY_SIMULATION_FAIL with 503
+
+source "$(dirname "${BASH_SOURCE[0]}")/../stub-functions.sh"
+
+simulation_record "curl $(simulation_quote_arguments "$@")"
+
+if simulation_fails "curl $*"; then
+    echo "    ! simulated failure" >> "${DEPLOY_SIMULATION_LOG}"
+    printf '503'
+else
+    printf '200'
+fi

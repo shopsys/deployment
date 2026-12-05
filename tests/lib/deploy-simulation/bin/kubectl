@@ -1,0 +1,153 @@
+#!/bin/bash
+# kubectl stand-in of the deploy simulation (see ../simulate-deploy.sh). It records the command
+# and the resources it would apply, and answers as the cluster would for the simulated
+# environment:
+# - DEPLOY_SIMULATION_ENVIRONMENT=existing: the project is deployed already (its pods run, the
+#   namespace and the secrets exist, the resources listed in DEPLOY_SIMULATION_EXISTING_RESOURCES
+#   as "kubectl get -o name" prints them exist),
+# - DEPLOY_SIMULATION_ENVIRONMENT=new: the namespace is empty, the pods of a deployment run once
+#   the deployment is applied.
+# A command matching a pattern of DEPLOY_SIMULATION_FAIL fails. A failing wait for the completion
+# of the migration job means the job failed.
+
+source "$(dirname "${BASH_SOURCE[0]}")/../stub-functions.sh"
+
+COMMAND="kubectl $*"
+MANIFESTS_FILE=""
+
+# The file to apply: "-f <file>", "-f=<file>", "--filename <file>" or "--filename=<file>"
+if [ "${1}" = "apply" ]; then
+    ARGUMENTS=("$@")
+    for INDEX in "${!ARGUMENTS[@]}"; do
+        case "${ARGUMENTS[${INDEX}]}" in
+            -f|--filename) MANIFESTS_FILE="${ARGUMENTS[$((INDEX + 1))]}" ;;
+            -f=*|--filename=*) MANIFESTS_FILE="${ARGUMENTS[${INDEX}]#*=}" ;;
+        esac
+    done
+fi
+
+# The input of a pipeline is read before the command is recorded, so the command producing it
+# is always recorded first
+if [ "${MANIFESTS_FILE}" = "-" ]; then
+    MANIFESTS="$(cat)"
+fi
+
+simulation_record "kubectl $(simulation_quote_arguments "$@")"
+
+if simulation_fails "${COMMAND}"; then
+    echo "    ! simulated failure" >> "${DEPLOY_SIMULATION_LOG}"
+    echo "error: simulated failure of \"${COMMAND}\"" >&2
+    exit 1
+fi
+
+if [ -n "${MANIFESTS_FILE}" ]; then
+    if [ "${MANIFESTS_FILE}" != "-" ]; then
+        MANIFESTS="$(cat "${MANIFESTS_FILE}")"
+    fi
+
+    simulation_record_resources "${MANIFESTS}"
+    exit 0
+fi
+
+# kubectl get -o name prints the resources this way
+function existing_resources() {
+    if [ "${DEPLOY_SIMULATION_ENVIRONMENT}" = "existing" ]; then
+        printf '%s\n' "${DEPLOY_SIMULATION_EXISTING_RESOURCES:-}"
+    fi
+}
+
+case " $* " in
+    " create namespace "*)
+        if [ "${DEPLOY_SIMULATION_ENVIRONMENT}" = "existing" ]; then
+            echo "Error from server (AlreadyExists): namespaces \"${3}\" already exists" >&2
+            exit 1
+        fi
+        ;;
+    " delete "*)
+        if [ "${DEPLOY_SIMULATION_ENVIRONMENT}" != "existing" ]; then
+            echo "Error from server (NotFound): \"${2}\" not found" >&2
+            exit 1
+        fi
+        ;;
+    " create secret "*" -o yaml "*)
+        printf 'apiVersion: v1\nkind: Secret\nmetadata:\n    name: %s\n' "${4}"
+        ;;
+    *" describe secrets/fe-api-keys "*)
+        if [ "${DEPLOY_SIMULATION_ENVIRONMENT}" != "existing" ]; then
+            echo "Error from server (NotFound): secrets \"fe-api-keys\" not found" >&2
+            exit 1
+        fi
+        ;;
+    " exec "*)
+        # the pod is the first argument that is not an option (or the value of -c/-n)
+        POD=""
+        SKIP_VALUE=0
+        for ARGUMENT in "${@:2}"; do
+            if [ "${ARGUMENT}" = "--" ]; then
+                break
+            elif [ "${SKIP_VALUE}" = "1" ]; then
+                SKIP_VALUE=0
+            elif [[ "${ARGUMENT}" =~ ^(-c|-n|--container|--namespace)$ ]]; then
+                SKIP_VALUE=1
+            elif [[ "${ARGUMENT}" != -* ]]; then
+                POD="${ARGUMENT}"
+                break
+            fi
+        done
+
+        if [ -z "${POD}" ]; then
+            echo "error: expected 'exec (POD | TYPE/NAME) [-c CONTAINER] [flags] -- COMMAND [args...]'" >&2
+            exit 1
+        fi
+        ;;
+    " get pods "*" -o json "*)
+        # The pods of the app: the pod of the previous version runs until the deployment is applied,
+        # then it is terminating (still running and ready, but being deleted) next to the new one
+        APP=""
+        for ARGUMENT in "$@"; do
+            if [[ "${ARGUMENT}" == app=* ]]; then
+                APP="${ARGUMENT#app=}"
+            fi
+        done
+
+        PODS=()
+        APPLIED=0
+        if [ -f "${DEPLOY_SIMULATION_DIR}/applied-resources" ] && grep -qxF "Deployment/${APP}" "${DEPLOY_SIMULATION_DIR}/applied-resources"; then
+            APPLIED=1
+        fi
+
+        CONTAINER_STATUSES='"containerStatuses": [{"name": "'"${APP}"'", "ready": true, "state": {"running": {}}}]'
+        if [ "${DEPLOY_SIMULATION_ENVIRONMENT}" = "existing" ] && [ "${APPLIED}" = "0" ]; then
+            PODS+=('{"metadata": {"name": "'"${APP}"'-5d8f7c9b6-k2x4m"}, "status": {"phase": "Running", '"${CONTAINER_STATUSES}"'}}')
+        elif [ "${DEPLOY_SIMULATION_ENVIRONMENT}" = "existing" ]; then
+            PODS+=('{"metadata": {"name": "'"${APP}"'-5d8f7c9b6-k2x4m", "deletionTimestamp": "2026-12-05T10:00:00Z"}, "status": {"phase": "Running", '"${CONTAINER_STATUSES}"'}}')
+        fi
+        if [ "${APPLIED}" = "1" ]; then
+            PODS+=('{"metadata": {"name": "'"${APP}"'-7c4d9f8b5-n6p3q"}, "status": {"phase": "Running", '"${CONTAINER_STATUSES}"'}}')
+        fi
+
+        printf '{"apiVersion": "v1", "kind": "List", "items": [%s]}\n' "$(IFS=,; echo "${PODS[*]}")"
+        ;;
+    " get pods "*)
+        for ARGUMENT in "$@"; do
+            if [[ "${ARGUMENT}" == app=* ]] && simulation_applied "Deployment/${ARGUMENT#app=}"; then
+                printf '%s-5d8f7c9b6-k2x4m' "${ARGUMENT#app=}"
+            fi
+        done
+        ;;
+    " wait "*"--for=condition=failed "*)
+        # the job failed when waiting for its completion fails
+        if ! simulation_fails "${COMMAND/--for=condition=failed/--for=condition=complete}"; then
+            exit 1
+        fi
+        ;;
+    " get "*" --ignore-not-found "*)
+        for ARGUMENT in "$@"; do
+            if [[ "${ARGUMENT}" == */* ]] && existing_resources | grep -qxF "${ARGUMENT}"; then
+                echo "${ARGUMENT}"
+            fi
+        done
+        ;;
+esac
+
+exit 0

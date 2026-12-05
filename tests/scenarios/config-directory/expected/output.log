@@ -1,0 +1,56 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [SKIP]
+Prepare environment variables [OK]
+Prepare Kubernetes variables [OK]
+Prepare Cron [OK]
+Prepare Autoscaling [OK]
+
+=== Simulated deployment: continuous-deploy ===
+Prepare namespace to run project:
+    Create namespace [SKIP]
+    Delete secret for docker registry [OK]
+    Create new secret for docker registry [OK]
+Lock crons to prevent run next iteration [OK]
+Waiting until all cron instances are done [OK]
+Migrate Application (database migrations, elasticsearch migrations, ...):
+    Delete previous migration pod [OK]
+    Apply configuration [OK]
+    Waiting for migrate application [OK]
+
+section_start:1234567890:migrate_application_logs_sectionLogs from migration application
+section_end:1234567890:migrate_application_logs_section
+
+Deploy new cron container [OK]
+Deploy new Webserver and PHP-FPM container:
+    Deploy Webserver and PHP-FPM container [OK]
+    Waiting for start new PHP-FPM container (In case of fail you need to manually check what is state of application) [OK]
+Disable maintenance page [OK]
+Clean old redis keys [OK]
+Check if website is running (www.oldapp.example) [OK]
+exit status: 0
+
+=== Simulated deployment: first-deploy ===
+Prepare namespace to run project:
+    Create namespace [OK]
+    Delete secret for docker registry [SKIP]
+    Create new secret for docker registry [OK]
+    Create Private Key for FE API [OK]
+    Create Public Key for FE API [OK]
+    Create secret with generated keys for FE API [OK]
+Migrate Application (database migrations, elasticsearch migrations, ...):
+    Delete previous migration pod [SKIP]
+    Apply configuration [OK]
+    Waiting for migrate application [OK]
+
+section_start:1234567890:migrate_application_logs_sectionLogs from migration application
+section_end:1234567890:migrate_application_logs_section
+
+Deploy new cron container [OK]
+Deploy new Webserver and PHP-FPM container:
+    Deploy Webserver and PHP-FPM container [OK]
+    Waiting for start new PHP-FPM container (In case of fail you need to manually check what is state of application) [OK]
+Disable maintenance page [OK]
+Clean old redis keys [OK]
+Check if website is running (www.oldapp.example) [OK]
+exit status: 0
+exit status of deploy-project.sh: 0

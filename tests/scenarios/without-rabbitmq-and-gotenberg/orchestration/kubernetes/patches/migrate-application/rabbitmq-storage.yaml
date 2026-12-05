@@ -1,0 +1,11 @@
+# Storage of RabbitMQ on another class, not applied while RabbitMQ is switched off
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+    name: rabbitmq
+spec:
+    volumeClaimTemplates:
+        -   metadata:
+                name: rabbitmq-data
+            spec:
+                storageClassName: ssd

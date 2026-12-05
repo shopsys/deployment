@@ -1,0 +1,15 @@
+# Changes fields of an existing container, the other fields of the container are kept
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: webserver-php-fpm
+spec:
+    template:
+        spec:
+            containers:
+                -   name: php-fpm
+                    resources:
+                        limits:
+                            memory: 3Gi
+                        requests:
+                            memory: 1Gi

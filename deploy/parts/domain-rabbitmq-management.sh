@@ -2,6 +2,12 @@
 
 echo -n "Prepare RabbitMQ management domain "
 
+# Without RabbitMQ there is no management to publish, kubernetes-variables.sh removes its Ingress
+if ! component_enabled "RABBITMQ"; then
+    echo -e "[${YELLOW}SKIP${NO_COLOR}]"
+    return 0
+fi
+
 assertVariable "CONFIGURATION_TARGET_PATH"
 assertVariable "DOMAIN_HOSTNAME_1"
 

@@ -1,0 +1,1 @@
+Older application without the Storefront, RabbitMQ and Gotenberg on a devel cluster with autoscaling, the components left behind are reported

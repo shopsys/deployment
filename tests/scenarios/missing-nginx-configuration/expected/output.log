@@ -1,0 +1,13 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare environment variables [OK]
+Prepare Kubernetes variables [OK]
+Prepare Cron [OK]
+Prepare Autoscaling [OK]
+
+=== Simulated deployment: continuous-deploy ===
+[ERROR] The kustomization webserver cannot be built:
+Error: accumulating resources: accumulation err='accumulating resources from '../../configmap/nginx.yaml': open <BASE_PATH>/var/deploy-simulation-continuous-deploy/kubernetes/configmap/nginx.yaml: no such file or directory': must build at directory: not a valid directory: evalsymlink failure on '<BASE_PATH>/var/deploy-simulation-continuous-deploy/kubernetes/configmap/nginx.yaml' : lstat <BASE_PATH>/var/deploy-simulation-continuous-deploy/kubernetes/configmap/nginx.yaml: no such file or directory
+The configuration cannot be deployed, nothing was deployed.
+exit status: 1
+exit status of deploy-project.sh: 0

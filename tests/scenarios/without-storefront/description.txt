@@ -1,0 +1,1 @@
+Production without the Storefront (RabbitMQ, consumers and Gotenberg deployed): a patch of the Storefront is not applied, the Storefront left behind is reported
