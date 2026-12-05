@@ -136,6 +136,11 @@ setup_test_environment() {
         cp -R "${fixtures_orchestration_path}/." "${test_tmp}/orchestration/"
     fi
 
+    # Scenario-specific project overrides
+    if [ -d "${SCENARIOS_DIR}/${scenario_name}/orchestration" ]; then
+        cp -R "${SCENARIOS_DIR}/${scenario_name}/orchestration/." "${test_tmp}/orchestration/"
+    fi
+
     # Create domains_urls.yaml.dist dynamically based on domain count
     echo "domains_urls:" > "${test_tmp}/config/domains_urls.yaml.dist"
     for i in $(seq 1 ${domain_count}); do
@@ -240,7 +245,7 @@ run_scenario() {
         cd "${BASE_PATH}"
 
         # Run the scenario's deploy-project.sh
-        bash "${scenario_dir}/deploy-project.sh" generate
+        bash -e "${scenario_dir}/deploy-project.sh" generate
     )
 
     # Build kustomize outputs
