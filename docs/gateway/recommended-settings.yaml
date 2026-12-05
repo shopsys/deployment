@@ -1,0 +1,81 @@
+# Recommended settings of the shared Gateway the projects attach to (NGINX Gateway Fabric 2.9).
+# They carry over the tuning commonly used with ingress-nginx and fit the nginx running
+# in the application pods (see "Cluster requirements" in README.md).
+# The body size limit (ClientSettingsPolicy) is required, the rest is optional.
+# The policies have to be created in the namespace of the Gateway; adjust the names
+# if your Gateway is not "main" in "nginx-gateway".
+#
+# Intentionally not set:
+# - disableHTTP2 of the NginxProxy resource: HTTP/2 is enabled by default and should stay so
+# - compression: the application compresses its responses itself, the Gateway would only
+#   spend CPU on checking already compressed responses
+# - keep-alive connections to the application: NGINX Gateway Fabric keeps 32 idle connections
+#   per upstream by default and closes them after 60 s, which is below the 65 s keep-alive
+#   timeout of the application nginx (a higher value would make the Gateway reuse
+#   connections the application has already closed)
+---
+apiVersion: gateway.nginx.org/v1alpha1
+kind: ClientSettingsPolicy
+metadata:
+    name: main
+    namespace: nginx-gateway
+spec:
+    targetRef:
+        group: gateway.networking.k8s.io
+        kind: Gateway
+        name: main
+    body:
+        # The deployment does not limit the routes of the projects, without this setting the
+        # NGINX default of 1 MB applies. The nginx of the application has its own limit
+        # (32m in the default nginx.yaml), a project can override the value for its routes.
+        maxSize: 128m
+        timeout: 60s
+    keepAlive:
+        requests: 500
+        timeout:
+            server: 65s
+---
+apiVersion: gateway.nginx.org/v1alpha1
+kind: ProxySettingsPolicy
+metadata:
+    name: main
+    namespace: nginx-gateway
+spec:
+    targetRefs:
+        -   group: gateway.networking.k8s.io
+            kind: Gateway
+            name: main
+    timeout:
+        # Matches the longest timeout of the application nginx (fastcgi_read_timeout),
+        # the NGINX default is 60s. Requests through Cloudflare are still limited to 100s.
+        read: 120s
+        send: 120s
+    buffering:
+        # room for big response headers (cookies, CSP)
+        bufferSize: 32k
+        buffers:
+            number: 16
+            size: 32k
+        # has to be greater than bufferSize
+        busyBuffersSize: 64k
+---
+# Settings without a native NGINX Gateway Fabric equivalent, requires snippets to be enabled
+apiVersion: gateway.nginx.org/v1alpha1
+kind: SnippetsPolicy
+metadata:
+    name: main
+    namespace: nginx-gateway
+spec:
+    targetRefs:
+        -   group: gateway.networking.k8s.io
+            kind: Gateway
+            name: main
+    snippets:
+        -   context: http
+            value: |
+                client_header_timeout 30s;
+                large_client_header_buffers 4 32k;
+                # the application nginx buffers the request bodies and big responses itself,
+                # do not buffer them to the disk of the Gateway as well
+                proxy_request_buffering off;
+                proxy_max_temp_file_size 0;

@@ -353,6 +353,8 @@ With Gateway API the project creates only resources in its own namespace (a `Lis
 
 - the first HTTPS listener of any project adds the port 443 to the Service of the Gateway and restarts its NGINX pods (NGINX Gateway Fabric derives the ports from the listeners), and the port disappears again with the last one. Expect it when the first project is switched
 
+Recommended settings of the shared Gateway (body size limit, timeouts, buffers) are in [docs/gateway/recommended-settings.yaml](./docs/gateway/recommended-settings.yaml).
+
 #### Switch a project from Ingress to Gateway API
 
 Before you start, check that
