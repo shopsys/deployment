@@ -263,4 +263,17 @@ if [ ${DISABLE_WEBSITE_RUNNING_CHECK} = false ]; then
     done
 fi
 
+# Resources deployed earlier that this deployment does not deploy are reported, not deleted
+LEFTOVER_CANDIDATES=()
+
+# An earlier deployment without deploy/parts/domain-rabbitmq-management.sh applied the RabbitMQ
+# management Ingress without a hostname, kubernetes-variables.sh does not deploy it anymore
+if ! configuration_deploys "Ingress/rabbitmq-domain" \
+    && [ "$(yq e '.spec.rules[0].host == null' "${CONFIGURATION_TARGET_PATH}/ingress/ingress-rabbitmq.yaml")" = "true" ]
+then
+    LEFTOVER_CANDIDATES+=("ingress.networking.k8s.io/rabbitmq-domain")
+fi
+
+report_leftover_resources "${LEFTOVER_CANDIDATES[@]}"
+
 slack_notification "end"

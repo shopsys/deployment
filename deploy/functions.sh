@@ -393,6 +393,17 @@ function list_project_kustomize_files() {
     find "${DIRECTORY_PATH}" -mindepth 1 -maxdepth 1 ! -type d ! -name '.*' \( -name '*.yaml' -o -name '*.yml' \) -print0 | LC_ALL=C sort -z
 }
 
+# kustomization_entry <kustomization> <filepath-relative-to-configuration>
+# Prints the path of the file relative to the kustomization
+function kustomization_entry() {
+    # The migrate-application kustomizations are nested one level deeper
+    if [[ "${1}" == */* ]]; then
+        echo "../../../${2}"
+    else
+        echo "../../${2}"
+    fi
+}
+
 # kustomization_add <kustomization> <patches|resources> <filepath-relative-to-configuration>
 # Adds a strategic merge patch or a resource to a kustomization (once). The kustomization keeps
 # the indentation of the package (4 spaces): kustomization_insert_resource copes with any
@@ -400,21 +411,46 @@ function list_project_kustomize_files() {
 # sed "/resources:/a\    - ..." idiom, which works with 4 spaces only.
 function kustomization_add() {
     local KUSTOMIZATION_FILEPATH="${CONFIGURATION_TARGET_PATH}/kustomize/${1}/kustomization.yaml"
-    local ENTRY="../../${3}"
+    local ENTRY
 
-    # The migrate-application kustomizations are nested one level deeper
-    if [[ "${1}" == */* ]]; then
-        ENTRY="../${ENTRY}"
-    fi
+    ENTRY=$(kustomization_entry "${1}" "${3}")
 
     if [ "${2}" = "patches" ]; then
         if [ -z "$(ENTRY="${ENTRY}" yq e '.patches[] | select(.path == strenv(ENTRY)) | .path' "${KUSTOMIZATION_FILEPATH}")" ]; then
             ENTRY="${ENTRY}" yq -I4 e -i '.patches += [{"path": strenv(ENTRY)}]' "${KUSTOMIZATION_FILEPATH}"
         fi
     else
-        if [ -z "$(ENTRY="${ENTRY}" yq e '.resources[] | select(. == strenv(ENTRY))' "${KUSTOMIZATION_FILEPATH}")" ]; then
+        if ! kustomization_has_resource "${1}" "${3}"; then
             ENTRY="${ENTRY}" yq -I4 e -i '.resources += [strenv(ENTRY)]' "${KUSTOMIZATION_FILEPATH}"
         fi
+    fi
+}
+
+# kustomization_has_resource <kustomization> <filepath-relative-to-configuration>
+# Succeeds when the resources of the kustomization contain the file
+function kustomization_has_resource() {
+    [ -n "$(ENTRY="$(kustomization_entry "${1}" "${2}")" yq e '.resources[] | select(. == strenv(ENTRY))' "${CONFIGURATION_TARGET_PATH}/kustomize/${1}/kustomization.yaml")" ]
+}
+
+# kustomization_remove_resource <kustomization> <filepath-relative-to-configuration>
+# Removes the file from the resources of the kustomization, a kustomization without it is not
+# touched. The line of the item is deleted, so the kustomization keeps its formatting and the later
+# edits keep working, whatever indentation they expect (kustomization_insert_resource, yq, or the
+# sed "/resources:/a\    - ..." idiom of deploy-project.sh scripts). An item written otherwise
+# (e.g. an inline list) is removed by yq.
+function kustomization_remove_resource() {
+    local KUSTOMIZATION_FILEPATH="${CONFIGURATION_TARGET_PATH}/kustomize/${1}/kustomization.yaml"
+    local ENTRY_PATTERN
+
+    if ! kustomization_has_resource "${1}" "${2}"; then
+        return 0
+    fi
+
+    ENTRY_PATTERN=$(kustomization_entry "${1}" "${2}" | sed 's/[][\.*^$|]/\\&/g')
+    sed -i "\\|^[[:space:]]*-[[:space:]]\\{1,\\}[\"']\\{0,1\\}${ENTRY_PATTERN}[\"']\\{0,1\\}[[:space:]]*\$|d" "${KUSTOMIZATION_FILEPATH}"
+
+    if kustomization_has_resource "${1}" "${2}"; then
+        ENTRY="$(kustomization_entry "${1}" "${2}")" yq -I4 e -i 'del(.resources[] | select(. == strenv(ENTRY)))' "${KUSTOMIZATION_FILEPATH}"
     fi
 }
 
@@ -464,13 +500,24 @@ function configuration_placeholders() {
     grep -oE '\{\{[A-Za-z0-9_]+\}\}' | sort -u | awk 'BEGIN { ORS = "" } { print (NR > 1 ? ", " : "") $0 }'
 }
 
+# The resources the deployment applies (<kind>/<name> on separate lines), set by validate_configuration
+DEPLOYED_RESOURCES=""
+
+# configuration_deploys <kind>/<name>
+# Succeeds when the deployment applies the resource (see validate_configuration)
+function configuration_deploys() {
+    grep -qxF "${1}" <<< "${DEPLOYED_RESOURCES}"
+}
+
 # validate_configuration <migrate-application-kustomization>
 # Builds what the deployment applies - the kustomizations migrate-application/<kustomization>, cron
 # and webserver and the autoscalers - and checks it:
 # - a kustomization that cannot be built stops the deployment (e.g. a missing nginx.yaml),
 # - a placeholder that was not replaced (a variable missing in VARS) stops the deployment when it
-#   is in an image, the pods could not start, and it is reported anywhere else.
-# Prints nothing when everything is fine.
+#   is in an image, the pods could not start, and it is reported anywhere else,
+# - the RabbitMQ management Ingress without a hostname (a catch-all of the ingress class) stops the
+#   deployment.
+# Prints nothing when everything is fine. The applied resources are kept in DEPLOYED_RESOURCES.
 function validate_configuration() {
     local -a ERRORS=()
     local -a WARNINGS=()
@@ -481,6 +528,8 @@ function validate_configuration() {
     local PLACEHOLDERS
     local MESSAGE
     local IMAGE_LINE='^[[:space:]]*(-[[:space:]]+)?image:[[:space:]]'
+
+    DEPLOYED_RESOURCES=""
 
     if [ "${ENABLE_AUTOSCALING}" = true ]; then
         CONFIGURATIONS+=("autoscaler horizontalPodAutoscaler.yaml" "autoscaler horizontalStorefrontAutoscaler.yaml")
@@ -507,6 +556,12 @@ function validate_configuration() {
         if [ -n "${PLACEHOLDERS}" ]; then
             WARNINGS+=("The ${CONFIGURATION} contains placeholders that were not replaced: ${PLACEHOLDERS}. Add the variables to VARS in deploy-project.sh if they should be replaced.")
         fi
+
+        if [ "$(yq ea '[select(.kind == "Ingress" and .metadata.name == "rabbitmq-domain") | .spec.rules[] | select(.host == null)] | length' - <<< "${MANIFESTS}")" != "0" ]; then
+            ERRORS+=("The ${CONFIGURATION} contains the RabbitMQ management Ingress (rabbitmq-domain) without a hostname, it would be a catch-all of the ingress class. Source deploy/parts/domain-rabbitmq-management.sh to publish the management, or remove the Ingress from your kustomization.")
+        fi
+
+        DEPLOYED_RESOURCES+=$(yq e -N 'select(.kind != null) | .kind + "/" + .metadata.name' - <<< "${MANIFESTS}")$'\n'
     done
 
     for MESSAGE in "${WARNINGS[@]}"; do
@@ -521,6 +576,29 @@ function validate_configuration() {
         echo "The configuration cannot be deployed, nothing was deployed."
         slack_notification "error"
         exit 1
+    fi
+}
+
+# report_leftover_resources <resource>...
+# kubectl apply never deletes anything, so resources of earlier deployments that the deployment no
+# longer applies stay in the namespace. Those of the given resources (as "kubectl get -o name" prints
+# them) that exist are reported with the command deleting them. They are never deleted
+# automatically: a wrong setting must not delete anything (e.g. RabbitMQ with its queues).
+function report_leftover_resources() {
+    local LEFTOVER_RESOURCES
+
+    if [ "$#" -eq 0 ]; then
+        return 0
+    fi
+
+    LEFTOVER_RESOURCES=$(kubectl get "$@" --namespace="${PROJECT_NAME}" --ignore-not-found -o name 2> /dev/null) || true
+
+    if [ -n "${LEFTOVER_RESOURCES}" ]; then
+        echo ""
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] The namespace still contains resources of earlier deployments that this deployment does not deploy (see README.md):"
+        echo "${LEFTOVER_RESOURCES}" | sed 's/^/    /'
+        echo "They are not deleted automatically. Delete them once they are not needed:"
+        echo "    kubectl delete --namespace=${PROJECT_NAME} ${LEFTOVER_RESOURCES//$'\n'/ }"
     fi
 }
 

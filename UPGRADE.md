@@ -25,6 +25,10 @@
 - `deploy/parts/deploy.sh` checks the configuration before it deploys anything, see [Checks before the deployment](./README.md#checks-before-the-deployment): a kustomization that cannot be built or a placeholder left in an image stops the deployment right away instead of after the migrations, other placeholders left in the manifests are reported
   - a resource with a placeholder in its image that the deployment does not wait for (e.g. a `CronJob` of your project) used to be deployed broken, it stops the deployment now
   - if your project forks `deploy/parts/deploy.sh`, the fork does not check anything; the check is the `validate_configuration` function of `deploy/functions.sh`
+- the RabbitMQ management `Ingress` is no longer applied without a hostname, i.e. when `deploy-project.sh` does not load `deploy/parts/domain-rabbitmq-management.sh` (or loads it after `deploy/parts/kubernetes-variables.sh`): it was a catch-all of the ingress class, see [Publish the RabbitMQ management](./README.md#publish-the-rabbitmq-management)
+  - nothing changes for projects loading the part
+  - the `rabbitmq-domain` ingress applied by an earlier deployment is not deleted, the deployment lists it with the command deleting it, see [Resources that are no longer deployed](./README.md#resources-that-are-no-longer-deployed)
+  - an overridden webserver `kustomization.yaml` listing the ingress under another path than `../../ingress/ingress-rabbitmq.yaml` stops the deployment, load the part or remove the ingress from the kustomization
 
 ## Upgrade from v5.4.0 to v5.5.0
 
