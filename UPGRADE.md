@@ -10,6 +10,11 @@
 2. Run `composer update shopsys/deployment`
 3. Check files in mentioned pull requests and if you have any of them extended in your project, apply changes manually
 
+## Upgrade from v5.5.0 to v5.6.0
+
+- a failed check of a running website at the end of the deployment reports the HTTP status code, the final URL, the timing and the response headers ([#92](https://github.com/shopsys/deployment/pull/92))
+  - if your project has its own copy of `deploy/parts/deploy.sh`, update it
+
 ## Upgrade from v5.4.0 to v5.5.0
 
 - upgraded nginx to version 1.31 to resolve HTTP/2 vulnerabilities CVE-2026-123007 and CVE-2026-123633 ([#87](https://github.com/shopsys/deployment/pull/87))

@@ -226,17 +226,31 @@ fi
 
 function checkDomainIsRunning() {
     local domainHostname=$1
+    local curlHeadersFile
+    local curlErrorFile
+    local curlExitCode=0
+    local curlResult
+    local curlFinalUrl curlRedirects curlRemoteIp curlTimeFirstByte curlTimeTotal
     echo -n "Check if website is running (${domainHostname}) "
 
+    curlHeadersFile=$(mktemp)
+    curlErrorFile=$(mktemp)
+
+    # -S and the write-out are used only for the report of a failed check
+    local curlOptions=(-L -s -S -o /dev/null -D "${curlHeadersFile}" -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}')
+
     if [ ${RUNNING_PRODUCTION} -eq "1" ] && ! containsElement ${domainHostname} ${FORCE_HTTP_AUTH_IN_PRODUCTION[@]}; then
-        CURL_RETURN_CODE=$(curl -L -s -o /dev/null -w "%{http_code}" https://${domainHostname})
+        curlResult=$(curl "${curlOptions[@]}" https://${domainHostname} 2> "${curlErrorFile}") || curlExitCode=$?
     else
         if [ -z ${HTTP_AUTH_CREDENTIALS} ]; then
             HTTP_AUTH_CREDENTIALS="username:password"
         fi
 
-        CURL_RETURN_CODE=$(curl --user ${HTTP_AUTH_CREDENTIALS} -L -s -o /dev/null -w "%{http_code}" https://${domainHostname})
+        curlResult=$(curl --user ${HTTP_AUTH_CREDENTIALS} "${curlOptions[@]}" https://${domainHostname} 2> "${curlErrorFile}") || curlExitCode=$?
     fi
+
+    IFS='|' read -r CURL_RETURN_CODE curlFinalUrl curlRedirects curlRemoteIp curlTimeFirstByte curlTimeTotal <<< "${curlResult}"
+    CURL_RETURN_CODE=${CURL_RETURN_CODE:-000}
 
     if [ ${CURL_RETURN_CODE} -eq "200" ]; then
         echo -e "[${GREEN}OK${NO_COLOR}]"
@@ -247,10 +261,28 @@ function checkDomainIsRunning() {
             echo "URL could not be checked due to custom HTTP auth. Please check URL manually: https://${domainHostname}"
         else
             echo -e "[${RED}ERROR${NO_COLOR}]"
+            echo ""
+            echo "    HTTP status code: ${CURL_RETURN_CODE} (000 means that no response was received)"
+            echo "    Final URL: ${curlFinalUrl} (redirects: ${curlRedirects})"
+            echo "    Remote IP address: ${curlRemoteIp:-none}"
+            echo "    Time to the first byte: ${curlTimeFirstByte} s, total time: ${curlTimeTotal} s"
+
+            if [ ${curlExitCode} -ne 0 ]; then
+                echo "    curl failed with exit code ${curlExitCode}: $(cat "${curlErrorFile}")"
+            fi
+
+            if [ -s "${curlHeadersFile}" ]; then
+                echo "    Response headers (of every response on the way):"
+                grep -vi '^set-cookie:' "${curlHeadersFile}" | tr -d '\r' | sed '/^$/d; s/^/        /'
+            fi
+
+            rm -f "${curlHeadersFile}" "${curlErrorFile}"
             slack_notification "error"
             exit 1
         fi
     fi
+
+    rm -f "${curlHeadersFile}" "${curlErrorFile}"
 }
 
 if [ ${DISABLE_WEBSITE_RUNNING_CHECK} = false ]; then
