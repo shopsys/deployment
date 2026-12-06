@@ -27,7 +27,7 @@ spec:
                                                 - rabbitmq
             containers:
                 -   name: rabbitmq
-                    image: rabbitmq:4.1-management-alpine
+                    image: "{{RABBITMQ_VERSION}}"
                     ports:
                         -   name: rabbitmq
                             containerPort: 15672

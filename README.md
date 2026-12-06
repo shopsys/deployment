@@ -185,19 +185,34 @@ You can override Kubernetes manifests by placing your custom manifests into `app
     ```
    Left part is name of variable in application and right part is name of variable Gitlab.
 
-### Set custom Redis version 
+### Set custom versions of the images
 
-Add new variable to `deploy-project.sh` and specify your redis version
+The images of the services deployed by the package are set by variables. Each variable holds the whole image (repository and tag):
+
+| Variable                 | Default                          |
+|--------------------------|----------------------------------|
+| `NGINX_VERSION`          | `nginx:1.31-alpine`              |
+| `REDIS_VERSION`          | `redis:7.4-alpine`               |
+| `REDIS_EXPORTER_VERSION` | `oliver006/redis_exporter`       |
+| `RABBITMQ_VERSION`       | `rabbitmq:4.1-management-alpine` |
+| `GOTENBERG_VERSION`      | `gotenberg/gotenberg:8`          |
+
+To deploy another version (e.g. to fix a vulnerability before a new version of this package is released, or to stay on a version your project is tested with), add the variable to `deploy-project.sh`:
 
 ```diff
   ...
   BASIC_AUTH_PATH="${BASE_PATH}/deploy/basicHttpAuth"
   DEPLOY_TARGET_PATH="${BASE_PATH}/var/deployment/deploy"
-+ REDIS_VERSION='redis:4.0-alpine'
++ NGINX_VERSION='nginx:1.31.2-alpine'
++ REDIS_VERSION='redis:7.2-alpine'
 
   function deploy() {
   ...
 ```
+
+or set it as a CI/CD variable of the project, which needs no change of the code. A variable that is not set uses the default of the installed version of the package, so the defaults change when the package is upgraded.
+
+The variables have no effect on a manifest your project overrides with the image written directly in it.
 
 ### Enable Horizontal pod autoscaling
 
