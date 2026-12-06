@@ -1,0 +1,1 @@
+Images of the services set by the project (in deploy-project.sh and as CI/CD variables)

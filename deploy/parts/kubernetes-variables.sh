@@ -7,17 +7,25 @@ assertVariable "CONFIGURATION_TARGET_PATH"
 assertVariable "S3_ENDPOINT"
 assertVariable "PROJECT_NAME"
 
-if [ -z "${REDIS_VERSION}" ]; then
-  REDIS_VERSION='redis:7.4-alpine'
-fi
+# Images of the services deployed by the package (<variable>=<default image>). A project sets the
+# variable in deploy-project.sh or as a CI/CD variable to deploy another version (see README.md).
+for IMAGE_DEFAULT in \
+    "NGINX_VERSION=nginx:1.31-alpine" \
+    "REDIS_VERSION=redis:7.4-alpine" \
+    "REDIS_EXPORTER_VERSION=oliver006/redis_exporter" \
+    "RABBITMQ_VERSION=rabbitmq:4.1-management-alpine" \
+    "GOTENBERG_VERSION=gotenberg/gotenberg:8"
+do
+    IMAGE_VARIABLE="${IMAGE_DEFAULT%%=*}"
 
-VARS+=(REDIS_VERSION)
+    if [ -z "${!IMAGE_VARIABLE}" ]; then
+        printf -v "${IMAGE_VARIABLE}" '%s' "${IMAGE_DEFAULT#*=}"
+    fi
 
-if [ -z "${GOTENBERG_VERSION}" ]; then
-  GOTENBERG_VERSION='gotenberg/gotenberg:8'
-fi
+    VARS+=("${IMAGE_VARIABLE}")
+done
 
-VARS+=(GOTENBERG_VERSION)
+unset IMAGE_DEFAULT IMAGE_VARIABLE
 
 if [ -z ${ADMIN_URL} ]; then
   ADMIN_URL='admin'

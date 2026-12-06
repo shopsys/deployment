@@ -28,7 +28,7 @@ spec:
                         defaultMode: 0755
             containers:
                 -   name: redis-exporter
-                    image: "oliver006/redis_exporter"
+                    image: "{{REDIS_EXPORTER_VERSION}}"
                     imagePullPolicy: Always
                     ports:
                         -   name: exporter
