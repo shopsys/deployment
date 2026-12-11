@@ -122,6 +122,105 @@ You can override Kubernetes manifests by placing your custom manifests into `app
 
 *You need to mirror folders to be able to override manifests*
 
+An overridden manifest replaces the manifest of the package as a whole, so it does not get the later changes of the package (an image upgraded because of a vulnerability, a new volume, a new resource of a kustomization). To change only a part of a manifest or to deploy additional manifests, use a [patch or an additional resource](#patch-a-manifest-or-add-a-resource) instead.
+
+### Patch a manifest or add a resource
+
+Manifests placed into these directories of your project are added to the kustomizations of the package automatically, you do not need to override any `kustomization.yaml`:
+
+- `app/orchestration/kubernetes/patches/<target>/` - [strategic merge patches](https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/) of the manifests of the target. A patch contains only the fields it changes and identifies the patched resource by its `apiVersion`, `kind` and `metadata.name`
+- `app/orchestration/kubernetes/resources/<target>/` - additional manifests deployed together with the target
+
+| Target                                            | Kustomization                                               | Contains                                                                                     |
+|:--------------------------------------------------|:------------------------------------------------------------|:---------------------------------------------------------------------------------------------|
+| `webserver`                                       | `kustomize/webserver`                                       | PHP-FPM with the webserver, Storefront and the ingresses                                     |
+| `cron`                                            | `kustomize/cron`                                            | cron, deployed after the application is migrated                                             |
+| `migrate-application/continuous-deploy`           | `kustomize/migrate-application/continuous-deploy`           | Redis, RabbitMQ, Gotenberg, consumers and the migration job, deployed before the migrations  |
+| `migrate-application/first-deploy`                | `kustomize/migrate-application/first-deploy`                | the same for the first deployment (`FIRST_DEPLOY=1`)                                         |
+| `migrate-application/first-deploy-with-demo-data` | `kustomize/migrate-application/first-deploy-with-demo-data` | the same for the first deployment with demo data (`FIRST_DEPLOY_LOAD_DEMO_DATA=1`)           |
+| `migrate-application`                             | all three `migrate-application` kustomizations              |                                                                                              |
+
+- `.yaml` and `.yml` files are added in alphabetical order, the files placed directly in `migrate-application/` before the files of its subdirectories, so a patch of a single kustomization is applied after a patch of all three. Files and directories starting with a dot are ignored
+- an unknown directory (e.g. a typo in the target), a file placed directly in `patches/` or `resources/` and a file with another extension stop the deployment
+- the manifests are added when `kubernetes-variables.sh` is loaded in `deploy-project.sh`. The placeholders available in every manifest (`{{TAG}}`, `{{PROJECT_NAME}}`, the variables listed in `VARS`, ...) are replaced in them and the changed kustomizations are built right away, so a patch of a resource that does not exist or an invalid manifest stops the deployment before anything is deployed
+- patches are applied when the manifests are built, so they override the values set by the deployment (e.g. the CPU requests lowered outside production)
+- an overridden `kustomization.yaml` of the target works as well, the manifests are added to it
+
+For example, an init container generating the error pages of the application before it starts:
+
+```yaml
+# app/orchestration/kubernetes/patches/webserver/grunt-init-container.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: webserver-php-fpm
+spec:
+    template:
+        spec:
+            initContainers:
+                -   name: copy-source-codes-to-volume
+                -   name: grunt
+                    image: "{{TAG}}"
+                    workingDir: /var/www/html
+                    command: ["sh", "-c", "./phing grunt error-pages-generate"]
+                    volumeMounts:
+                        -   name: source-codes
+                            mountPath: /var/www/html
+```
+
+A strategic merge patch merges the lists of named items (containers, init containers, volumes, volume mounts, environment variables, ...) by their name: an item with a new name is added, the fields of an item with an existing name are changed and the other items stay as they are. Other lists (e.g. `command` or `args`) are replaced. This way you change a field of an existing container or add a volume - here mounting a `ConfigMap` added by `resources/webserver/configmap-robots-txt.yaml` into the webserver container:
+
+```yaml
+# app/orchestration/kubernetes/patches/webserver/robots-txt.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: webserver-php-fpm
+spec:
+    template:
+        spec:
+            volumes:
+                -   name: robots-txt
+                    configMap:
+                        name: robots-txt
+            containers:
+                -   name: php-fpm
+                -   name: webserver
+                    volumeMounts:
+                        -   name: robots-txt
+                            mountPath: /var/www/html/web/robots.txt
+                            subPath: robots.txt
+```
+
+> [!IMPORTANT]
+> A patch moves the items of a list it mentions to the beginning of the list, in the order of the patch. It matters for init containers, which run one by one in this order, and for containers: the deployment runs its commands (`kubectl exec`) in the first container of the PHP-FPM and cron pods. List the items that have to stay in front by their name only, as `copy-source-codes-to-volume` and `php-fpm` in the examples above. The deployment stops when a patch changes the first container of the PHP-FPM or cron pod.
+
+Only strategic merge patches are supported. JSON patches (RFC 6902) need a `target` in the kustomization, use an overridden `kustomization.yaml` for them.
+
+#### Environment variables of your containers
+
+The variables of `ENVIRONMENT_VARIABLES` are given to the consumers, PHP-FPM, cron (and the environment of its jobs) and the migration jobs, the variables of `STOREFRONT_ENVIRONMENT_VARIABLES` to the Storefront. A container you add, e.g. the `grunt` init container above, gets them as well when you list it in `deploy-project.sh` before `environment-variables.sh` is loaded:
+
+```diff
+  declare -A ENVIRONMENT_VARIABLES=(
+      ...
+  )
+
++ ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS=(
++     "patches/webserver/grunt-init-container.yaml:grunt"
++     "patches/webserver/geoip-init-container.yaml:download-geoip-database:GEOIP_ACCOUNT_ID,GEOIP_LICENSE_KEY"
++ )
++
++ STOREFRONT_ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS=(
++     "patches/webserver/storefront-translations-init-container.yaml:download-translations"
++ )
+```
+
+- every item is `<manifest>:<container>[:<variables>]`: the path of the manifest relative to `app/orchestration/kubernetes/`, the name of a container or an init container of its pod template (`spec.template.spec`) and optionally a comma-separated list of the variables the container gets, otherwise it gets all of them. It works for patches, additional resources and any other manifest of your project
+- the variables are added to the end of the `env` of the container: a variable with an empty value is skipped (as for the containers of the package) and a variable the container already defines in the manifest is kept as it is. The Storefront variables do not include the variables of the domains (`DOMAIN_HOSTNAME_*`, ...) the deployment adds to the Storefront container
+- a manifest that does not exist, a container that is not in the manifest, a listed variable that is not defined and an array defined after `environment-variables.sh` is loaded stop the deployment
+- the manifest is edited by yq, so its placeholders have to be quoted (`image: "{{TAG}}"`), the deployment stops otherwise
+
 ### Create new cron instance
 
 1. Create new Phing target that will run your cron:
@@ -184,6 +283,8 @@ You can override Kubernetes manifests by placing your custom manifests into `app
     ...
     ```
    Left part is name of variable in application and right part is name of variable Gitlab.
+
+   The variables are given to the consumers, PHP-FPM, cron and the migration jobs, see [Environment variables of your containers](#environment-variables-of-your-containers) to give them to a container of your own.
 
 ### Set custom versions of the images
 

@@ -53,26 +53,28 @@ compare_yaml() {
     local actual="$2"
     local name="$3"
 
+    # The counters are incremented by an assignment: "((COUNTER++))" evaluates to the previous
+    # value, so it fails for 0 and would stop the runner (set -e) after the first file
     if [ ! -f "$expected" ]; then
         print_warning "Expected file not found: $expected"
-        ((TESTS_SKIPPED++))
+        TESTS_SKIPPED=$((TESTS_SKIPPED + 1))
         return 2
     fi
 
     if [ ! -f "$actual" ]; then
         print_error "Generated file not found: $actual"
-        ((TESTS_FAILED++))
+        TESTS_FAILED=$((TESTS_FAILED + 1))
         return 1
     fi
 
     # Use diff to compare
     if diff -q "$expected" "$actual" > /dev/null 2>&1; then
         print_success "$name"
-        ((TESTS_PASSED++))
+        TESTS_PASSED=$((TESTS_PASSED + 1))
         return 0
     else
         print_error "$name"
-        ((TESTS_FAILED++))
+        TESTS_FAILED=$((TESTS_FAILED + 1))
 
         # Always show diff on failure
         echo ""
@@ -99,24 +101,18 @@ compare_directories() {
         local actual_file="$actual_dir/$relative_path"
         local test_name="${prefix}${relative_path}"
 
-        compare_yaml "$expected_file" "$actual_file" "$test_name"
+        # A different file must not stop the comparison of the others, the result is counted
+        compare_yaml "$expected_file" "$actual_file" "$test_name" || true
     done < <(find "$expected_dir" -type f \( -name "*.yaml" -o -name "*.yml" \) -print0)
 }
 
-# Build kustomize output for a given path
+# Build kustomize output for a given path the same way as deploy/parts/deploy.sh does. A failing
+# build leaves the error of kustomize in the output file, so the comparison shows it.
 build_kustomize() {
     local kustomize_path="$1"
     local output_file="$2"
 
-    if command -v kustomize &> /dev/null; then
-        # Try newer syntax first, fall back to older underscore syntax
-        kustomize build --load-restrictor LoadRestrictionsNone "$kustomize_path" > "$output_file" 2>&1 || \
-        kustomize build --load_restrictor none "$kustomize_path" > "$output_file" 2>&1
-    else
-        # Fallback to kubectl kustomize
-        kubectl kustomize --load-restrictor LoadRestrictionsNone "$kustomize_path" > "$output_file" 2>&1 || \
-        kubectl kustomize --load_restrictor none "$kustomize_path" > "$output_file" 2>&1
-    fi
+    kustomize build --load-restrictor LoadRestrictionsNone "$kustomize_path" > "$output_file" 2>&1
 }
 
 # Reset test counters

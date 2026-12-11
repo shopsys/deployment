@@ -1,0 +1,9 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+    name: robots-txt
+data:
+    robots.txt: |
+        # {{PROJECT_NAME}}
+        User-agent: *
+        Disallow: /admin/

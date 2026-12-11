@@ -50,6 +50,7 @@ tests/
     └── {scenario-name}/
         ├── deploy-project.sh # Scenario configuration (required)
         ├── env.sh            # Environment overrides (optional)
+        ├── orchestration/    # Project-level overrides copied by the scenario itself (optional)
         └── expected/         # Expected output files
 ```
 

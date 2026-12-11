@@ -16,6 +16,11 @@
   - if your project has its own copy of `deploy/parts/deploy.sh`, update it
 - the images of nginx, RabbitMQ and the Redis exporter can be changed by `NGINX_VERSION`, `RABBITMQ_VERSION` and `REDIS_EXPORTER_VERSION`, the same way as `REDIS_VERSION` and `GOTENBERG_VERSION`, see [Set custom versions of the images](./README.md#set-custom-versions-of-the-images) ([#93](https://github.com/shopsys/deployment/pull/93))
   - if your project has its own copy of `deploy/parts/kubernetes-variables.sh`, update it, otherwise the images are not set
+- manifests of the package can be changed by patches placed into `orchestration/kubernetes/patches/<target>/` and new manifests added by `orchestration/kubernetes/resources/<target>/`, see [Patch a manifest or add a resource](./README.md#patch-a-manifest-or-add-a-resource) ([#89](https://github.com/shopsys/deployment/pull/89))
+  - rewrite the manifests and kustomizations you override in your project to patches, so they get the later changes of the package
+  - containers added by a patch get the environment variables by `ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS` and `STOREFRONT_ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS`, see [Environment variables of your containers](./README.md#environment-variables-of-your-containers)
+  - if your project already has its own `orchestration/kubernetes/patches/` or `resources/` directory, move the files into the directory of their target and remove them from your `kustomization.yaml`
+- `deploy/parts/environment-variables.sh` was rewritten, if your project has its own copy of it, update it ([#89](https://github.com/shopsys/deployment/pull/89))
 
 ## Upgrade from v5.4.0 to v5.5.0
 
