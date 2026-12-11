@@ -108,13 +108,48 @@ If you want to define your custom variables see [Define custom variables](#defin
 | RABBITMQ_DEFAULT_USER        | rabbitadmin                      | Default user used for RabbitMQ and the management service                                                                   |              All |
 | RABBITMQ_DEFAULT_PASS        | *******                          | Password for the default RabbitMQ user                                                                                      |              All |
 | RABBITMQ_IP_WHITELIST        | 123.456.123.422, 423.534.223.234 | IP Addresses (separated by comma) for which is the RabbitMQ Management accessible                                           |              All |
+| RABBITMQ_DOMAIN_HOSTNAME     | rabbitmq.example.com             | Hostname of the RabbitMQ Management, see [Publish the RabbitMQ management](#publish-the-rabbitmq-management) (default: rabbitmq.<first domain>) | production/devel |
 | USING_CLOUDFLARE             | _1_ OR _0_                       | Set to 1 if your site is using Cloudflare (enables IP whitelisting)                                                         | production/devel |
 | MCP_INGRESS_ENABLED          | _1_ OR _0_                       | Set to 0 to disable the separate ingress publishing the MCP endpoints without HTTP basic auth (default: 1)                  | production/devel |
 | MCP_IP_WHITELIST             | 203.0.113.0/24, 198.51.100.10/32 | VPN egress IP ranges allowed to access MCP; when empty, MCP access is not restricted by source IP                           | production/devel |
+| STOREFRONT_ENABLED           | _1_ OR _0_                       | Set to 0 when the project has no Storefront, see [Deploy without the Storefront, RabbitMQ or Gotenberg](#deploy-without-the-storefront-rabbitmq-or-gotenberg) (default: 1) | All |
+| RABBITMQ_ENABLED             | _1_ OR _0_                       | Set to 0 when the project does not use RabbitMQ, see [Deploy without the Storefront, RabbitMQ or Gotenberg](#deploy-without-the-storefront-rabbitmq-or-gotenberg) (default: 1) | All |
+| GOTENBERG_ENABLED            | _1_ OR _0_                       | Set to 0 when the project does not use Gotenberg, see [Deploy without the Storefront, RabbitMQ or Gotenberg](#deploy-without-the-storefront-rabbitmq-or-gotenberg) (default: 1) | All |
+| CONFIG_DIRECTORY             | app/config                       | Directory of the configuration of the application relative to it, where `domains_urls.yaml.dist` (or `.yml.dist`) is; the generated `domains_urls.yaml` is mounted to the same path in the containers (default: config) | All |
 
 *1) Credentials can be generated in Gitlab (Settings -> Repository -> Deploy Tokens) with `read_registry` scope only 
 
 You can add your custom variables. *Do not forget to edit your `deploy-project.sh` file*
+
+## Checks before the deployment
+
+Cron and the webserver are deployed only after the application is migrated, while the maintenance page is turned on. So that a configuration that cannot be deployed does not leave the site in maintenance, `deploy/parts/deploy.sh` checks what it is going to deploy before it does anything (before the crons are locked and the application is migrated):
+
+- every kustomization it deploys has to build, e.g. a missing `orchestration/kubernetes/configmap/nginx.yaml` stops the deployment
+- a placeholder that was not replaced (`{{NAME}}`, usually a variable missing in `VARS`) in an image stops the deployment, a placeholder anywhere else is reported as a warning
+- the RabbitMQ management `Ingress` without a hostname stops the deployment, see [Publish the RabbitMQ management](#publish-the-rabbitmq-management)
+- a resource of a [switched off component](#deploy-without-the-storefront-rabbitmq-or-gotenberg) stops the deployment, and the configuration still relying on the component is reported as a warning: an nginx upstream of the Storefront, environment variables pointing at the RabbitMQ or Gotenberg of the project
+
+Nothing is printed when everything is fine.
+
+## Resources that are no longer deployed
+
+`kubectl apply` never deletes anything, so a resource an earlier deployment applied stays in the namespace when the deployment no longer deploys it. The deployment does not delete such resources automatically, a wrong setting must not delete anything. At its end it lists those that still exist, with the command deleting them:
+
+```
+[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see README.md):
+    ingress.networking.k8s.io/rabbitmq-domain
+They are not deleted automatically. Delete them once they are not needed:
+    kubectl delete --namespace=my-project-production ingress.networking.k8s.io/rabbitmq-domain
+```
+
+These resources are looked for:
+
+- the resources of a [switched off component](#deploy-without-the-storefront-rabbitmq-or-gotenberg):
+  - Storefront: `deployment.apps/storefront`, `service/storefront`, `horizontalpodautoscaler.autoscaling/storefront`
+  - RabbitMQ: `statefulset.apps/rabbitmq`, `service/rabbitmq`, `ingress.networking.k8s.io/rabbitmq-domain` and `persistentvolumeclaim/rabbitmq-data-rabbitmq-0`, which holds the data of RabbitMQ including the messages that were not consumed yet
+  - Gotenberg: `deployment.apps/gotenberg`, `service/gotenberg`
+- the RabbitMQ management `Ingress` (`rabbitmq-domain`) when the management is not published
 
 ## Customize deployment
 
@@ -145,6 +180,7 @@ Manifests placed into these directories of your project are added to the kustomi
 - the manifests are added when `kubernetes-variables.sh` is loaded in `deploy-project.sh`. The placeholders available in every manifest (`{{TAG}}`, `{{PROJECT_NAME}}`, the variables listed in `VARS`, ...) are replaced in them and the changed kustomizations are built right away, so a patch of a resource that does not exist or an invalid manifest stops the deployment before anything is deployed
 - patches are applied when the manifests are built, so they override the values set by the deployment (e.g. the CPU requests lowered outside production)
 - an overridden `kustomization.yaml` of the target works as well, the manifests are added to it
+- a patch of resources that are not deployed - those of a [switched off component](#deploy-without-the-storefront-rabbitmq-or-gotenberg) or the RabbitMQ management `Ingress` that is [not published](#publish-the-rabbitmq-management) - is not applied (kustomize would fail on it), the deployment lists it. A file patching such a resource together with others stops the deployment, split it
 
 For example, an init container generating the error pages of the application before it starts:
 
@@ -199,7 +235,7 @@ Only strategic merge patches are supported. JSON patches (RFC 6902) need a `targ
 
 #### Environment variables of your containers
 
-The variables of `ENVIRONMENT_VARIABLES` are given to the consumers, PHP-FPM, cron (and the environment of its jobs) and the migration jobs, the variables of `STOREFRONT_ENVIRONMENT_VARIABLES` to the Storefront. A container you add, e.g. the `grunt` init container above, gets them as well when you list it in `deploy-project.sh` before `environment-variables.sh` is loaded:
+The variables of `ENVIRONMENT_VARIABLES` are given to the consumers, PHP-FPM, cron (and the environment of its jobs) and the migration jobs, the variables of `STOREFRONT_ENVIRONMENT_VARIABLES` to the Storefront (unless it is [switched off](#deploy-without-the-storefront-rabbitmq-or-gotenberg)). A container you add, e.g. the `grunt` init container above, gets them as well when you list it in `deploy-project.sh` before `environment-variables.sh` is loaded:
 
 ```diff
   declare -A ENVIRONMENT_VARIABLES=(
@@ -220,6 +256,40 @@ The variables of `ENVIRONMENT_VARIABLES` are given to the consumers, PHP-FPM, cr
 - the variables are added to the end of the `env` of the container: a variable with an empty value is skipped (as for the containers of the package) and a variable the container already defines in the manifest is kept as it is. The Storefront variables do not include the variables of the domains (`DOMAIN_HOSTNAME_*`, ...) the deployment adds to the Storefront container
 - a manifest that does not exist, a container that is not in the manifest, a listed variable that is not defined and an array defined after `environment-variables.sh` is loaded stop the deployment
 - the manifest is edited by yq, so its placeholders have to be quoted (`image: "{{TAG}}"`), the deployment stops otherwise
+- the containers are given the variables also when the Storefront is switched off: a container of a patch that is not applied is not deployed anyway, a container deployed otherwise gets what you listed
+
+### Deploy without the Storefront, RabbitMQ or Gotenberg
+
+The Storefront, RabbitMQ and Gotenberg are deployed by default. A project that does not have some of them (e.g. an older application whose front end is rendered by the application itself) switches them off in `deploy-project.sh` or by CI/CD variables, they are read when the project is deployed:
+
+```diff
+  function deploy() {
+      ...
+      ENABLE_AUTOSCALING=true
++     STOREFRONT_ENABLED=0
++     RABBITMQ_ENABLED=0
++     GOTENBERG_ENABLED=0
+  ...
+```
+
+A switch is `1` (the default) or `0`, anything else (e.g. `false`) stops the deployment. Nothing is deployed for a switched off component, and the deployment neither waits for it, scales it nor cleans it:
+
+| Switch                 | Not deployed                                                     | Also                                                                                                                                                                                                                  |
+|:-----------------------|:-----------------------------------------------------------------|:----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `STOREFRONT_ENABLED=0` | the Storefront `Deployment`, `Service` and autoscaler             | the deployment waits only for PHP-FPM and does not clean the cache of the Storefront (`clean-redis-storefront`); `STOREFRONT_ENVIRONMENT_VARIABLES`, `STOREFRONT_CPU_REQUEST` and `MIN/MAX_STOREFRONT_REPLICAS` are not used |
+| `RABBITMQ_ENABLED=0`   | the RabbitMQ `StatefulSet`, `Service` and the management `Ingress` | `deploy/parts/domain-rabbitmq-management.sh` does nothing; the consumers are deployed, their transports have to use another broker or e.g. `doctrine://default`                                                          |
+| `GOTENBERG_ENABLED=0`  | the Gotenberg `Deployment` and `Service`                         |                                                                                                                                                                                                                       |
+
+Check these files of your project:
+
+- `orchestration/kubernetes/configmap/nginx.yaml`: without the Storefront it must not proxy to `storefront:3000`, as the `nginx.yaml` of project-base does. nginx does not start when it cannot resolve the host of an upstream, and it runs in the pod of PHP-FPM: the new pods would never become ready and the deployment would fail after the migrations. It may seem to work while the `storefront` service of an earlier deployment still exists, so change it before you delete the Storefront left behind. The deployment warns when the webserver kustomization refers to `storefront:<port>`
+- `VARS` of `deploy-project.sh`: every variable listed there has to be set. The placeholders of a switched off component are not needed, remove `STOREFRONT_TAG` (without the Storefront) or `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` and `RABBITMQ_IP_WHITELIST` (without RabbitMQ) from `VARS`, and the CI/CD variables are not needed either
+- `ENVIRONMENT_VARIABLES`: `MESSENGER_TRANSPORT_DSN` must not point at the RabbitMQ of the project (`amqp://...@rabbitmq:5672/...`) without it, nor `GOTENBERG_DSN` at `http://gotenberg:3000` without Gotenberg. The deployment warns about environment variables pointing at the host `rabbitmq` or `gotenberg` of a switched off component, but it does not stop, the host may be provided otherwise
+- overridden `kustomization.yaml` files: the manifests of a switched off component are removed from them when they are listed under the paths of the package (e.g. `../../deployments/storefront.yaml`). A kustomization deploying a resource of the component otherwise (another path, a copy of the manifest) stops the deployment
+- patches in `orchestration/kubernetes/patches/`: a patch of a resource of a switched off component is not applied, the deployment lists it, see [Patch a manifest or add a resource](#patch-a-manifest-or-add-a-resource)
+- a fork or a patch of `deploy/parts/deploy.sh`, or an overridden kustomization, that only removes a component can be dropped. `USING_STOREFRONT` of the former deployment is not used, the deployment warns when it is set
+
+Switching a component off on an existing environment does not delete what an earlier deployment deployed, see [Resources that are no longer deployed](#resources-that-are-no-longer-deployed). Delete it by the printed command once it is not needed. The persistent volume claim of RabbitMQ holds the messages that were not consumed yet, make sure its queues are empty before you delete it.
 
 ### Create new cron instance
 
@@ -286,6 +356,12 @@ The variables of `ENVIRONMENT_VARIABLES` are given to the consumers, PHP-FPM, cr
 
    The variables are given to the consumers, PHP-FPM, cron and the migration jobs, see [Environment variables of your containers](#environment-variables-of-your-containers) to give them to a container of your own.
 
+### Publish the RabbitMQ management
+
+The management of RabbitMQ is published on `rabbitmq.<first domain>` (or the hostname set in `RABBITMQ_DOMAIN_HOSTNAME`) when `deploy-project.sh` loads `deploy/parts/domain-rabbitmq-management.sh` before `deploy/parts/kubernetes-variables.sh`. The access can be restricted to `RABBITMQ_IP_WHITELIST`.
+
+Without the part, the management is not published. The `Ingress` of the management (`kubernetes/ingress/ingress-rabbitmq.yaml`) has no hostname then, it would be a catch-all of the ingress class, so it is removed from the webserver kustomization (also from an overridden one, if it lists it as `../../ingress/ingress-rabbitmq.yaml`). An `Ingress` without a hostname that remains in a kustomization stops the deployment, and the one applied by an earlier deployment is [reported](#resources-that-are-no-longer-deployed).
+
 ### Set custom versions of the images
 
 The images of the services deployed by the package are set by variables. Each variable holds the whole image (repository and tag):
@@ -334,8 +410,8 @@ Add new variables to `deploy-project.sh` to enable pod autoscaling:
 - If you need more replicas, then you can adjust those variables (default values are set to 2):
   - `MIN_PHP_FPM_REPLICAS`
   - `MAX_PHP_FPM_REPLICAS`
-  - `MIN_STOREFRONT_REPLICAS`
-  - `MAX_STOREFRONT_REPLICAS`
+  - `MIN_STOREFRONT_REPLICAS` (not used when the Storefront is switched off)
+  - `MAX_STOREFRONT_REPLICAS` (not used when the Storefront is switched off)
 
 ### How to launch only some domains
   Add to `deploy-project.sh` new array `FORCE_HTTP_AUTH_IN_PRODUCTION` with domains which should be not accessible without HTTP auth:
@@ -352,6 +428,8 @@ Add new variables to `deploy-project.sh` to enable pod autoscaling:
       declare -A ENVIRONMENT_VARIABLES=(
   ...
   ```
+
+  The check of the websites at the end of the deployment signs in to these domains by `HTTP_AUTH_CREDENTIALS`, see [Change HTTP auth](#change-http-auth).
 
 ### Change HTTP auth
 

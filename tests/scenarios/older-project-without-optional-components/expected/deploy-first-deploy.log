@@ -1,0 +1,52 @@
+kubectl create namespace oldshop-devel
+kubectl delete secret dockerregistry -n oldshop-devel
+kubectl create secret docker-registry dockerregistry --docker-server=registry.example.com --docker-username=deploy-user --docker-password=deploy-password -n oldshop-devel
+kubectl create secret generic http-auth --from-file=auth=<BASE_PATH>/deploy/basicHttpAuth -n oldshop-devel --dry-run -o yaml
+kubectl apply -f -
+    > Secret/http-auth
+kubectl -n oldshop-devel describe secrets/fe-api-keys
+openssl genrsa -out <BASE_PATH>/var/private.key
+openssl rsa -in <BASE_PATH>/var/private.key -pubout -out <BASE_PATH>/var/public.key
+kubectl create secret generic fe-api-keys --from-file=private.key=<BASE_PATH>/var/private.key --from-file=public.key=<BASE_PATH>/var/public.key -n oldshop-devel
+kubectl get pods --namespace=oldshop-devel -l app=cron -o json
+kubectl delete job/migrate-application --namespace=oldshop-devel
+kubectl apply -f -
+    > Namespace/oldshop-devel
+    > ConfigMap/domains-urls-78g4c65h5b
+    > ConfigMap/redis
+    > ConfigMap/redis-health-configmap
+    > Service/redis
+    > Deployment/redis
+    > Deployment/redis-sessions
+    > Job/migrate-application
+kubectl wait --for=condition=failed job/migrate-application --timeout=0 --namespace=oldshop-devel
+kubectl wait --for=condition=complete job/migrate-application --timeout=0 --namespace=oldshop-devel
+kubectl logs job/migrate-application --namespace=oldshop-devel
+kubectl apply -f -
+    > Namespace/oldshop-devel
+    > ConfigMap/cron-env
+    > ConfigMap/cron-list
+    > ConfigMap/domains-urls-78g4c65h5b
+    > Deployment/cron
+kubectl delete hpa webserver-php-fpm --namespace=oldshop-devel
+kubectl apply -f -
+    > Namespace/oldshop-devel
+    > ConfigMap/domains-urls-78g4c65h5b
+    > ConfigMap/nginx-default-config
+    > ConfigMap/production-php-fpm
+    > ConfigMap/production-php-opcache
+    > Service/webserver-php-fpm
+    > Deployment/webserver-php-fpm
+    > Ingress/eshop-domain-0
+    > Ingress/eshop-domain-1
+kubectl rollout status --namespace=oldshop-devel deployment/webserver-php-fpm --watch
+kubectl apply -f <CONFIGURATION_TARGET_PATH>/horizontalPodAutoscaler.yaml
+    > HorizontalPodAutoscaler/webserver-php-fpm
+kubectl get pods --namespace=oldshop-devel -l app=webserver-php-fpm -o json
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=oldshop-devel -- ./phing maintenance-off
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=oldshop-devel -- ./phing clean-redis-old
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=oldshop-devel -- ./phing -l
+curl --user username:password -L -s -S -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://devel.oldshop.example
+curl --user username:password -L -s -S -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://devel.oldshop.example.sk
+kubectl get deployment.apps/storefront service/storefront horizontalpodautoscaler.autoscaling/storefront statefulset.apps/rabbitmq service/rabbitmq ingress.networking.k8s.io/rabbitmq-domain persistentvolumeclaim/rabbitmq-data-rabbitmq-0 deployment.apps/gotenberg service/gotenberg --namespace=oldshop-devel --ignore-not-found -o name
+exit status: 0

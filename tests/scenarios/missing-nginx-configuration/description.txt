@@ -1,0 +1,1 @@
+Project without nginx.yaml: the webserver kustomization cannot be built, the deployment stops before anything is deployed

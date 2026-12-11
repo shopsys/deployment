@@ -60,11 +60,11 @@ PROJECT_ENVIRONMENT=${projectNameSplit[1]}
 VARS+=(NAME_OF_PROJECT)
 VARS+=(PROJECT_ENVIRONMENT)
 
-DOMAINS_URLS_FILEPATH="$(find_file "config" "domains_urls")"
+DOMAINS_URLS_FILEPATH="$(find_file "${CONFIG_DIRECTORY%/}" "domains_urls")"
 
 VARS+=(DOMAINS_URLS_FILEPATH)
 
-CONFIG_PREFIX="config/"
+CONFIG_PREFIX="${CONFIG_DIRECTORY%/}/"
 DOMAINS_URLS_FILENAME=${DOMAINS_URLS_FILEPATH#"$CONFIG_PREFIX"}
 
 VARS+=(DOMAINS_URLS_FILENAME)
@@ -81,11 +81,59 @@ done
 unset FILES
 unset VARS
 
+# Messages printed once the part is done
+KUBERNETES_VARIABLES_MESSAGES=()
+
+# Resources of the package that are not deployed (<kind>/<name>), the patches of the project
+# patching them are not applied
+NOT_DEPLOYED_RESOURCES=()
+
+# Components switched off (see "Components that can be switched off" in functions.sh): their
+# manifests are removed from the kustomizations, also from overridden ones. The manifests stay in
+# place, so scripts of projects editing them keep working. A kustomization that still deploys a
+# resource of the component (e.g. listing it under another path) stops the deployment in deploy.sh.
+for COMPONENT in "${SWITCHABLE_COMPONENTS[@]}"; do
+    if ! component_enabled "${COMPONENT}"; then
+        for COMPONENT_MANIFEST in $(component_manifests "${COMPONENT}"); do
+            for PROJECT_KUSTOMIZATION in "${PROJECT_KUSTOMIZATIONS[@]}"; do
+                kustomization_remove_resource "${PROJECT_KUSTOMIZATION}" "${COMPONENT_MANIFEST}"
+            done
+        done
+
+        NOT_DEPLOYED_RESOURCES+=($(component_resources "${COMPONENT}"))
+    fi
+done
+
+unset COMPONENT COMPONENT_MANIFEST
+
+# USING_STOREFRONT of the former deployment (devops/kubernetes-deployment) is set by older projects
+if [ -n "${USING_STOREFRONT:-}" ]; then
+    if [ "${USING_STOREFRONT}" = "false" ] && component_enabled "STOREFRONT"; then
+        KUBERNETES_VARIABLES_MESSAGES+=("[${YELLOW}WARNING${NO_COLOR}] USING_STOREFRONT is not used anymore, the Storefront is deployed. Set STOREFRONT_ENABLED=0 to deploy without it and remove USING_STOREFRONT.")
+    else
+        KUBERNETES_VARIABLES_MESSAGES+=("[${YELLOW}WARNING${NO_COLOR}] USING_STOREFRONT is not used anymore, remove it (STOREFRONT_ENABLED=0 switches the Storefront off).")
+    fi
+fi
+
+# The RabbitMQ management Ingress gets its hostname from deploy/parts/domain-rabbitmq-management.sh.
+# Without the part it would be applied without a hostname, i.e. as a catch-all of the ingress class
+# publishing the management, so the management is not published at all. An Ingress without a
+# hostname that the deployment cannot remove (e.g. listed under another path by an overridden
+# kustomization) stops the deployment in deploy.sh.
+if kustomization_has_resource "webserver" "ingress/ingress-rabbitmq.yaml" \
+    && [ "$(yq e '.spec.rules[0].host == null' "${CONFIGURATION_TARGET_PATH}/ingress/ingress-rabbitmq.yaml")" = "true" ]
+then
+    kustomization_remove_resource "webserver" "ingress/ingress-rabbitmq.yaml"
+    NOT_DEPLOYED_RESOURCES+=("Ingress/rabbitmq-domain")
+    KUBERNETES_VARIABLES_MESSAGES+=("    The RabbitMQ management is not published, its Ingress has no hostname: source deploy/parts/domain-rabbitmq-management.sh before deploy/parts/kubernetes-variables.sh to publish it")
+fi
+
 # Patches and additional resources of the project (see README.md): every manifest placed into
 # orchestration/kubernetes/patches/<directory>/ is added to the patches (strategic merge patches)
 # and every manifest placed into orchestration/kubernetes/resources/<directory>/ to the resources
 # of the kustomization the directory is named after, in alphabetical order with the manifests of
-# migrate-application/ first. Their placeholders are already replaced above.
+# migrate-application/ first. Their placeholders are already replaced above. A patch of resources
+# that are not deployed (a switched off component) is not applied, kustomize would fail on it.
 assert_project_kustomize_files "patches"
 assert_project_kustomize_files "resources"
 
@@ -95,6 +143,18 @@ for PROJECT_KUSTOMIZATION in "${PROJECT_KUSTOMIZATIONS[@]}"; do
     for PROJECT_FILES_KIND in resources patches; do
         for PROJECT_FILES_DIRECTORY in $(project_kustomize_directories "${PROJECT_KUSTOMIZATION}"); do
             while IFS= read -r -d '' PROJECT_FILEPATH; do
+                if [ "${PROJECT_FILES_KIND}" = "patches" ] && [ "${#NOT_DEPLOYED_RESOURCES[@]}" -gt 0 ] \
+                    && project_patch_not_deployed "${PROJECT_FILEPATH}" "${NOT_DEPLOYED_RESOURCES[@]}"
+                then
+                    PROJECT_FILE_MESSAGE="    orchestration/kubernetes/patches/${PROJECT_FILES_DIRECTORY}/$(basename "${PROJECT_FILEPATH}") is not applied, it patches resources that are not deployed: ${PROJECT_PATCH_TARGETS// /, }"
+
+                    if ! containsElement "${PROJECT_FILE_MESSAGE}" "${KUBERNETES_VARIABLES_MESSAGES[@]}"; then
+                        KUBERNETES_VARIABLES_MESSAGES+=("${PROJECT_FILE_MESSAGE}")
+                    fi
+
+                    continue
+                fi
+
                 kustomization_add "${PROJECT_KUSTOMIZATION}" "${PROJECT_FILES_KIND}" "${PROJECT_FILES_KIND}/${PROJECT_FILES_DIRECTORY}/$(basename "${PROJECT_FILEPATH}")"
 
                 if ! containsElement "${PROJECT_KUSTOMIZATION}" "${PROJECT_CHANGED_KUSTOMIZATIONS[@]}"; then
@@ -119,6 +179,12 @@ if containsElement "cron" "${PROJECT_CHANGED_KUSTOMIZATIONS[@]}"; then
     assert_first_container_kept "cron" "cron"
 fi
 
-unset PROJECT_CHANGED_KUSTOMIZATIONS PROJECT_KUSTOMIZATION PROJECT_FILES_KIND PROJECT_FILES_DIRECTORY PROJECT_FILEPATH
+unset PROJECT_CHANGED_KUSTOMIZATIONS PROJECT_KUSTOMIZATION PROJECT_FILES_KIND PROJECT_FILES_DIRECTORY PROJECT_FILEPATH PROJECT_FILE_MESSAGE NOT_DEPLOYED_RESOURCES
 
 echo -e "[${GREEN}OK${NO_COLOR}]"
+
+for KUBERNETES_VARIABLES_MESSAGE in "${KUBERNETES_VARIABLES_MESSAGES[@]}"; do
+    echo -e "${KUBERNETES_VARIABLES_MESSAGE}"
+done
+
+unset KUBERNETES_VARIABLES_MESSAGES KUBERNETES_VARIABLES_MESSAGE

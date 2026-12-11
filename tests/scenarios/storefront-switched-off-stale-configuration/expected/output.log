@@ -1,0 +1,14 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare environment variables [OK]
+Prepare Kubernetes variables [OK]
+Prepare Cron [OK]
+Prepare Autoscaling [OK]
+
+=== Simulated deployment: continuous-deploy ===
+[WARNING] STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml). nginx does not start when it cannot resolve the host of an upstream, remove the Storefront from the nginx configuration of your project.
+[ERROR] The images of the kustomization webserver contain placeholders that were not replaced: {{STOREFRONT_TAG}}. Add the variables to VARS in deploy-project.sh.
+[ERROR] STOREFRONT_ENABLED=0, but the kustomization webserver still deploys Deployment/storefront (e.g. an overridden kustomization.yaml listing it under another path, or a manifest of the project). Remove it, or set STOREFRONT_ENABLED=1.
+The configuration cannot be deployed, nothing was deployed.
+exit status: 1
+exit status of deploy-project.sh: 0

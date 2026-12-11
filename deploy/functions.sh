@@ -15,6 +15,10 @@ function assertVariable() {
     fi
 }
 
+# Directory of the configuration of the application relative to BASE_PATH, where domains_urls.yaml
+# is (default: config, an older application may use app/config)
+CONFIG_DIRECTORY=${CONFIG_DIRECTORY:-config}
+
 function containsElement () {
     local e match="$1"
     shift
@@ -22,6 +26,21 @@ function containsElement () {
         [[ "$e" == "$match" ]] && return 0
     done
     return 1
+}
+
+# ready_pod_name <app>
+# Prints the name of a running pod of the app (label app=<app>) that is not being deleted and whose
+# containers are all ready, nothing when there is none. After a rollout, the pods of the previous
+# version keep running during their termination grace period; a command run in one of them would be
+# killed with it (exit code 137).
+function ready_pod_name() {
+    kubectl get pods --namespace="${PROJECT_NAME}" -l "app=${1}" -o json \
+        | yq e -p json -o yaml '
+            .items[] | select(.metadata.deletionTimestamp == null and .status.phase == "Running") |
+            select((.status.containerStatuses | length) > 0 and ([.status.containerStatuses[] | select(.ready != true)] | length) == 0) |
+            .metadata.name
+          ' - \
+        | head -n 1
 }
 
 function slack_notification() {
@@ -138,6 +157,70 @@ EOF
 )"
 
     sed -i "${SCRIPT}" "${1}"
+}
+
+##
+# Components that can be switched off
+#
+# The Storefront, RabbitMQ and Gotenberg are deployed by default. A project that does not use some of
+# them (e.g. an older application without the Storefront) switches them off by STOREFRONT_ENABLED=0,
+# RABBITMQ_ENABLED=0 or GOTENBERG_ENABLED=0, in deploy-project.sh or as a CI/CD variable (they are
+# read when the project is deployed). A switched off component is not deployed, waited for, scaled,
+# configured nor cleaned, and nothing is applied for it. Its resources deployed earlier are not deleted
+# (see report_leftover_resources).
+##
+
+STOREFRONT_ENABLED=${STOREFRONT_ENABLED:-1}
+RABBITMQ_ENABLED=${RABBITMQ_ENABLED:-1}
+GOTENBERG_ENABLED=${GOTENBERG_ENABLED:-1}
+
+SWITCHABLE_COMPONENTS=(STOREFRONT RABBITMQ GOTENBERG)
+
+# component_enabled <component>
+# Succeeds when the component is deployed. A switch is 1 or 0 (empty means 1), anything else (e.g. a
+# habitual "false") stops the deployment before it is interpreted one way or the other.
+function component_enabled() {
+    local SWITCH="${1}_ENABLED"
+
+    case "${!SWITCH:-1}" in
+        1) return 0 ;;
+        0) return 1 ;;
+    esac
+
+    echo -e "[${RED}ERROR${NO_COLOR}] ${SWITCH} has to be 1 (the component is deployed) or 0 (it is not), \"${!SWITCH}\" given"
+    exit 1
+}
+
+# component_manifests <component>
+# Prints the manifests of the component in the kustomizations (relative to the configuration)
+function component_manifests() {
+    case "${1}" in
+        STOREFRONT) echo "deployments/storefront.yaml services/storefront.yaml" ;;
+        RABBITMQ) echo "deployments/rabbitmq.yaml services/rabbitmq.yaml ingress/ingress-rabbitmq.yaml" ;;
+        GOTENBERG) echo "deployments/gotenberg.yaml services/gotenberg.yaml" ;;
+    esac
+}
+
+# component_resources <component>
+# Prints the resources of the component as the kustomizations build them (<kind>/<name>)
+function component_resources() {
+    case "${1}" in
+        STOREFRONT) echo "Deployment/storefront Service/storefront" ;;
+        RABBITMQ) echo "StatefulSet/rabbitmq Service/rabbitmq Ingress/rabbitmq-domain" ;;
+        GOTENBERG) echo "Deployment/gotenberg Service/gotenberg" ;;
+    esac
+}
+
+# component_cluster_resources <component>
+# Prints the resources the component leaves in the namespace of the project, as "kubectl get -o name"
+# prints them: the autoscaler of the Storefront is applied directly, the persistent volume claim of
+# RabbitMQ is created by its StatefulSet
+function component_cluster_resources() {
+    case "${1}" in
+        STOREFRONT) echo "deployment.apps/storefront service/storefront horizontalpodautoscaler.autoscaling/storefront" ;;
+        RABBITMQ) echo "statefulset.apps/rabbitmq service/rabbitmq ingress.networking.k8s.io/rabbitmq-domain persistentvolumeclaim/rabbitmq-data-rabbitmq-0" ;;
+        GOTENBERG) echo "deployment.apps/gotenberg service/gotenberg" ;;
+    esac
 }
 
 ##
@@ -393,6 +476,48 @@ function list_project_kustomize_files() {
     find "${DIRECTORY_PATH}" -mindepth 1 -maxdepth 1 ! -type d ! -name '.*' \( -name '*.yaml' -o -name '*.yml' \) -print0 | LC_ALL=C sort -z
 }
 
+# project_patch_not_deployed <patch-filepath> [<kind>/<name> ...]
+# Succeeds when the patch patches only the given resources, which are not deployed (the resources of a
+# switched off component): kustomize would fail on a patch whose target does not exist. The patched
+# resources are left in PROJECT_PATCH_TARGETS. A patch of both such and other resources stops the
+# deployment, it could be applied only as a whole.
+function project_patch_not_deployed() {
+    local PATCH_FILEPATH="${1}"
+    local -a TARGETS=()
+    local -a NOT_DEPLOYED_TARGETS=()
+    local TARGET
+
+    mapfile -t TARGETS < <(yq e -N 'select(.kind != null) | .kind + "/" + .metadata.name' "${PATCH_FILEPATH}")
+
+    for TARGET in "${TARGETS[@]}"; do
+        if containsElement "${TARGET}" "${@:2}"; then
+            NOT_DEPLOYED_TARGETS+=("${TARGET}")
+        fi
+    done
+
+    PROJECT_PATCH_TARGETS="${NOT_DEPLOYED_TARGETS[*]}"
+
+    if [ "${#NOT_DEPLOYED_TARGETS[@]}" -eq 0 ]; then
+        return 1
+    fi
+
+    if [ "${#NOT_DEPLOYED_TARGETS[@]}" -ne "${#TARGETS[@]}" ]; then
+        echo -e "[${RED}ERROR${NO_COLOR}] orchestration/kubernetes/${PATCH_FILEPATH#"${CONFIGURATION_TARGET_PATH}/"} patches resources that are not deployed (${PROJECT_PATCH_TARGETS// /, }) together with other resources, it can be applied only as a whole. Move the patches of the resources that are not deployed into a file of their own."
+        exit 1
+    fi
+}
+
+# kustomization_entry <kustomization> <filepath-relative-to-configuration>
+# Prints the path of the file relative to the kustomization
+function kustomization_entry() {
+    # The migrate-application kustomizations are nested one level deeper
+    if [[ "${1}" == */* ]]; then
+        echo "../../../${2}"
+    else
+        echo "../../${2}"
+    fi
+}
+
 # kustomization_add <kustomization> <patches|resources> <filepath-relative-to-configuration>
 # Adds a strategic merge patch or a resource to a kustomization (once). The kustomization keeps
 # the indentation of the package (4 spaces): kustomization_insert_resource copes with any
@@ -400,21 +525,46 @@ function list_project_kustomize_files() {
 # sed "/resources:/a\    - ..." idiom, which works with 4 spaces only.
 function kustomization_add() {
     local KUSTOMIZATION_FILEPATH="${CONFIGURATION_TARGET_PATH}/kustomize/${1}/kustomization.yaml"
-    local ENTRY="../../${3}"
+    local ENTRY
 
-    # The migrate-application kustomizations are nested one level deeper
-    if [[ "${1}" == */* ]]; then
-        ENTRY="../${ENTRY}"
-    fi
+    ENTRY=$(kustomization_entry "${1}" "${3}")
 
     if [ "${2}" = "patches" ]; then
         if [ -z "$(ENTRY="${ENTRY}" yq e '.patches[] | select(.path == strenv(ENTRY)) | .path' "${KUSTOMIZATION_FILEPATH}")" ]; then
             ENTRY="${ENTRY}" yq -I4 e -i '.patches += [{"path": strenv(ENTRY)}]' "${KUSTOMIZATION_FILEPATH}"
         fi
     else
-        if [ -z "$(ENTRY="${ENTRY}" yq e '.resources[] | select(. == strenv(ENTRY))' "${KUSTOMIZATION_FILEPATH}")" ]; then
+        if ! kustomization_has_resource "${1}" "${3}"; then
             ENTRY="${ENTRY}" yq -I4 e -i '.resources += [strenv(ENTRY)]' "${KUSTOMIZATION_FILEPATH}"
         fi
+    fi
+}
+
+# kustomization_has_resource <kustomization> <filepath-relative-to-configuration>
+# Succeeds when the resources of the kustomization contain the file
+function kustomization_has_resource() {
+    [ -n "$(ENTRY="$(kustomization_entry "${1}" "${2}")" yq e '.resources[] | select(. == strenv(ENTRY))' "${CONFIGURATION_TARGET_PATH}/kustomize/${1}/kustomization.yaml")" ]
+}
+
+# kustomization_remove_resource <kustomization> <filepath-relative-to-configuration>
+# Removes the file from the resources of the kustomization, a kustomization without it is not
+# touched. The line of the item is deleted, so the kustomization keeps its formatting and the later
+# edits keep working, whatever indentation they expect (kustomization_insert_resource, yq, or the
+# sed "/resources:/a\    - ..." idiom of deploy-project.sh scripts). An item written otherwise
+# (e.g. an inline list) is removed by yq.
+function kustomization_remove_resource() {
+    local KUSTOMIZATION_FILEPATH="${CONFIGURATION_TARGET_PATH}/kustomize/${1}/kustomization.yaml"
+    local ENTRY_PATTERN
+
+    if ! kustomization_has_resource "${1}" "${2}"; then
+        return 0
+    fi
+
+    ENTRY_PATTERN=$(kustomization_entry "${1}" "${2}" | sed 's/[][\.*^$|]/\\&/g')
+    sed -i "\\|^[[:space:]]*-[[:space:]]\\{1,\\}[\"']\\{0,1\\}${ENTRY_PATTERN}[\"']\\{0,1\\}[[:space:]]*\$|d" "${KUSTOMIZATION_FILEPATH}"
+
+    if kustomization_has_resource "${1}" "${2}"; then
+        ENTRY="$(kustomization_entry "${1}" "${2}")" yq -I4 e -i 'del(.resources[] | select(. == strenv(ENTRY)))' "${KUSTOMIZATION_FILEPATH}"
     fi
 }
 
@@ -446,6 +596,188 @@ function assert_first_container_kept() {
     if [ -n "${CONTAINER_NAME}" ] && [ "${CONTAINER_NAME}" != "${EXPECTED_CONTAINER_NAME}" ]; then
         echo -e "[${RED}ERROR${NO_COLOR}] The patches of the project make \"${CONTAINER_NAME}\" the first container of the ${2} deployment instead of \"${EXPECTED_CONTAINER_NAME}\", which the deployment runs its commands in. A strategic merge patch moves the containers it lists to the beginning of the list, list \"- name: ${EXPECTED_CONTAINER_NAME}\" as the first container in the patch."
         exit 1
+    fi
+}
+
+##
+# Validation of the configuration
+#
+# deploy.sh deploys cron and the webserver only after the application is migrated, while the
+# maintenance page is turned on. A configuration that cannot be deployed would fail there and leave
+# the site in maintenance, so everything that can be checked without the cluster is checked before
+# the deployment starts.
+##
+
+# configuration_placeholders
+# Prints the placeholders ({{NAME}}) of the manifests on the standard input, separated by commas
+function configuration_placeholders() {
+    grep -oE '\{\{[A-Za-z0-9_]+\}\}' | sort -u | awk 'BEGIN { ORS = "" } { print (NR > 1 ? ", " : "") $0 }'
+}
+
+# The resources the deployment applies (<kind>/<name> on separate lines), set by validate_configuration
+DEPLOYED_RESOURCES=""
+
+# configuration_deploys <kind>/<name>
+# Succeeds when the deployment applies the resource (see validate_configuration)
+function configuration_deploys() {
+    grep -qxF "${1}" <<< "${DEPLOYED_RESOURCES}"
+}
+
+# configuration_variables_pointing_at <host>
+# Prints the names of the environment variables of the containers in the manifests on the standard
+# input whose values point at the host (e.g. amqp://user:password@rabbitmq:5672/...), separated by commas
+function configuration_variables_pointing_at() {
+    HOST="${1}" yq e -N '
+      .. | select(tag == "!!map") | select(.env | tag == "!!seq") | .env[] |
+      select((.value // "" | tostring) | test("(@|//)" + strenv(HOST) + "(:|/|$)")) | .name
+    ' - | sort -u | awk 'BEGIN { ORS = "" } { print (NR > 1 ? ", " : "") $0 }'
+}
+
+# validate_configuration <migrate-application-kustomization>
+# Builds what the deployment applies - the kustomizations migrate-application/<kustomization>, cron
+# and webserver and the autoscalers - and checks it:
+# - a kustomization that cannot be built stops the deployment (e.g. a missing nginx.yaml),
+# - a placeholder that was not replaced (a variable missing in VARS) stops the deployment when it
+#   is in an image, the pods could not start, and it is reported anywhere else,
+# - the RabbitMQ management Ingress without a hostname (a catch-all of the ingress class) stops the
+#   deployment,
+# - a resource of a switched off component stops the deployment (e.g. a stale overridden kustomization),
+# - the configuration of the project relying on a switched off component is reported: an nginx
+#   upstream of the Storefront, environment variables pointing at RabbitMQ or Gotenberg.
+# Prints nothing when everything is fine. The applied resources are kept in DEPLOYED_RESOURCES.
+function validate_configuration() {
+    local -a ERRORS=()
+    local -a WARNINGS=()
+    local -a CONFIGURATIONS=("kustomization migrate-application/${1}" "kustomization cron" "kustomization webserver")
+    local CONFIGURATION
+    local CONFIGURATION_PATH
+    local MANIFESTS
+    local ALL_MANIFESTS=""
+    local WEBSERVER_MANIFESTS=""
+    local RESOURCES
+    local RESOURCE
+    local COMPONENT
+    local PLACEHOLDERS
+    local MESSAGE
+    local IMAGE_LINE='^[[:space:]]*(-[[:space:]]+)?image:[[:space:]]'
+
+    DEPLOYED_RESOURCES=""
+
+    if [ "${ENABLE_AUTOSCALING}" = true ]; then
+        CONFIGURATIONS+=("autoscaler horizontalPodAutoscaler.yaml")
+
+        if component_enabled "STOREFRONT"; then
+            CONFIGURATIONS+=("autoscaler horizontalStorefrontAutoscaler.yaml")
+        fi
+    fi
+
+    for CONFIGURATION in "${CONFIGURATIONS[@]}"; do
+        CONFIGURATION_PATH="${CONFIGURATION#* }"
+
+        if [[ "${CONFIGURATION}" == "autoscaler "* ]]; then
+            MANIFESTS=$(cat "${CONFIGURATION_TARGET_PATH}/${CONFIGURATION_PATH}")
+        elif ! MANIFESTS=$(kustomize build --load-restrictor LoadRestrictionsNone "${CONFIGURATION_TARGET_PATH}/kustomize/${CONFIGURATION_PATH}" 2> /dev/null); then
+            # the assignment of a failing command would stop the deployment (errexit)
+            MESSAGE=$(kustomize build --load-restrictor LoadRestrictionsNone "${CONFIGURATION_TARGET_PATH}/kustomize/${CONFIGURATION_PATH}" 2>&1 > /dev/null) || true
+            ERRORS+=("The ${CONFIGURATION} cannot be built:"$'\n'"${MESSAGE}")
+            continue
+        fi
+
+        PLACEHOLDERS=$(grep -E "${IMAGE_LINE}" <<< "${MANIFESTS}" | configuration_placeholders)
+        if [ -n "${PLACEHOLDERS}" ]; then
+            ERRORS+=("The images of the ${CONFIGURATION} contain placeholders that were not replaced: ${PLACEHOLDERS}. Add the variables to VARS in deploy-project.sh.")
+        fi
+
+        PLACEHOLDERS=$(grep -vE "${IMAGE_LINE}" <<< "${MANIFESTS}" | configuration_placeholders)
+        if [ -n "${PLACEHOLDERS}" ]; then
+            WARNINGS+=("The ${CONFIGURATION} contains placeholders that were not replaced: ${PLACEHOLDERS}. Add the variables to VARS in deploy-project.sh if they should be replaced.")
+        fi
+
+        if [ "$(yq ea '[select(.kind == "Ingress" and .metadata.name == "rabbitmq-domain") | .spec.rules[] | select(.host == null)] | length' - <<< "${MANIFESTS}")" != "0" ]; then
+            ERRORS+=("The ${CONFIGURATION} contains the RabbitMQ management Ingress (rabbitmq-domain) without a hostname, it would be a catch-all of the ingress class. Source deploy/parts/domain-rabbitmq-management.sh to publish the management, or remove the Ingress from your kustomization.")
+        fi
+
+        RESOURCES=$(yq e -N 'select(.kind != null) | .kind + "/" + .metadata.name' - <<< "${MANIFESTS}")
+        DEPLOYED_RESOURCES+="${RESOURCES}"$'\n'
+        ALL_MANIFESTS+="${MANIFESTS}"$'\n---\n'
+
+        if [ "${CONFIGURATION}" = "kustomization webserver" ]; then
+            WEBSERVER_MANIFESTS="${MANIFESTS}"
+        fi
+
+        for COMPONENT in "${SWITCHABLE_COMPONENTS[@]}"; do
+            if component_enabled "${COMPONENT}"; then
+                continue
+            fi
+
+            for RESOURCE in $(component_resources "${COMPONENT}"); do
+                if grep -qxF "${RESOURCE}" <<< "${RESOURCES}"; then
+                    ERRORS+=("${COMPONENT}_ENABLED=0, but the ${CONFIGURATION} still deploys ${RESOURCE} (e.g. an overridden kustomization.yaml listing it under another path, or a manifest of the project). Remove it, or set ${COMPONENT}_ENABLED=1.")
+                fi
+            done
+        done
+    done
+
+    # nginx does not start when it cannot resolve the host of an upstream, and it runs in the pod of PHP-FPM
+    if ! component_enabled "STOREFRONT" \
+        && grep -vE '^[[:space:]]*#' <<< "${WEBSERVER_MANIFESTS}" | grep -qE '(^|[^A-Za-z0-9_.-])storefront:[0-9]+'
+    then
+        WARNINGS+=("STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml). nginx does not start when it cannot resolve the host of an upstream, remove the Storefront from the nginx configuration of your project.")
+    fi
+
+    if ! component_enabled "RABBITMQ"; then
+        MESSAGE=$(configuration_variables_pointing_at "rabbitmq" <<< "${ALL_MANIFESTS}")
+        if [ -n "${MESSAGE}" ]; then
+            WARNINGS+=("RABBITMQ_ENABLED=0, but the environment variables ${MESSAGE} point at the RabbitMQ of the project (the host rabbitmq), which is not deployed. Use another transport (e.g. doctrine://default) or broker, unless the host is provided otherwise.")
+        fi
+    fi
+
+    if ! component_enabled "GOTENBERG"; then
+        MESSAGE=$(configuration_variables_pointing_at "gotenberg" <<< "${ALL_MANIFESTS}")
+        if [ -n "${MESSAGE}" ]; then
+            WARNINGS+=("GOTENBERG_ENABLED=0, but the environment variables ${MESSAGE} point at the Gotenberg of the project (the host gotenberg), which is not deployed. Change them, unless the host is provided otherwise.")
+        fi
+    fi
+
+    for MESSAGE in "${WARNINGS[@]}"; do
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] ${MESSAGE}"
+    done
+
+    for MESSAGE in "${ERRORS[@]}"; do
+        echo -e "[${RED}ERROR${NO_COLOR}] ${MESSAGE}"
+    done
+
+    if [ "${#ERRORS[@]}" -gt 0 ]; then
+        echo "The configuration cannot be deployed, nothing was deployed."
+        slack_notification "error"
+        exit 1
+    fi
+}
+
+# report_leftover_resources <resource>...
+# kubectl apply never deletes anything, so resources of earlier deployments that the deployment no
+# longer applies stay in the namespace. Those of the given resources (as "kubectl get -o name" prints
+# them) that exist are reported with the command deleting them. They are never deleted
+# automatically: a wrong setting must not delete anything (e.g. RabbitMQ with its queues).
+function report_leftover_resources() {
+    local LEFTOVER_RESOURCES
+
+    if [ "$#" -eq 0 ]; then
+        return 0
+    fi
+
+    LEFTOVER_RESOURCES=$(kubectl get "$@" --namespace="${PROJECT_NAME}" --ignore-not-found -o name 2> /dev/null) || true
+
+    if [ -n "${LEFTOVER_RESOURCES}" ]; then
+        echo ""
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] The namespace still contains resources of earlier deployments that this deployment does not deploy (see README.md):"
+        echo "${LEFTOVER_RESOURCES}" | sed 's/^/    /'
+        echo "They are not deleted automatically. Delete them once they are not needed:"
+        echo "    kubectl delete --namespace=${PROJECT_NAME} ${LEFTOVER_RESOURCES//$'\n'/ }"
+
+        if grep -q '^persistentvolumeclaim/' <<< "${LEFTOVER_RESOURCES}"; then
+            echo "The persistent volume claim holds the data of RabbitMQ, including the messages that were not consumed yet."
+        fi
     fi
 }
 

@@ -1,0 +1,43 @@
+kubectl create namespace oldapp-production
+kubectl delete secret dockerregistry -n oldapp-production
+kubectl create secret docker-registry dockerregistry --docker-server=registry.example.com --docker-username=deploy-user --docker-password=deploy-password -n oldapp-production
+kubectl -n oldapp-production describe secrets/fe-api-keys
+kubectl get pods --namespace=oldapp-production -l app=cron -o json
+kubectl exec -t --namespace=oldapp-production cron-5d8f7c9b6-k2x4m -- bash -c './phing -S cron-lock > /dev/null 2>&1 & disown'
+kubectl exec --namespace=oldapp-production cron-5d8f7c9b6-k2x4m -- ./phing -S cron-watch
+kubectl delete job/migrate-application --namespace=oldapp-production
+kubectl apply -f -
+    > Namespace/oldapp-production
+    > ConfigMap/domains-urls-8f54d88bfb
+    > ConfigMap/redis
+    > ConfigMap/redis-health-configmap
+    > Service/redis
+    > Deployment/redis
+    > Job/migrate-application
+kubectl wait --for=condition=failed job/migrate-application --timeout=0 --namespace=oldapp-production
+kubectl wait --for=condition=complete job/migrate-application --timeout=0 --namespace=oldapp-production
+kubectl logs job/migrate-application --namespace=oldapp-production
+kubectl apply -f -
+    > Namespace/oldapp-production
+    > ConfigMap/cron-env
+    > ConfigMap/cron-list
+    > ConfigMap/domains-urls-8f54d88bfb
+    > Deployment/cron
+kubectl apply -f -
+    > Namespace/oldapp-production
+    > ConfigMap/domains-urls-8f54d88bfb
+    > ConfigMap/nginx-default-config
+    > ConfigMap/production-php-fpm
+    > ConfigMap/production-php-opcache
+    > Service/webserver-php-fpm
+    > Deployment/webserver-php-fpm
+    > Ingress/eshop-domain-0
+    > Ingress/eshop-mcp
+kubectl rollout status --namespace=oldapp-production deployment/webserver-php-fpm --watch
+kubectl get pods --namespace=oldapp-production -l app=webserver-php-fpm -o json
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=oldapp-production -- ./phing maintenance-off
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=oldapp-production -- ./phing clean-redis-old
+kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=oldapp-production -- ./phing -l
+curl -L -s -S -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://www.oldapp.example
+kubectl get deployment.apps/storefront service/storefront horizontalpodautoscaler.autoscaling/storefront statefulset.apps/rabbitmq service/rabbitmq ingress.networking.k8s.io/rabbitmq-domain persistentvolumeclaim/rabbitmq-data-rabbitmq-0 deployment.apps/gotenberg service/gotenberg --namespace=oldapp-production --ignore-not-found -o name
+exit status: 0

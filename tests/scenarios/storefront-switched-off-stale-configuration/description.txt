@@ -1,0 +1,1 @@
+Storefront switched off with a stale kustomization override and nginx.yaml: the deployment stops before anything is deployed

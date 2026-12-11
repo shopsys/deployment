@@ -1,6 +1,6 @@
 # Deployment Manifest Tests
 
-Tests for verifying Kubernetes manifest generation produces expected output.
+Tests for verifying Kubernetes manifest generation produces expected output, and what the deployment (`deploy/parts/deploy.sh`) does with it.
 
 ## Quick Start
 
@@ -45,7 +45,9 @@ tests/
 ├── fixtures/                 # Shared project-level overrides copied to tmp test project
 ├── lib/
 │   ├── test-helpers.sh       # Helper functions
-│   └── default-env.sh        # Shared default environment variables
+│   ├── default-env.sh        # Shared default environment variables
+│   ├── scenario-base.sh      # Configuration and generation shared by the scenarios
+│   └── deploy-simulation/    # Deploy simulation: simulate-deploy.sh and the stand-ins of kubectl, curl, ... (bin/)
 └── scenarios/
     └── {scenario-name}/
         ├── deploy-project.sh # Scenario configuration (required)
@@ -53,6 +55,8 @@ tests/
         ├── orchestration/    # Project-level overrides copied by the scenario itself (optional)
         └── expected/         # Expected output files
 ```
+
+A scenario may set `TEST_DOMAINS_URLS_DIST` in its `env.sh` to the path of the `domains_urls.yaml.dist` of the application (default: `config/domains_urls.yaml.dist`), e.g. for an application using `CONFIG_DIRECTORY`.
 
 ## Creating a New Scenario
 
@@ -66,8 +70,39 @@ tests/
 
 1. Creates mock project structure in `tests/tmp/{scenario}/`
 2. Loads `lib/default-env.sh`, then scenario's `env.sh`
-3. Runs scenario's `deploy-project.sh generate`
+3. Runs scenario's `deploy-project.sh generate` (under `bash -e`, as the CI does), which generates the manifests and then simulates the deployment (see below)
 4. Builds kustomize outputs
-5. Compares with expected files
+5. Compares with expected files: the built manifests, the logs of the simulated deployments (`deploy-*.log`) and everything the scenario printed (`output.log`, the colors removed and the path of the test project replaced by `<BASE_PATH>`). When the generation itself fails (a scenario testing a configuration error), only `output.log` is compared
+
+## Deploy Simulation
+
+`simulate_deploy` (`lib/deploy-simulation/simulate-deploy.sh`, called at the end of `run_generate`) runs `deploy/parts/deploy.sh` of the package in the shell of the scenario, on a copy of the generated configuration, with stand-ins of `kubectl`, `curl`, `openssl`, `sleep` and `date` on `PATH`. Nothing is deployed anywhere. The stand-ins record every command and every resource the deployment would apply (`    > <kind>/<name>`) in `deploy-<deployment>.log`, which ends with the exit status of the deployment:
+
+```
+kubectl apply -f -
+    > Namespace/myproject-production
+    > Deployment/webserver-php-fpm
+kubectl rollout status --namespace=myproject-production deployment/webserver-php-fpm deployment/storefront --watch
+...
+exit status: 0
+```
+
+`kubectl` answers as the cluster would for the simulated environment:
+
+| Deployment (`DEPLOY_SIMULATIONS`) | Environment                                                                                                                        |
+|:----------------------------------|:-----------------------------------------------------------------------------------------------------------------------------------|
+| `continuous-deploy`               | `FIRST_DEPLOY=0`, the project is deployed already: the namespace, the secrets and the pods of cron and PHP-FPM exist                |
+| `first-deploy`                    | `FIRST_DEPLOY=1`, the namespace is empty, the pods of a deployment run once it is applied                                           |
+| `first-deploy-with-demo-data`     | the same with `FIRST_DEPLOY_LOAD_DEMO_DATA=1`                                                                                      |
+
+Every scenario simulates `continuous-deploy` and `first-deploy` unless its `deploy-project.sh` sets other ones. More variables of `deploy-project.sh` control the simulation:
+
+- `DEPLOY_SIMULATIONS=(continuous-deploy)` - the deployments to simulate
+- `DEPLOY_SIMULATION_FAIL=("kubectl rollout status *")` - glob patterns of the commands that fail (matched against `kubectl <arguments>` or `curl <arguments>`), so the failure paths can be tested. A failing wait for the completion of the migration job means that the job failed, a failing `curl` gets the status code 503. A failing command is marked by `    ! simulated failure` in the log
+- `DEPLOY_SIMULATION_EXISTING_RESOURCES=(deployment.apps/storefront)` - other resources existing in the namespace of a project that is deployed already, as `kubectl get -o name` prints them
+
+The applied manifests are kept in `tests/tmp/{scenario}/var/deploy-simulation-{deployment}/applied.yaml` with `--keep-tmp`.
+
+A scenario generating its manifests by a function of its own has to call `simulate_deploy` at its end, the test fails otherwise.
 
 `tests/fixtures/orchestration/kubernetes/configmap/nginx.yaml` is intentionally tracked because the deployment package no longer ships `kubernetes/configmap/nginx.yaml`, but test scenarios still need a project-level override to build webserver manifests.

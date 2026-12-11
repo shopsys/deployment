@@ -1,0 +1,4 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare environment variables [ERROR] STOREFRONT_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "false" given
+exit status of deploy-project.sh: 1

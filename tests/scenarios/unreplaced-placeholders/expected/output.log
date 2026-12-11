@@ -1,0 +1,14 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare environment variables [OK]
+Prepare Kubernetes variables [OK]
+[WARNING] USING_STOREFRONT is not used anymore, the Storefront is deployed. Set STOREFRONT_ENABLED=0 to deploy without it and remove USING_STOREFRONT.
+Prepare Cron [OK]
+Prepare Autoscaling [OK]
+
+=== Simulated deployment: continuous-deploy ===
+[WARNING] The kustomization migrate-application/continuous-deploy contains placeholders that were not replaced: {{RABBITMQ_DEFAULT_PASS}}, {{RABBITMQ_DEFAULT_USER}}. Add the variables to VARS in deploy-project.sh if they should be replaced.
+[ERROR] The images of the kustomization webserver contain placeholders that were not replaced: {{STOREFRONT_TAG}}. Add the variables to VARS in deploy-project.sh.
+The configuration cannot be deployed, nothing was deployed.
+exit status: 1
+exit status of deploy-project.sh: 0

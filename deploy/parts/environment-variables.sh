@@ -9,10 +9,11 @@ else
 fi
 
 # Containers receiving the variables (see "Environment variables" in functions.sh): the consumers,
-# PHP-FPM, cron and the migration jobs get ENVIRONMENT_VARIABLES, the Storefront gets
-# STOREFRONT_ENVIRONMENT_VARIABLES. The containers of the project listed in
+# PHP-FPM, cron and the migration jobs get ENVIRONMENT_VARIABLES, the Storefront (unless it is
+# switched off) gets STOREFRONT_ENVIRONMENT_VARIABLES. The containers of the project listed in
 # ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS and STOREFRONT_ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS
-# (e.g. an init container added by a patch, see README.md) follow.
+# (e.g. an init container added by a patch, see README.md) follow, also when the Storefront is
+# switched off (a manifest that is not deployed is not affected by it).
 ENVIRONMENT_VARIABLES_CONTAINERS=()
 
 for CONSUMER_FILE in "${CONFIGURATION_TARGET_PATH}/deployments/"consumer-*.yaml; do
@@ -29,9 +30,11 @@ ENVIRONMENT_VARIABLES_CONTAINERS+=(
     "kustomize/migrate-application/continuous-deploy/migrate-application.yaml:containers[0]"
 )
 
-STOREFRONT_ENVIRONMENT_VARIABLES_CONTAINERS=(
-    "deployments/storefront.yaml:containers[0]"
-)
+STOREFRONT_ENVIRONMENT_VARIABLES_CONTAINERS=()
+
+if component_enabled "STOREFRONT"; then
+    STOREFRONT_ENVIRONMENT_VARIABLES_CONTAINERS+=("deployments/storefront.yaml:containers[0]")
+fi
 
 environment_variables_names ENVIRONMENT_VARIABLES ENVIRONMENT_VARIABLES_NAMES
 environment_variables_to_containers ENVIRONMENT_VARIABLES ENVIRONMENT_VARIABLES_NAMES ENVIRONMENT_VARIABLES_CONTAINERS
@@ -79,7 +82,9 @@ done
 
 STOREFRONT_DOMAIN_VARIABLES+=("INTERNAL_ENDPOINT=http://webserver-php-fpm:8080/")
 
-write_environment_variables "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml" "containers[0]" "${ITERATOR}" "${STOREFRONT_DOMAIN_VARIABLES[@]}"
+if component_enabled "STOREFRONT"; then
+    write_environment_variables "${CONFIGURATION_TARGET_PATH}/deployments/storefront.yaml" "containers[0]" "${ITERATOR}" "${STOREFRONT_DOMAIN_VARIABLES[@]}"
+fi
 
 # ITERATOR ends at the position of INTERNAL_ENDPOINT as before, for deploy-project.sh scripts using it
 ITERATOR=$(( ITERATOR + ${#STOREFRONT_DOMAIN_VARIABLES[@]} - 1 ))

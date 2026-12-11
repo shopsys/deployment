@@ -1,0 +1,19 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: redis-sessions
+spec:
+    replicas: 1
+    selector:
+        matchLabels:
+            app: redis-sessions
+    template:
+        metadata:
+            labels:
+                app: redis-sessions
+        spec:
+            containers:
+                -   name: redis-sessions
+                    image: "{{REDIS_VERSION}}"
+                    ports:
+                        -   containerPort: 6379
