@@ -135,26 +135,25 @@ function create_consumer_manifests() {
 function kustomization_insert_resource() {
     local SCRIPT
 
-    SCRIPT="$(cat <<EOF
-/^resources:[[:space:]]*\[/{
-s|\[[[:space:]]*\]|[${2}]|
+    # Single quotes, not a here-document in a command substitution: bash 5.1 and older (Debian bullseye
+    # and older images of applications) join the lines ending with an escaped backslash in it
+    SCRIPT='/^resources:[[:space:]]*\[/{
+s|\[[[:space:]]*\]|['"${2}"']|
 t
-s|\[|[${2}, |
+s|\[|['"${2}"', |
 }
-/^resources:[[:space:]]*\(#.*\)\{0,1\}\$/{
+/^resources:[[:space:]]*\(#.*\)\{0,1\}$/{
 :item
 n
-/^[[:space:]]*\(#.*\)\{0,1\}\$/b item
+/^[[:space:]]*\(#.*\)\{0,1\}$/b item
 /^[[:space:]]*- /{
-s|^\([[:space:]]*\)- .*\$|\1- ${2}\\
+s|^\([[:space:]]*\)- .*$|\1- '"${2}"'\
 &|
 b
 }
-s|^|    - ${2}\\
+s|^|    - '"${2}"'\
 |
-}
-EOF
-)"
+}'
 
     sed -i "${SCRIPT}" "${1}"
 }

@@ -18,6 +18,8 @@
   - whatever calls the origin directly (monitoring, integrations, MCP clients) gets 403, route it through Cloudflare or exclude the domain by `CLOUDFLARE_EXCLUDED_DOMAINS`
   - `CLOUDFLARE_IPS` is no longer used, remove it
   - if your project has its own copy of `deploy/parts/domains.sh`, update it
+- consumers are added to the kustomizations also with bash 5.1 and older (e.g. application images based on Debian bullseye), where the deployment failed with ``sed: unterminated `s' command`` ([#95](https://github.com/shopsys/deployment/pull/95))
+  - if your project has its own copy of `deploy/functions.sh`, update it
 
 ## Upgrade from v5.5.0 to v5.6.0
 
