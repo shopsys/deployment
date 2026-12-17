@@ -1,0 +1,1 @@
+Production behind Cloudflare with the first domain excluded: only the ingress of the second domain refuses the requests bypassing Cloudflare

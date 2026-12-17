@@ -109,7 +109,7 @@ If you want to define your custom variables see [Define custom variables](#defin
 | RABBITMQ_DEFAULT_PASS        | *******                          | Password for the default RabbitMQ user                                                                                      |              All |
 | RABBITMQ_IP_WHITELIST        | 123.456.123.422, 423.534.223.234 | IP Addresses (separated by comma) for which is the RabbitMQ Management accessible                                           |              All |
 | RABBITMQ_DOMAIN_HOSTNAME     | rabbitmq.example.com             | Hostname of the RabbitMQ Management, see [Publish the RabbitMQ management](#publish-the-rabbitmq-management) (default: rabbitmq.<first domain>) | production/devel |
-| USING_CLOUDFLARE             | _1_ OR _0_                       | Set to 1 if your site is using Cloudflare (enables IP whitelisting)                                                         | production/devel |
+| USING_CLOUDFLARE             | _1_ OR _0_                       | Set to 1 if your site is using Cloudflare (requests bypassing Cloudflare are refused)                                       | production/devel |
 | MCP_INGRESS_ENABLED          | _1_ OR _0_                       | Set to 0 to disable the separate ingress publishing the MCP endpoints without HTTP basic auth (default: 1)                  | production/devel |
 | MCP_IP_WHITELIST             | 203.0.113.0/24, 198.51.100.10/32 | VPN egress IP ranges allowed to access MCP; when empty, MCP access is not restricted by source IP                           | production/devel |
 | STOREFRONT_ENABLED           | _1_ OR _0_                       | Set to 0 when the project has no Storefront, see [Deploy without the Storefront, RabbitMQ or Gotenberg](#deploy-without-the-storefront-rabbitmq-or-gotenberg) (default: 1) | All |
@@ -473,19 +473,42 @@ Values from both variables (`WHITELIST_IPS` and `DEFAULT_WHITELIST_IPS`) will be
 
 ### Configure Cloudflare
 
-If your site is using Cloudflare, you can restrict direct access and allow traffic only through Cloudflare:
+If your site is using Cloudflare, the origin can be reached through Cloudflare only:
 
-1. Enable Cloudflare protection by setting the environment variable `USING_CLOUDFLARE=1`.
-2. By default, ALL domains will be protected. If you need to exclude specific domains from Cloudflare protection (e.g., for direct access or testing), add them to the `CLOUDFLARE_EXCLUDED_DOMAINS` array:
+1. Enable the protection by setting the environment variable `USING_CLOUDFLARE=1`.
+2. By default, ALL domains are protected. If you need to exclude specific domains (e.g., a domain that is not behind Cloudflare), add them to the `CLOUDFLARE_EXCLUDED_DOMAINS` array:
    ```diff
    ...
    +   CLOUDFLARE_EXCLUDED_DOMAINS=(
-   +       DOMAIN_HOSTNAME_2  # This domain will not have Cloudflare IP restrictions
+   +       DOMAIN_HOSTNAME_2  # This domain stays reachable directly on the origin
    +   )
    ...
    ```
 
-This prevents users from bypassing Cloudflare by accessing your origin server directly.
+The ingresses of every protected domain (`eshop-domain-*` and the MCP ingress `eshop-mcp`) then start its `configuration-snippet` with
+
+```nginx
+if ($proxy_protocol_addr_trusted = 0) { return 403; }
+```
+
+so a request sent directly to the origin gets 403, before any redirect and before the HTTP auth. The HTTP auth with `WHITELIST_IPS` works as before for the requests coming through Cloudflare.
+
+Requirements on the ingress controller of the cluster:
+
+- ingress-nginx 1.13.0 or newer with `use-proxy-protocol` and `use-forwarded-headers` enabled, its `nginx.conf` defines `$proxy_protocol_addr_trusted` only then (verified with `rke2-ingress-nginx` 1.15.1). It is a name of the template of the controller, check that it still exists after an upgrade of the controller. Without the variable the admission webhook of the controller refuses the ingress and the deployment fails; without the webhook the controller cannot reload its configuration at all.
+- `proxy-real-ip-cidr` contains the [Cloudflare ranges](https://www.cloudflare.com/ips/) (and the internal network of the cluster). The ranges are maintained there, not in the deployment (the variable `CLOUDFLARE_IPS` is no longer used).
+- snippet annotations are allowed (`allow-snippet-annotations: true`, `annotations-risk-level: Critical`), as the package already required. A controller that drops the snippets leaves the domains unprotected without any error.
+- the ports of the controller are reachable through the load balancer only. The controller trusts the address in the PROXY protocol header, whoever can connect to the controller directly can claim a Cloudflare address.
+
+Check the result after the deployment: a request sent directly to the origin has to get 403, e.g. `curl -sk -o /dev/null -w '%{http_code}\n' --resolve www.example.com:443:<origin IP> https://www.example.com/`.
+
+What it means for your project:
+
+- everything that reaches a protected domain outside Cloudflare and outside the trusted ranges gets 403 (e.g. an external monitoring or an integration calling the origin directly)
+- the address of the visitor is no longer read from the `CF-Connecting-IP` header by a server-snippet. Such a server-snippet applies to the whole hostname and trusts the header of a request sent directly to the origin, so anybody could pass the IP whitelist and the HTTP auth with a forged address. The deployment does not check the ingresses of your project: when any `Ingress` of the hostname (also one deployed from elsewhere) still contains `real_ip_header CF-Connecting-IP;`, the address can be forged on the whole hostname, remove it from all of them.
+- an `Ingress` of your project that publishes other paths of a protected domain has to refuse the direct requests too, its paths stay reachable directly on the origin otherwise. An ingress rendered by `render_ingress` gets the line automatically, add it to the beginning of the `configuration-snippet` of any other one.
+- when the domains of one hostname differ in the protection (a path-based domain in `CLOUDFLARE_EXCLUDED_DOMAINS`), the MCP ingress follows the first domain and the redirect hostname (www / non-www) follows one of them, keep the domains of a hostname together
+- the RabbitMQ management has its own hostname and whitelist and is not affected
 
 ### Notify about deployment on Slack
 

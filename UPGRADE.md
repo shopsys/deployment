@@ -10,6 +10,15 @@
 2. Run `composer update shopsys/deployment`
 3. Check files in mentioned pull requests and if you have any of them extended in your project, apply changes manually
 
+## Upgrade from v5.6.0 to v5.7.0
+
+- with `USING_CLOUDFLARE=1` the domains refuse the requests that bypass Cloudflare (403) and no longer read the address of the visitor from the `CF-Connecting-IP` header, which could be forged, see [Configure Cloudflare](./README.md#configure-cloudflare) ([#94](https://github.com/shopsys/deployment/pull/94))
+  - check the requirements on the ingress controller before you deploy
+  - remove the server-snippet `real_ip_header CF-Connecting-IP;` from the ingresses of your project and add the refusal to those not rendered by `render_ingress`
+  - whatever calls the origin directly (monitoring, integrations, MCP clients) gets 403, route it through Cloudflare or exclude the domain by `CLOUDFLARE_EXCLUDED_DOMAINS`
+  - `CLOUDFLARE_IPS` is no longer used, remove it
+  - if your project has its own copy of `deploy/parts/domains.sh`, update it
+
 ## Upgrade from v5.5.0 to v5.6.0
 
 - a failed check of a running website at the end of the deployment reports the HTTP status code, the final URL, the timing and the response headers ([#92](https://github.com/shopsys/deployment/pull/92))
