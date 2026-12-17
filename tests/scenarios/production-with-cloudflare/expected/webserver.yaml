@@ -687,11 +687,11 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
     ingress.kubernetes.io/ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/configuration-snippet: if ($scheme = http) { return
-      308 https://$host$request_uri; } if ($host ~ ^(?!www\.)(?<domain>.+)$) { return
-      308 https://www.$domain$request_uri; }
+    nginx.ingress.kubernetes.io/configuration-snippet: if ($proxy_protocol_addr_trusted
+      = 0) { return 403; } if ($scheme = http) { return 308 https://$host$request_uri;
+      } if ($host ~ ^(?!www\.)(?<domain>.+)$) { return 308 https://www.$domain$request_uri;
+      }
     nginx.ingress.kubernetes.io/proxy-body-size: 32m
-    nginx.ingress.kubernetes.io/server-snippet: real_ip_header CF-Connecting-IP;
   name: eshop-domain-0
   namespace: shop-production
 spec:
@@ -720,11 +720,11 @@ metadata:
   annotations:
     cert-manager.io/cluster-issuer: letsencrypt-prod
     ingress.kubernetes.io/ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/configuration-snippet: if ($scheme = http) { return
-      308 https://$host$request_uri; } if ($host ~ ^(?!www\.)(?<domain>.+)$) { return
-      308 https://www.$domain$request_uri; }
+    nginx.ingress.kubernetes.io/configuration-snippet: if ($proxy_protocol_addr_trusted
+      = 0) { return 403; } if ($scheme = http) { return 308 https://$host$request_uri;
+      } if ($host ~ ^(?!www\.)(?<domain>.+)$) { return 308 https://www.$domain$request_uri;
+      }
     nginx.ingress.kubernetes.io/proxy-body-size: 32m
-    nginx.ingress.kubernetes.io/server-snippet: real_ip_header CF-Connecting-IP;
   name: eshop-domain-1
   namespace: shop-production
 spec:
@@ -752,6 +752,8 @@ kind: Ingress
 metadata:
   annotations:
     ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/configuration-snippet: if ($proxy_protocol_addr_trusted
+      = 0) { return 403; }
     nginx.ingress.kubernetes.io/proxy-body-size: 32m
   name: eshop-mcp
   namespace: shop-production

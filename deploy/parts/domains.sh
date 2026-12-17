@@ -32,6 +32,23 @@ fi
 # Global switch to indicate if site is using Cloudflare (default: disabled)
 USING_CLOUDFLARE=${USING_CLOUDFLARE:-0}
 
+# Refuses the requests that did not come through a trusted proxy (Cloudflare), added to the
+# configuration-snippet of every ingress rendered by render_ingress for a domain behind
+# Cloudflare. An ingress of the project that is not rendered by render_ingress and publishes
+# other paths of such a domain has to contain it too, see README.md.
+#
+# $proxy_protocol_addr_trusted is defined by the nginx.conf template of ingress-nginx (1.13.0
+# and newer, with use-proxy-protocol and use-forwarded-headers enabled): it is 1 when the
+# address the load balancer passed by the PROXY protocol is in proxy-real-ip-cidr of the
+# controller (the Cloudflare ranges and the internal network), 0 otherwise.
+#
+# The Cloudflare ranges are not put into whitelist-source-range: with the PROXY protocol
+# $remote_addr is the address of the visitor, so everybody would get 403. The visitor address
+# is neither read from CF-Connecting-IP by a server-snippet, as nginx would then trust the
+# header of a request sent directly to the origin - the controller takes it from
+# X-Forwarded-For of the requests coming from the trusted addresses.
+CLOUDFLARE_ORIGIN_GUARD_SNIPPET='if ($proxy_protocol_addr_trusted = 0) { return 403; }'
+
 # Global switch to disable publishing of the MCP ingress without HTTP basic auth (default: enabled)
 MCP_INGRESS_ENABLED=${MCP_INGRESS_ENABLED:-1}
 
@@ -39,15 +56,9 @@ MCP_INGRESS_ENABLED=${MCP_INGRESS_ENABLED:-1}
 # An empty value keeps the MCP ingress publicly reachable as before.
 MCP_IP_WHITELIST=$(echo "${MCP_IP_WHITELIST:-}" | tr -d ' ' | sed 's/,\+/,/g;s/^,//;s/,$//')
 
-# Domains to exclude from Cloudflare IP whitelisting
+# Domains to exclude from the Cloudflare protection (reachable directly on the origin)
 if [ -z "${CLOUDFLARE_EXCLUDED_DOMAINS}" ]; then
   CLOUDFLARE_EXCLUDED_DOMAINS=()
-fi
-
-# Cloudflare IP ranges (IPv4 and IPv6)
-# Source: https://www.cloudflare.com/ips/
-if [ -z "${CLOUDFLARE_IPS}" ]; then
-  CLOUDFLARE_IPS="103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,104.16.0.0/13,104.24.0.0/14,108.162.192.0/18,131.0.72.0/22,141.101.64.0/18,162.158.0.0/15,172.64.0.0/13,173.245.48.0/20,188.114.96.0/20,190.93.240.0/20,197.234.240.0/22,198.41.128.0/17,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32"
 fi
 
 ##
@@ -61,7 +72,7 @@ fi
 #   [TLS_SECRET_NAME]    TLS secret name, shared by all ingresses of the same hostname
 #   [HTTP_AUTH_ENABLED]  1 when the domain is protected by HTTP basic auth
 #   [WHITELIST_IPS]      IPs allowed to bypass HTTP basic auth
-#   [CLOUDFLARE_ENABLED] 1 when the domain is routed through Cloudflare
+#   [CLOUDFLARE_ENABLED] 1 when the domain is reachable through Cloudflare only
 #
 # Ingress manifests rendered in phase 2 read the prepared data (via a nameref, see
 # render_ingress) instead of copying configuration from an already generated ingress.
@@ -155,12 +166,40 @@ function render_ingress() {
         ${CONFIGURE_FUNCTION} "${TARGET_FILEPATH}" "${DOMAIN_INDEX}"
     fi
 
+    # Every ingress of a domain behind Cloudflare, whatever its configure function does
+    add_cloudflare_origin_guard "${TARGET_FILEPATH}" "${DOMAIN_INDEX}"
+
     yq e -i ".resources += [\"../../ingress/${TARGET_FILENAME}\"]" "${CONFIGURATION_TARGET_PATH}/kustomize/webserver/kustomization.yaml"
+}
+
+# add_cloudflare_origin_guard <ingress-filepath> <domain-index>
+# Makes the ingress refuse the requests that bypass Cloudflare when the domain is behind it:
+# CLOUDFLARE_ORIGIN_GUARD_SNIPPET is put at the beginning of the configuration-snippet, so that
+# neither a redirect nor the HTTP auth answers such a request. render_ingress calls it for
+# every ingress it renders.
+function add_cloudflare_origin_guard() {
+    local TARGET_FILEPATH="${1}"
+
+    if [ -z "${2}" ] || ! declare -p "DOMAIN_DATA_${2}" &> /dev/null; then
+        echo -e "[${RED}ERROR${NO_COLOR}] add_cloudflare_origin_guard: \"${2}\" is not an index of a domain in DOMAINS"
+        exit 1
+    fi
+
+    local -n GUARDED_DOMAIN_DATA="DOMAIN_DATA_${2}"
+
+    if [ "${GUARDED_DOMAIN_DATA[CLOUDFLARE_ENABLED]}" != "1" ]; then
+        return 0
+    fi
+
+    GUARD="${CLOUDFLARE_ORIGIN_GUARD_SNIPPET}" yq e -i '
+      .metadata.annotations."nginx.ingress.kubernetes.io/configuration-snippet" |= ([strenv(GUARD), .] | map(select(. != null and . != "")) | join(" "))
+    ' "${TARGET_FILEPATH}"
 }
 
 # Main application ingress: serves the whole domain, redirects between the www and
 # non-www variant and is protected by HTTP basic auth with IP whitelisting outside
-# production (or when forced by FORCE_HTTP_AUTH_IN_PRODUCTION).
+# production (or when forced by FORCE_HTTP_AUTH_IN_PRODUCTION). A domain behind Cloudflare
+# refuses the requests sent directly to the origin (CLOUDFLARE_ORIGIN_GUARD_SNIPPET).
 function configure_default_ingress() {
     local TARGET_FILEPATH="${1}"
     local DOMAIN_INDEX="${2}"
@@ -202,10 +241,6 @@ function configure_default_ingress() {
             ' "${TARGET_FILEPATH}"
         fi
     fi
-
-    if [ "${DOMAIN_DATA[CLOUDFLARE_ENABLED]}" = "1" ]; then
-        yq e -i '.metadata.annotations."nginx.ingress.kubernetes.io/server-snippet" = "real_ip_header CF-Connecting-IP;"' "${TARGET_FILEPATH}"
-    fi
 }
 
 for (( DOMAIN_INDEX=0; DOMAIN_INDEX<DOMAIN_COUNT; DOMAIN_INDEX++ )); do
@@ -227,9 +262,9 @@ done
 # The ingress intentionally does not repeat any main ingress configuration:
 # - the TLS certificate is reused via the shared TLS secret (no cert-manager
 #   annotation, so no duplicate Certificate is issued),
-# - server-scoped nginx settings of the main ingress (e.g. the Cloudflare
-#   real_ip_header server-snippet) apply to the MCP locations automatically, because
-#   ingress-nginx merges all ingresses of the same hostname into a single server block.
+#
+# The refusal of the requests bypassing Cloudflare (CLOUDFLARE_ORIGIN_GUARD_SNIPPET) is
+# location-scoped, render_ingress adds it to this ingress as to any other.
 function configure_mcp_ingress() {
     local TARGET_FILEPATH="${1}"
 
