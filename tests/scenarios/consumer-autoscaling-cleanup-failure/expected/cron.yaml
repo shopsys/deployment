@@ -45,11 +45,9 @@ data:
     domains_urls:
       - id: 1
         url: https://www.example.com
-      - id: 2
-        url: https://www.example.sk
 kind: ConfigMap
 metadata:
-  name: domains-urls-m8t7497btf
+  name: domains-urls-f754b25gc4
   namespace: myproject-production
 ---
 apiVersion: apps/v1
@@ -168,7 +166,7 @@ spec:
         value: background
       volumes:
       - configMap:
-          name: domains-urls-m8t7497btf
+          name: domains-urls-f754b25gc4
         name: domains-urls
       - configMap:
           name: cron-list

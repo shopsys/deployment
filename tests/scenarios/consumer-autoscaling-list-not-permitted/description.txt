@@ -1,0 +1,1 @@
+Deploy stops before the crons are locked when the consumer autoscalers cannot be listed

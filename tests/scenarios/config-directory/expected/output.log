@@ -15,7 +15,6 @@ Lock crons to prevent run next iteration [OK]
 Waiting until all cron instances are done [OK]
 Migrate Application (database migrations, elasticsearch migrations, ...):
     Delete previous migration pod [OK]
-    Build configuration [OK]
     Apply configuration [OK]
     Waiting for migrate application [OK]
 
@@ -41,7 +40,6 @@ Prepare namespace to run project:
     Create secret with generated keys for FE API [OK]
 Migrate Application (database migrations, elasticsearch migrations, ...):
     Delete previous migration pod [SKIP]
-    Build configuration [OK]
     Apply configuration [OK]
     Waiting for migrate application [OK]
 

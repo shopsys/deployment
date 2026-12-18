@@ -9,11 +9,9 @@ data:
     domains_urls:
       - id: 1
         url: https://www.example.com
-      - id: 2
-        url: https://www.example.sk
 kind: ConfigMap
 metadata:
-  name: domains-urls-m8t7497btf
+  name: domains-urls-f754b25gc4
   namespace: myproject-production
 ---
 apiVersion: v1
@@ -370,19 +368,6 @@ metadata:
 apiVersion: v1
 kind: Service
 metadata:
-  name: storefront
-  namespace: myproject-production
-spec:
-  ports:
-  - name: storefront
-    port: 3000
-    targetPort: 3000
-  selector:
-    app: storefront
----
-apiVersion: v1
-kind: Service
-metadata:
   name: webserver-php-fpm
   namespace: myproject-production
 spec:
@@ -392,86 +377,6 @@ spec:
     targetPort: 8080
   selector:
     app: webserver-php-fpm
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: storefront
-  namespace: myproject-production
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: storefront
-  template:
-    metadata:
-      annotations:
-        logging/enabled: "false"
-        project/app: storefront
-        project/environment: production
-        project/name: myproject
-      labels:
-        app: storefront
-    spec:
-      affinity:
-        podAntiAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-          - podAffinityTerm:
-              labelSelector:
-                matchExpressions:
-                - key: app
-                  operator: In
-                  values:
-                  - storefront
-              topologyKey: kubernetes.io/hostname
-            weight: 100
-      containers:
-      - env:
-        - name: DOMAIN_HOSTNAME_1
-          value: https://www.example.com/
-        - name: PUBLIC_GRAPHQL_ENDPOINT_HOSTNAME_1
-          value: https://www.example.com/graphql/
-        - name: DOMAIN_HOSTNAME_2
-          value: https://www.example.sk/
-        - name: PUBLIC_GRAPHQL_ENDPOINT_HOSTNAME_2
-          value: https://www.example.sk/graphql/
-        - name: INTERNAL_ENDPOINT
-          value: http://webserver-php-fpm:8080/
-        image: v1.0.0
-        lifecycle:
-          preStop:
-            exec:
-              command:
-              - sleep
-              - "10"
-        livenessProbe:
-          httpGet:
-            path: /api/health
-            port: 3000
-          initialDelaySeconds: 30
-          periodSeconds: 5
-          timeoutSeconds: 5
-        name: storefront
-        ports:
-        - containerPort: 3000
-          name: storefront
-          protocol: TCP
-        readinessProbe:
-          httpGet:
-            path: /api/health
-            port: 3000
-          initialDelaySeconds: 5
-          periodSeconds: 5
-          timeoutSeconds: 5
-        resources:
-          limits:
-            memory: 1.5Gi
-          requests:
-            cpu: 500m
-            memory: 800Mi
-      imagePullSecrets:
-      - name: dockerregistry
-      terminationGracePeriodSeconds: 60
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -665,7 +570,7 @@ spec:
       - emptyDir: {}
         name: source-codes
       - configMap:
-          name: domains-urls-m8t7497btf
+          name: domains-urls-f754b25gc4
         name: domains-urls
       - configMap:
           name: nginx-default-config
@@ -712,38 +617,6 @@ spec:
     - www.example.com
     - example.com
     secretName: tls-www-example-com
----
-apiVersion: networking.k8s.io/v1
-kind: Ingress
-metadata:
-  annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
-    ingress.kubernetes.io/ssl-redirect: "true"
-    nginx.ingress.kubernetes.io/configuration-snippet: if ($scheme = http) { return
-      308 https://$host$request_uri; } if ($host ~ ^(?!www\.)(?<domain>.+)$) { return
-      308 https://www.$domain$request_uri; }
-    nginx.ingress.kubernetes.io/proxy-body-size: 32m
-  name: eshop-domain-1
-  namespace: myproject-production
-spec:
-  ingressClassName: nginx
-  rules:
-  - host: www.example.sk
-    http:
-      paths:
-      - backend:
-          service:
-            name: webserver-php-fpm
-            port:
-              number: 8080
-        path: /
-        pathType: Prefix
-  - host: example.sk
-  tls:
-  - hosts:
-    - www.example.sk
-    - example.sk
-    secretName: tls-www-example-sk
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress

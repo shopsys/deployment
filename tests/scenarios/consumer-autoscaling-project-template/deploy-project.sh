@@ -3,7 +3,7 @@ SCENARIO_NAME="consumer-autoscaling-project-template"
 source "$(dirname "$0")/../../lib/scenario-base.sh"
 
 # The project overrides the template of the autoscalers and names them consumer-<name>-hpa.
-# The deployed autoscalers are matched by their names in the built configuration, not by the
+# The deployed autoscalers are matched by the names in their generated manifests, not by the
 # names of the generated files: the renamed ones are kept, consumer-order of the former
 # (default) template is deleted.
 DOMAINS=(DOMAIN_HOSTNAME_1 DOMAIN_HOSTNAME_2)

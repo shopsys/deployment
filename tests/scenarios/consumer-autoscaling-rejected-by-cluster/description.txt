@@ -1,0 +1,1 @@
+Deploy stops before the crons are locked when the API server rejects a consumer autoscaler

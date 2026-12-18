@@ -11,11 +11,11 @@ Prepare namespace to run project:
     Create namespace [SKIP]
     Delete secret for docker registry [OK]
     Create new secret for docker registry [OK]
+Check Horizontal pod autoscalers of consumers [OK]
 Lock crons to prevent run next iteration [OK]
 Waiting until all cron instances are done [OK]
 Migrate Application (database migrations, elasticsearch migrations, ...):
     Delete previous migration pod [OK]
-    Build configuration [OK]
     Delete Horizontal pod autoscalers of consumers no longer autoscaled [OK]
     Apply configuration [OK]
     Waiting for migrate application [OK]
@@ -46,9 +46,9 @@ Prepare namespace to run project:
     Create Private Key for FE API [OK]
     Create Public Key for FE API [OK]
     Create secret with generated keys for FE API [OK]
+Check Horizontal pod autoscalers of consumers [OK]
 Migrate Application (database migrations, elasticsearch migrations, ...):
     Delete previous migration pod [SKIP]
-    Build configuration [OK]
     Delete Horizontal pod autoscalers of consumers no longer autoscaled [OK]
     Apply configuration [OK]
     Waiting for migrate application [OK]

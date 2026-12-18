@@ -7,7 +7,7 @@ openssl rsa -in <BASE_PATH>/var/private.key -pubout -out <BASE_PATH>/var/public.
 kubectl create secret generic fe-api-keys --from-file=private.key=<BASE_PATH>/var/private.key --from-file=public.key=<BASE_PATH>/var/public.key -n oldapp-production
 kubectl get pods --namespace=oldapp-production -l app=cron -o json
 kubectl delete job/migrate-application --namespace=oldapp-production
-kubectl apply -f <BASE_PATH>/var/migrate-application.yaml
+kubectl apply -f -
     > Namespace/oldapp-production
     > ConfigMap/domains-urls-8f54d88bfb
     > ConfigMap/redis

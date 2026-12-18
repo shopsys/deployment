@@ -5,10 +5,12 @@ kubectl -n myproject-production describe secrets/fe-api-keys
 openssl genrsa -out <BASE_PATH>/var/private.key
 openssl rsa -in <BASE_PATH>/var/private.key -pubout -out <BASE_PATH>/var/public.key
 kubectl create secret generic fe-api-keys --from-file=private.key=<BASE_PATH>/var/private.key --from-file=public.key=<BASE_PATH>/var/public.key -n myproject-production
+kubectl get hpa -l consumer-autoscaling=true --namespace=myproject-production -o name
+kubectl apply --dry-run=server --namespace=myproject-production -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-product-recalculation.yaml
 kubectl get pods --namespace=myproject-production -l app=cron -o json
 kubectl delete job/migrate-application --namespace=myproject-production
 kubectl get hpa -l consumer-autoscaling=true --namespace=myproject-production -o name
-kubectl apply -f <BASE_PATH>/var/migrate-application.yaml
+kubectl apply -f -
     > Namespace/myproject-production
     > ConfigMap/domains-urls-m8t7497btf
     > ConfigMap/redis

@@ -40,6 +40,11 @@ if simulation_fails "${COMMAND}"; then
     exit 1
 fi
 
+# A dry run validates the manifests, nothing is applied
+if [ -n "${MANIFESTS_FILE}" ] && [[ " $* " == *" --dry-run=server "* ]]; then
+    exit 0
+fi
+
 if [ -n "${MANIFESTS_FILE}" ]; then
     if [ "${MANIFESTS_FILE}" != "-" ]; then
         MANIFESTS="$(cat "${MANIFESTS_FILE}")"

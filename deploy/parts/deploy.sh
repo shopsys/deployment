@@ -94,6 +94,12 @@ else
     fi
 fi
 
+# The namespace exists by now. Needs list and delete permissions on horizontalpodautoscalers, as the cleanup before the apply of the configuration does
+if [ -f "${BASE_PATH}/deploy/consumers.yaml" ]; then
+    echo -n "Check Horizontal pod autoscalers of consumers "
+    runCommand "ERROR" "check_consumer_hpas"
+fi
+
 DEPLOYED_CRON_POD=$(ready_pod_name "cron") || true
 
 if [[ -n ${DEPLOYED_CRON_POD} ]]; then
@@ -109,29 +115,26 @@ echo "Migrate Application (database migrations, elasticsearch migrations, ...):"
 echo -n "    Delete previous migration pod "
 runCommand "SKIP" "kubectl delete job/migrate-application --namespace=${PROJECT_NAME}"
 
-# The configuration is built into a file first, so that a broken configuration fails before the stale autoscalers are deleted and the file is applied
-MIGRATE_APPLICATION_MANIFEST_PATH="${BASE_PATH}/var/migrate-application.yaml"
-
-echo -n "    Build configuration "
-runCommand "ERROR" "build_kustomization \"${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/${KUSTOMIZE_FOLDER}\" \"${MIGRATE_APPLICATION_MANIFEST_PATH}\""
-
 if [ $DISPLAY_FINAL_CONFIGURATION -eq "1" ]; then
+    echo -n "    Show configuration "
+    runCommand "ERROR" "kustomize build --load-restrictor LoadRestrictionsNone \"${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/${KUSTOMIZE_FOLDER}\""
+
     echo ""
     echo -e "section_start:`date +%s`:migrate_application_section\r\e[0K Configuration"
-    cat "${MIGRATE_APPLICATION_MANIFEST_PATH}"
+    echo "${LAST_COMMAND_OUTPUT}"
     echo -e "section_end:`date +%s`:migrate_application_section\r\e[0K"
     echo ""
 fi
 
-# kubectl apply does not prune, the autoscalers of consumers no longer autoscaled would stay in the namespace.
-# Only projects declaring consumers in consumers.yaml are cleaned up, the cleanup needs list and delete permissions on horizontalpodautoscalers
+# kubectl apply does not prune, the autoscalers of consumers no longer autoscaled would stay in the namespace and fight the static replicas.
+# They are deleted right before the apply, which sets the static replicas again. Only projects declaring consumers in consumers.yaml are cleaned up
 if [ -f "${BASE_PATH}/deploy/consumers.yaml" ]; then
     echo -n "    Delete Horizontal pod autoscalers of consumers no longer autoscaled "
-    runCommand "ERROR" "delete_stale_consumer_hpas \"${MIGRATE_APPLICATION_MANIFEST_PATH}\""
+    runCommand "ERROR" "delete_stale_consumer_hpas"
 fi
 
 echo -n "    Apply configuration "
-runCommand "ERROR" "kubectl apply -f \"${MIGRATE_APPLICATION_MANIFEST_PATH}\""
+runCommand "ERROR" "kustomize build --load-restrictor LoadRestrictionsNone \"${CONFIGURATION_TARGET_PATH}/kustomize/migrate-application/${KUSTOMIZE_FOLDER}\" | kubectl apply -f -"
 
 echo -n "    Waiting for migrate application "
 

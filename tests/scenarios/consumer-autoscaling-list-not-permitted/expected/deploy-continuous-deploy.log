@@ -1,0 +1,7 @@
+kubectl create namespace myproject-production
+kubectl delete secret dockerregistry -n myproject-production
+kubectl create secret docker-registry dockerregistry --docker-server=registry.example.com --docker-username=deploy-user --docker-password=deploy-password -n myproject-production
+kubectl -n myproject-production describe secrets/fe-api-keys
+kubectl get hpa -l consumer-autoscaling=true --namespace=myproject-production -o name
+    ! simulated failure
+exit status: 1

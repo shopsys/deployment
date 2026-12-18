@@ -3,5 +3,4 @@
 
 export PROJECT_NAME="myproject-production"
 export DOMAIN_HOSTNAME_1="www.example.com"
-export DOMAIN_HOSTNAME_2="www.example.sk"
-export DOMAIN_COUNT=2
+export DOMAIN_COUNT=1

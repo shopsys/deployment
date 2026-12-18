@@ -2,6 +2,10 @@ kubectl create namespace myproject-production
 kubectl delete secret dockerregistry -n myproject-production
 kubectl create secret docker-registry dockerregistry --docker-server=registry.example.com --docker-username=deploy-user --docker-password=deploy-password -n myproject-production
 kubectl -n myproject-production describe secrets/fe-api-keys
+kubectl get hpa -l consumer-autoscaling=true --namespace=myproject-production -o name
+kubectl delete horizontalpodautoscaler.autoscaling/consumer-stale --dry-run=server --namespace=myproject-production
+kubectl delete horizontalpodautoscaler.autoscaling/consumer.order --dry-run=server --namespace=myproject-production
+kubectl apply --dry-run=server --namespace=myproject-production -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-idle.yaml -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-order.yaml -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-product-recalculation.yaml
 kubectl get pods --namespace=myproject-production -l app=cron -o json
 kubectl exec -t --namespace=myproject-production cron-5d8f7c9b6-k2x4m -- bash -c './phing -S cron-lock > /dev/null 2>&1 & disown'
 kubectl exec --namespace=myproject-production cron-5d8f7c9b6-k2x4m -- ./phing -S cron-watch
@@ -9,7 +13,7 @@ kubectl delete job/migrate-application --namespace=myproject-production
 kubectl get hpa -l consumer-autoscaling=true --namespace=myproject-production -o name
 kubectl delete horizontalpodautoscaler.autoscaling/consumer-stale --namespace=myproject-production
 kubectl delete horizontalpodautoscaler.autoscaling/consumer.order --namespace=myproject-production
-kubectl apply -f <BASE_PATH>/var/migrate-application.yaml
+kubectl apply -f -
     > Namespace/myproject-production
     > ConfigMap/domains-urls-m8t7497btf
     > ConfigMap/redis
