@@ -4,7 +4,7 @@ kubectl create secret docker-registry dockerregistry --docker-server=registry.ex
 kubectl -n myproject-prod describe secrets/fe-api-keys
 kubectl get probes.monitoring.coreos.com --namespace=myproject-prod -o json
 kubectl delete probes.monitoring.coreos.com --namespace=myproject-prod '--selector=app.kubernetes.io/managed-by=shopsys-deployment,app.kubernetes.io/component=ttfb-probe,app.kubernetes.io/name notin (ttfb-category,ttfb-detail,ttfb-homepage,ttfb-pre-list)' --dry-run=server
-kubectl apply --dry-run=server --namespace=myproject-prod -f <CONFIGURATION_TARGET_PATH>/probes/probe-category.yaml -f <CONFIGURATION_TARGET_PATH>/probes/probe-detail.yaml -f <CONFIGURATION_TARGET_PATH>/probes/probe-homepage.yaml -f <CONFIGURATION_TARGET_PATH>/probes/probe-pre-list.yaml
+kubectl apply --dry-run=server --namespace=myproject-prod -f <BASE_PATH>/var/deployment/kubernetes/probes/probe-category.yaml -f <BASE_PATH>/var/deployment/kubernetes/probes/probe-detail.yaml -f <BASE_PATH>/var/deployment/kubernetes/probes/probe-homepage.yaml -f <BASE_PATH>/var/deployment/kubernetes/probes/probe-pre-list.yaml
 kubectl get pods --namespace=myproject-prod -l app=cron -o json
 kubectl exec -t --namespace=myproject-prod cron-5d8f7c9b6-k2x4m -- bash -c './phing -S cron-lock > /dev/null 2>&1 & disown'
 kubectl exec --namespace=myproject-prod cron-5d8f7c9b6-k2x4m -- ./phing -S cron-watch

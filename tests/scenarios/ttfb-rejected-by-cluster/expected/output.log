@@ -15,8 +15,10 @@ Prepare namespace to run project:
     Create namespace [SKIP]
     Delete secret for docker registry [OK]
     Create new secret for docker registry [OK]
+    Create or update secret for http auth [OK]
 Check TTFB probes [ERROR]
 
-error: simulated failure of "kubectl apply --dry-run=server --namespace=myproject-prod -f <BASE_PATH>/var/deploy-simulation-continuous-deploy/kubernetes/probes/probe-detail.yaml -f <BASE_PATH>/var/deploy-simulation-continuous-deploy/kubernetes/probes/probe-homepage.yaml"
+error: simulated failure of "kubectl apply --dry-run=server --namespace=myproject-prod -f <BASE_PATH>/var/deployment/kubernetes/probes/probe-detail.yaml -f <BASE_PATH>/var/deployment/kubernetes/probes/probe-homepage.yaml"
+error when applying patch: {"spec":{"targets":{"staticConfig":{"static":["https://***@www.example.com"]}}}}
 exit status: 1
 exit status of deploy-project.sh: 0

@@ -6,7 +6,7 @@ Prepare Kubernetes variables [OK]
 Prepare Cron [OK]
 Prepare Autoscaling [OK]
 Prepare TTFB probes
-    [WARN] HTTP auth is active for DOMAIN_HOSTNAME_1 but HTTP_AUTH_CREDENTIALS is not set - skipping all TTFB probes
+    [WARNING] HTTP auth is active for DOMAIN_HOSTNAME_1 but HTTP_AUTH_CREDENTIALS is not set - skipping all TTFB probes
 
 === Simulated deployment: continuous-deploy ===
 [WARNING] STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml). nginx does not start when it cannot resolve the host of an upstream, remove the Storefront from the nginx configuration of your project.

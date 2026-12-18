@@ -4,3 +4,4 @@
 export PROJECT_NAME="myproject-prod"
 export DOMAIN_HOSTNAME_1="www.example.com"
 export DOMAIN_COUNT=1
+export HTTP_AUTH_CREDENTIALS='user:secret'

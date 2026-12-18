@@ -1,0 +1,1 @@
+TTFB_PROBES that is not an associative array (declare -A forgotten) stops the deployment instead of deploying a probe of the type 0 and deleting the others

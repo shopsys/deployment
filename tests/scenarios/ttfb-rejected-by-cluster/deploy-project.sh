@@ -31,6 +31,9 @@ declare -A TTFB_PROBES=(
     ["Detail"]="/sample-product"
 )
 
+# kubectl quotes the object it could not apply in its error, with the credentials of the URL
+FORCE_HTTP_AUTH_IN_PRODUCTION=(DOMAIN_HOSTNAME_1)
+
 DEPLOY_SIMULATION_FAIL=("kubectl apply --dry-run=server *probes/probe-*")
 
 case "$1" in

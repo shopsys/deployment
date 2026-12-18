@@ -34,6 +34,7 @@ declare -A TTFB_PROBES=(
     ["Double--hyphen"]="/sample"
     ["Type-of-59-characters-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]="/sample"
     ["Type-of-58-characters-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]="/sample"
+    ["Whole-url"]="https://other.example.com/sample"
 )
 
 DEPLOY_SIMULATION_EXISTING_PROBES=(

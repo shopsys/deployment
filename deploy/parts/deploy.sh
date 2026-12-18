@@ -108,7 +108,7 @@ if [ "${TTFB_PROBES_MANAGED:-0}" = "1" ]; then
     if TTFB_PROBES_REPORT=$(check_ttfb_probes 2>&1); then
         echo -e "[${GREEN}OK${NO_COLOR}]"
         if [ -n "${TTFB_PROBES_REPORT}" ]; then
-            echo -e "${TTFB_PROBES_REPORT}"
+            echo "${TTFB_PROBES_REPORT}"
         fi
     elif [ "${#TTFB_PROBE_NAMES[@]}" -gt 0 ]; then
         echo -e "[${RED}ERROR${NO_COLOR}]"
@@ -240,7 +240,7 @@ else
 fi
 runCommand "ERROR" "kustomize build --load-restrictor LoadRestrictionsNone  \"${CONFIGURATION_TARGET_PATH}/kustomize/webserver\" | kubectl apply -f -"
 
-# The TTFB probes (see parts/probes.sh) were applied together with the webserver. The probes deployed by the package that are no longer
+# The TTFB probes (see parts/probes.sh) were applied together with the webserver. The probes created by the package that are no longer
 # configured are deleted, the probes created by other means do not have its labels and are left untouched.
 if [ "${TTFB_PROBES_MANAGED:-0}" = "1" ]; then
     if [ "${TTFB_PROBES_INCOMPLETE:-0}" = "1" ]; then
@@ -249,7 +249,7 @@ if [ "${TTFB_PROBES_MANAGED:-0}" = "1" ]; then
         echo -e "    Delete TTFB probes that are no longer configured [${YELLOW}SKIP${NO_COLOR}] some TTFB probes were not generated, see the warnings above"
     else
         echo -n "    Delete TTFB probes that are no longer configured "
-        runCommand "SKIP" "kubectl delete probes.monitoring.coreos.com --namespace=${PROJECT_NAME} --selector='$(ttfb_probes_selector stale)'"
+        runCommand "SKIP" "kubectl delete probes.monitoring.coreos.com --namespace=${PROJECT_NAME} --selector='$(ttfb_stale_probes_selector)'"
     fi
 fi
 

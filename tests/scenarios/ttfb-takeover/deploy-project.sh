@@ -3,12 +3,17 @@ SCENARIO_NAME="ttfb-takeover"
 source "$(dirname "$0")/../../lib/scenario-base.sh"
 
 # The namespace already contains probes created by other means (without the labels of the package)
-# and probes deployed by the package earlier. The check before the crons are locked reports what
-# happens to them: ttfb-homepage is taken over as it is, ttfb-detail is taken over with another
-# letter case of its type (its series start anew, a warning), ttfb-category is not configured and
-# stays untouched, ttfb-old was deployed by the package and is deleted, ttfb-pre-list was deployed
-# by the package and stays as it is (not reported), and the probe of another job is none of the
-# business of the package (not reported).
+# and probes created by the package earlier. The check before the crons are locked reports what
+# happens to them:
+# - ttfb-homepage is taken over as it is, it only loses a label set by kubectl apply (a warning),
+# - ttfb-detail is taken over with another letter case of its type (its series start anew, a
+#   warning) and another URL (reported without the credentials), its label set by other means than
+#   kubectl apply stays (not reported),
+# - ttfb-category is not configured and stays untouched,
+# - myproject-pre-list measures what the generated ttfb-pre-list does (a warning),
+# - ttfb-old was created by the package and is deleted,
+# - ttfb-pre-list was created by the package and stays as it is (not reported),
+# - the probe of another job is none of the business of the package (not reported).
 DOMAINS=(DOMAIN_HOSTNAME_1)
 export RUNNING_PRODUCTION=1
 ENABLE_AUTOSCALING=false
@@ -37,11 +42,12 @@ declare -A TTFB_PROBES=(
 )
 
 DEPLOY_SIMULATION_EXISTING_PROBES=(
-    "ttfb-homepage|other|ttfb|myproject|Homepage"
-    "ttfb-detail|other|ttfb|myproject|detail"
-    "ttfb-category|other|ttfb|myproject|Category"
-    "ttfb-old|package|ttfb|myproject|Old"
-    "ttfb-pre-list|package|ttfb|myproject|Pre-list"
+    "ttfb-homepage|other|ttfb|myproject|Homepage|applied:release=prometheus|https://www.example.com/"
+    "ttfb-detail|other|ttfb|myproject|detail|team=web"
+    "ttfb-category|other|ttfb|myproject|Category||https://www.example.com/sample-category"
+    "myproject-pre-list|other|ttfb|myproject|Pre-list||https://www.example.com/sample-pre-list"
+    "ttfb-old|package|ttfb|myproject|Old||https://www.example.com/old"
+    "ttfb-pre-list|package|ttfb|myproject|Pre-list||https://www.example.com/sample-pre-list"
     "uptime-homepage|other|uptime|myproject|Homepage"
 )
 

@@ -1,0 +1,1 @@
+a probe template of the project without the labels of the package and with a label of its own: the probes get the labels of the package anyway, and a probe taken over does not lose the label

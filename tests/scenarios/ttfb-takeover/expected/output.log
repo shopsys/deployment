@@ -17,10 +17,13 @@ Prepare namespace to run project:
     Delete secret for docker registry [OK]
     Create new secret for docker registry [OK]
 Check TTFB probes [OK]
-    ttfb-homepage is in the namespace already and was not deployed by this package, it is taken over
-    ttfb-detail is in the namespace already and was not deployed by this package, it is taken over
-    [WARNING] ttfb-detail changes from "job ttfb, project myproject, type detail" to "job ttfb, project myproject, type Detail", its measurements continue as new series
-    ttfb-category was not deployed by this package and is not configured in TTFB_PROBES, it is left untouched
+    ttfb-homepage is in the namespace already and was not created by this package, it is taken over
+    [WARNING] ttfb-homepage loses its labels the generated probe does not have (release). If Prometheus selects the probes by them, the page is no longer measured: add them to the probe template
+    ttfb-detail is in the namespace already and was not created by this package, it is taken over
+    [WARNING] ttfb-detail changes from "job ttfb, project myproject, type detail" to "job ttfb, project myproject, type Detail", its metrics start as new series
+    ttfb-detail probes https://www.example.com/sample-product instead of https://***@www.example.com/
+    ttfb-category was not created by this package and is not configured in TTFB_PROBES, it is left untouched
+    [WARNING] myproject-pre-list was not created by this package and measures the same series as ttfb-pre-list (job ttfb, project myproject, type Pre-list), the page is measured twice until myproject-pre-list is deleted
     ttfb-old is no longer configured, it is deleted
 Lock crons to prevent run next iteration [OK]
 Waiting until all cron instances are done [OK]

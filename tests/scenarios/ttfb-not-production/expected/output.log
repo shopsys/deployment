@@ -5,6 +5,7 @@ Prepare environment variables [OK]
 Prepare Kubernetes variables [OK]
 Prepare Cron [OK]
 Prepare Autoscaling [OK]
+Prepare TTFB probes [SKIP] the probes are deployed only to the environment prod, this one is devel
 
 === Simulated deployment: continuous-deploy ===
 [WARNING] STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml). nginx does not start when it cannot resolve the host of an upstream, remove the Storefront from the nginx configuration of your project.

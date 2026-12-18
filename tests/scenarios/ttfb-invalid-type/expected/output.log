@@ -6,12 +6,13 @@ Prepare Kubernetes variables [OK]
 Prepare Cron [OK]
 Prepare Autoscaling [OK]
 Prepare TTFB probes
-    [WARN] invalid probe type "-Detail" (only letters and digits optionally separated by single hyphens are allowed, at most 58 characters) - skipped
-    [WARN] invalid probe type "Double--hyphen" (only letters and digits optionally separated by single hyphens are allowed, at most 58 characters) - skipped
+    [WARNING] invalid probe type "-Detail" (only letters and digits optionally separated by single hyphens are allowed, at most 58 characters) - skipped
+    [WARNING] invalid probe type "Double--hyphen" (only letters and digits optionally separated by single hyphens are allowed, at most 58 characters) - skipped
     [OK] ttfb-homepage (Homepage): www.example.com
-    [WARN] invalid probe type "Pre list" (only letters and digits optionally separated by single hyphens are allowed, at most 58 characters) - skipped
+    [WARNING] invalid probe type "Pre list" (only letters and digits optionally separated by single hyphens are allowed, at most 58 characters) - skipped
     [OK] ttfb-type-of-58-characters-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx (Type-of-58-characters-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx): www.example.com/sample
-    [WARN] invalid probe type "Type-of-59-characters-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" (only letters and digits optionally separated by single hyphens are allowed, at most 58 characters) - skipped
+    [WARNING] invalid probe type "Type-of-59-characters-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" (only letters and digits optionally separated by single hyphens are allowed, at most 58 characters) - skipped
+    [WARNING] the value of the probe type "Whole-url" is a URL, a path on the domain of DOMAIN_HOSTNAME_1 is expected - skipped
 
 === Simulated deployment: continuous-deploy ===
 [WARNING] STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml). nginx does not start when it cannot resolve the host of an upstream, remove the Storefront from the nginx configuration of your project.
@@ -20,6 +21,7 @@ Prepare namespace to run project:
     Delete secret for docker registry [OK]
     Create new secret for docker registry [OK]
 Check TTFB probes [OK]
+    ttfb-homepage probes https://www.example.com instead of https://***@www.example.com/
     ttfb-pre-list is not configured, it is kept, because some probes were not generated
 Lock crons to prevent run next iteration [OK]
 Waiting until all cron instances are done [OK]
