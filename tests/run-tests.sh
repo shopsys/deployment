@@ -336,6 +336,13 @@ run_scenario() {
         rm -rf "${scenario_dir}/expected"
         mkdir -p "${scenario_dir}/expected"
         cp -R "${output_dir}/." "${scenario_dir}/expected/"
+
+        # A kustomization that cannot be built is recorded as its error, which is what some scenarios test
+        local failed_builds
+        failed_builds=$(grep -l '^Error: ' "${scenario_dir}/expected/"*.yaml 2> /dev/null | xargs -r -n 1 basename | tr '\n' ' ')
+        if [ -n "$failed_builds" ]; then
+            print_warning "${scenario_name}: recorded a failed kustomize build as expected in ${failed_builds}- make sure the scenario tests it"
+        fi
         print_success "Expected files updated for scenario: $scenario_name"
         return 0
     fi
@@ -344,8 +351,10 @@ run_scenario() {
     print_info "Comparing outputs..."
     local expected_dir="${scenario_dir}/expected"
 
+    # A scenario without expected files tests nothing, so it fails (e.g. the expected files were not committed)
     if [ ! -d "$expected_dir" ]; then
-        print_warning "No expected directory found. Run with --update to create."
+        print_error "${scenario_name}: no expected directory found, run with --update to create it"
+        TESTS_FAILED=$((TESTS_FAILED + 1))
         return 2
     fi
 
@@ -370,7 +379,7 @@ main() {
 
     if [ -n "$SPECIFIC_SCENARIO" ]; then
         # Run specific scenario
-        run_scenario "$SPECIFIC_SCENARIO"
+        run_scenario "$SPECIFIC_SCENARIO" || true
     else
         # Run all scenarios
         for scenario_dir in "${SCENARIOS_DIR}"/*/; do
