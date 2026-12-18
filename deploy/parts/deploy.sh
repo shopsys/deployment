@@ -100,6 +100,28 @@ if [ -f "${BASE_PATH}/deploy/consumers.yaml" ]; then
     runCommand "ERROR" "check_consumer_hpas"
 fi
 
+# The TTFB probes are checked in the environment they are deployed to (see parts/probes.sh). When probes are deployed, a cluster that would
+# refuse them stops the deployment here, before anything is changed. When none is configured, the check only reports the probes that are
+# going to be deleted, and a cluster without the Probe CRD or an account without the permissions does not stop the deployment.
+if [ "${TTFB_PROBES_MANAGED:-0}" = "1" ]; then
+    echo -n "Check TTFB probes "
+    if TTFB_PROBES_REPORT=$(check_ttfb_probes 2>&1); then
+        echo -e "[${GREEN}OK${NO_COLOR}]"
+        if [ -n "${TTFB_PROBES_REPORT}" ]; then
+            echo -e "${TTFB_PROBES_REPORT}"
+        fi
+    elif [ "${#TTFB_PROBE_NAMES[@]}" -gt 0 ]; then
+        echo -e "[${RED}ERROR${NO_COLOR}]"
+        echo ""
+        echo "${TTFB_PROBES_REPORT}"
+        slack_notification "error"
+        exit 1
+    else
+        echo -e "[${YELLOW}SKIP${NO_COLOR}]"
+    fi
+    unset TTFB_PROBES_REPORT
+fi
+
 DEPLOYED_CRON_POD=$(ready_pod_name "cron") || true
 
 if [[ -n ${DEPLOYED_CRON_POD} ]]; then
@@ -218,24 +240,17 @@ else
 fi
 runCommand "ERROR" "kustomize build --load-restrictor LoadRestrictionsNone  \"${CONFIGURATION_TARGET_PATH}/kustomize/webserver\" | kubectl apply -f -"
 
-# TTFB probes (see parts/probes.sh) are applied together with the webserver.
-# Delete the probes managed by this package that are no longer configured,
-# including the case when TTFB_PROBES is not set at all. Probes created by
-# other means do not have these labels and are left untouched. The step is
-# skipped on clusters without the Probe CRD.
-TTFB_PROBES_PRUNE_SELECTOR="app.kubernetes.io/managed-by=shopsys-deployment,app.kubernetes.io/component=ttfb-probe"
-if [ ${#TTFB_PROBE_NAMES[@]} -gt 0 ]; then
-    TTFB_PROBES_PRUNE_SELECTOR="${TTFB_PROBES_PRUNE_SELECTOR},app.kubernetes.io/name notin ($(IFS=,; echo "${TTFB_PROBE_NAMES[*]}"))"
-fi
-
-if [ "${TTFB_PROBES_INCOMPLETE:-0}" = "1" ]; then
-    # Some configured probe was skipped with a warning (see parts/probes.sh).
-    # Deleting now would remove a probe that is still wanted, so nothing is
-    # deleted until the configuration is fixed.
-    echo -e "    Delete TTFB probes that are no longer configured [${YELLOW}SKIP${NO_COLOR}] some TTFB probes were not generated, see the warnings above"
-else
-    echo -n "    Delete TTFB probes that are no longer configured "
-    runCommand "SKIP" "kubectl delete probes.monitoring.coreos.com --namespace=${PROJECT_NAME} --selector='${TTFB_PROBES_PRUNE_SELECTOR}'"
+# The TTFB probes (see parts/probes.sh) were applied together with the webserver. The probes deployed by the package that are no longer
+# configured are deleted, the probes created by other means do not have its labels and are left untouched.
+if [ "${TTFB_PROBES_MANAGED:-0}" = "1" ]; then
+    if [ "${TTFB_PROBES_INCOMPLETE:-0}" = "1" ]; then
+        # Some configured probe was skipped with a warning (see parts/probes.sh). Deleting now would remove a probe that is still wanted,
+        # so nothing is deleted until the configuration is fixed.
+        echo -e "    Delete TTFB probes that are no longer configured [${YELLOW}SKIP${NO_COLOR}] some TTFB probes were not generated, see the warnings above"
+    else
+        echo -n "    Delete TTFB probes that are no longer configured "
+        runCommand "SKIP" "kubectl delete probes.monitoring.coreos.com --namespace=${PROJECT_NAME} --selector='$(ttfb_probes_selector stale)'"
+    fi
 fi
 
 if component_enabled "STOREFRONT"; then

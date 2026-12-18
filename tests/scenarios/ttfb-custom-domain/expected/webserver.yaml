@@ -756,6 +756,31 @@ spec:
       static:
       - https://www.example.com/cz
 ---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  labels:
+    app.kubernetes.io/component: ttfb-probe
+    app.kubernetes.io/managed-by: shopsys-deployment
+    app.kubernetes.io/name: ttfb-homepage-with-slash
+  name: ttfb-homepage-with-slash
+  namespace: myproject-prod
+spec:
+  interval: 60s
+  jobName: ttfb
+  module: http_ttfb
+  prober:
+    url: prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
+  scrapeClass: ttfb
+  scrapeTimeout: 45s
+  targets:
+    staticConfig:
+      labels:
+        project: myproject
+        type: Homepage-with-slash
+      static:
+      - https://www.example.com/cz/
+---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

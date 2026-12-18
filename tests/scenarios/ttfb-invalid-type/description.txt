@@ -1,0 +1,1 @@
+A TTFB probe with an invalid type is skipped with a warning and no probe is deleted in that deployment

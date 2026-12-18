@@ -3,10 +3,23 @@
 # Generates Prometheus Probe manifests for TTFB measurement via blackbox exporter.
 # See README for configuration format.
 
-assertVariable "PROJECT_ENVIRONMENT"
-assertVariable "NAME_OF_PROJECT"
+assertVariable "PROJECT_NAME"
 assertVariable "CONFIGURATION_TARGET_PATH"
 assertVariable "RUNNING_PRODUCTION"
+
+if [ -z "${NAME_OF_PROJECT}" ] || [ -z "${PROJECT_ENVIRONMENT}" ]; then
+    echo -e "[${RED}ERROR${NO_COLOR}] deploy/parts/probes.sh has to be sourced after deploy/parts/kubernetes-variables.sh (right before deploy/parts/deploy.sh)"
+    exit 1
+fi
+
+# The part was sourced: deploy.sh stops the deployment when TTFB_PROBES is set
+# without it, the probes would silently not be deployed.
+TTFB_PROBES_PROCESSED=1
+
+# Set to 1 in the environment the probes are deployed to. Only then deploy.sh
+# checks and deletes the probes in the cluster, so nothing changes for the
+# other environments and for the projects that do not source this part.
+TTFB_PROBES_MANAGED=0
 
 # Names of the probes generated in this run. deploy.sh deletes every probe
 # managed by this package that is not listed here, so the list has to be
@@ -22,6 +35,8 @@ if [ "${PROJECT_ENVIRONMENT}" != "prod" ]; then
     return 0
 fi
 
+TTFB_PROBES_MANAGED=1
+
 # Silent skip if TTFB_PROBES is not defined at all (project doesn't use probes).
 if ! declare -p TTFB_PROBES >/dev/null 2>&1; then
     return 0
@@ -35,7 +50,6 @@ echo "Prepare TTFB probes"
 
 PROBE_TEMPLATE_PATH="${CONFIGURATION_TARGET_PATH}/manifest-templates/probe.template.yaml"
 PROBES_DIR="${CONFIGURATION_TARGET_PATH}/probes"
-PROBES_KUSTOMIZATION="${CONFIGURATION_TARGET_PATH}/kustomize/webserver/kustomization.yaml"
 
 if [ ! -f "${PROBE_TEMPLATE_PATH}" ]; then
     echo -e "    [${YELLOW}WARN${NO_COLOR}] probe template ${PROBE_TEMPLATE_PATH} not found - skipping all TTFB probes"
@@ -58,7 +72,7 @@ if [ -z "${DOMAIN}" ]; then
     return 0
 fi
 
-# HTTP auth — same rules as domains.sh:84. Applied once, because all probes
+# HTTP auth — same rules as domains.sh. Applied once, because all probes
 # target the same domain. Embed user:password@ before the hostname whenever:
 #   - RUNNING_PRODUCTION != 1 (whole site is behind auth), or
 #   - the domain is listed in FORCE_HTTP_AUTH_IN_PRODUCTION.
@@ -99,10 +113,13 @@ for PROBE_TYPE in "${SORTED_PROBE_TYPES[@]}"; do
         continue
     fi
 
-    # Normalize path: accept "", "/", "/foo", "foo", "foo/bar" and produce
-    # either "" or "/foo..." — never a bare "/" and never missing leading /.
-    PROBE_PATH="${PROBE_PATH#/}"
-    [ -n "${PROBE_PATH}" ] && PROBE_PATH="/${PROBE_PATH}"
+    # The path is used as it is written, only a missing leading slash is added:
+    # "" probes the domain itself (https://www.example.com), "/" the domain
+    # with a trailing slash (https://www.example.com/), so the URL of a probe
+    # that already exists in the cluster can be kept exactly.
+    if [ -n "${PROBE_PATH}" ] && [[ "${PROBE_PATH}" != /* ]]; then
+        PROBE_PATH="/${PROBE_PATH}"
+    fi
 
     PROBE_SLUG=$(echo "${PROBE_TYPE}" | tr '[:upper:]' '[:lower:]')
 
@@ -132,7 +149,7 @@ for PROBE_TYPE in "${SORTED_PROBE_TYPES[@]}"; do
         .spec.targets.staticConfig.labels.type = strenv(PROBE_TYPE_LABEL)
     ' "${PROBE_FILE}"
 
-    yq e -i ".resources += [\"../../probes/${PROBE_FILENAME}\"]" "${PROBES_KUSTOMIZATION}"
+    kustomization_add "webserver" "resources" "probes/${PROBE_FILENAME}"
     TTFB_PROBE_NAMES+=("ttfb-${PROBE_SLUG}")
 
     echo -e "    [${GREEN}OK${NO_COLOR}] ttfb-${PROBE_SLUG} (${PROBE_TYPE}): ${DOMAIN}${PROBE_PATH}"

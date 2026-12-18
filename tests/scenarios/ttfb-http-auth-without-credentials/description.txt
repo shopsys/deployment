@@ -1,0 +1,1 @@
+TTFB probes of a domain behind HTTP auth without HTTP_AUTH_CREDENTIALS: no probe is generated and no probe is deleted
