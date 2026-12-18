@@ -6,7 +6,7 @@ source "$(dirname "$0")/../../lib/scenario-base.sh"
 DOMAINS=(DOMAIN_HOSTNAME_1 DOMAIN_HOSTNAME_2)
 export RUNNING_PRODUCTION=1
 ENABLE_AUTOSCALING=true
-ENABLE_CONSUMER_AUTOSCALING=true
+# The autoscaling is not enabled: the declaration is validated on every environment, not only on those that autoscale
 
 declare -A CRON_INSTANCES=(
     ["cron"]='*/5 * * * *'

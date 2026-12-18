@@ -6,7 +6,7 @@ openssl genrsa -out <BASE_PATH>/var/private.key
 openssl rsa -in <BASE_PATH>/var/private.key -pubout -out <BASE_PATH>/var/public.key
 kubectl create secret generic fe-api-keys --from-file=private.key=<BASE_PATH>/var/private.key --from-file=public.key=<BASE_PATH>/var/public.key -n myproject-production
 kubectl get hpa -l consumer-autoscaling=true --namespace=myproject-production -o name
-kubectl apply --dry-run=server --namespace=myproject-production -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-idle.yaml -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-order.yaml -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-product-recalculation.yaml
+kubectl apply --dry-run=server --namespace=myproject-production -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-idle.yaml -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-long-name-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.yaml -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-order.yaml -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-product-recalculation.yaml
 kubectl get pods --namespace=myproject-production -l app=cron -o json
 kubectl delete job/migrate-application --namespace=myproject-production
 kubectl get hpa -l consumer-autoscaling=true --namespace=myproject-production -o name
@@ -21,12 +21,14 @@ kubectl apply -f -
     > Deployment/consumer-email
     > Deployment/consumer-export
     > Deployment/consumer-idle
+    > Deployment/consumer-long-name-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     > Deployment/consumer-order
     > Deployment/consumer-product-recalculation
     > Deployment/gotenberg
     > Deployment/redis
     > StatefulSet/rabbitmq
     > HorizontalPodAutoscaler/consumer-idle
+    > HorizontalPodAutoscaler/consumer-long-name-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     > HorizontalPodAutoscaler/consumer-order
     > HorizontalPodAutoscaler/consumer-product-recalculation
     > Job/migrate-application

@@ -6,7 +6,7 @@ openssl genrsa -out <BASE_PATH>/var/private.key
 openssl rsa -in <BASE_PATH>/var/private.key -pubout -out <BASE_PATH>/var/public.key
 kubectl create secret generic fe-api-keys --from-file=private.key=<BASE_PATH>/var/private.key --from-file=public.key=<BASE_PATH>/var/public.key -n myproject-production
 kubectl get hpa -l consumer-autoscaling=true --namespace=myproject-production -o name
-kubectl apply --dry-run=server --namespace=myproject-production -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-product-recalculation.yaml
+kubectl apply --dry-run=server --namespace=myproject-production -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-product-export.yaml -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-product-recalculation.yaml
 kubectl get pods --namespace=myproject-production -l app=cron -o json
 kubectl delete job/migrate-application --namespace=myproject-production
 kubectl get hpa -l consumer-autoscaling=true --namespace=myproject-production -o name
@@ -19,10 +19,12 @@ kubectl apply -f -
     > Service/rabbitmq
     > Service/redis
     > Deployment/consumer-email
+    > Deployment/consumer-product-export
     > Deployment/consumer-product-recalculation
     > Deployment/gotenberg
     > Deployment/redis
     > StatefulSet/rabbitmq
+    > HorizontalPodAutoscaler/consumer-product-export
     > HorizontalPodAutoscaler/consumer-product-recalculation
     > Job/migrate-application
 kubectl wait --for=condition=failed job/migrate-application --timeout=0 --namespace=myproject-production

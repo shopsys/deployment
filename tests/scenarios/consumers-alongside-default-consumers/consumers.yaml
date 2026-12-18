@@ -3,7 +3,14 @@ consumers:
     -   name: product-recalculation
         transports: [product_recalculation_priority_high]
         replicas: 1
-        autoscaling:
+        autoscaling: &recalculation-autoscaling
             minReplicas: 1
             maxReplicas: 8
             threshold: 500
+    # Anchors, aliases and merge keys are resolved before the declaration is validated
+    -   name: product-export
+        transports: [product_export]
+        replicas: 1
+        autoscaling:
+            <<: *recalculation-autoscaling
+            maxReplicas: 4

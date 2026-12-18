@@ -11,7 +11,7 @@ consumers:
             minReplicas: 1
             maxReplicas: 8
             threshold: 500
-    # Autoscaled consumer whose RabbitMQ queue name differs from the transport name
+    # Autoscaled consumer whose RabbitMQ queue names differ from the transport name, the numeric one has to stay a string in the selector
     -   name: order
         transports: [placed_order_transport]
         replicas: 1
@@ -19,7 +19,7 @@ consumers:
             minReplicas: 1
             maxReplicas: 3
             threshold: 60
-            queues: [placed_orders]
+            queues: [placed_orders, "2026", Orders.v2]
     # Static consumer with more than one replica
     -   name: export
         transports: [export_transport]
@@ -27,8 +27,17 @@ consumers:
     # Autoscaled consumer with the smallest allowed bounds, scaled to zero pods while its queue is empty
     -   name: idle
         transports: [idle_transport]
-        replicas: 1
+        replicas: 0
         autoscaling:
             minReplicas: 0
             maxReplicas: 2
             threshold: 10
+    # The longest allowed consumer name (54 characters) and queue name (63 characters)
+    -   name: long-name-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        transports: [long_transport]
+        replicas: 1
+        autoscaling:
+            minReplicas: 1
+            maxReplicas: 2
+            threshold: 100
+            queues: [qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq]

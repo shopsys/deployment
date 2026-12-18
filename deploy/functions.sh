@@ -747,6 +747,7 @@ function configuration_variables_pointing_at() {
 # - the RabbitMQ management Ingress without a hostname (a catch-all of the ingress class) stops the
 #   deployment,
 # - a resource of a switched off component stops the deployment (e.g. a stale overridden kustomization),
+# - deploy/consumers.yaml without parts/consumers.sh sourced stops the deployment (its consumers would not be deployed),
 # - the configuration of the project relying on a switched off component is reported: an nginx
 #   upstream of the Storefront, environment variables pointing at RabbitMQ or Gotenberg.
 # Prints nothing when everything is fine. The applied resources are kept in DEPLOYED_RESOURCES.
@@ -842,6 +843,11 @@ function validate_configuration() {
         if [ -n "${MESSAGE}" ]; then
             WARNINGS+=("GOTENBERG_ENABLED=0, but the environment variables ${MESSAGE} point at the Gotenberg of the project (the host gotenberg), which is not deployed. Change them, unless the host is provided otherwise.")
         fi
+    fi
+
+    # Without the part the consumers of consumers.yaml would not be deployed, while their autoscalers would be deleted as no longer deployed
+    if [ -f "${BASE_PATH}/deploy/consumers.yaml" ] && [ "${CONSUMERS_YAML_PROCESSED:-0}" != "1" ]; then
+        ERRORS+=("deploy/consumers.yaml exists, but deploy/parts/consumers.sh was not sourced, so its consumers would not be deployed. Source it in deploy-project.sh before deploy/parts/environment-variables.sh, see README.md, section Consumers.")
     fi
 
     for MESSAGE in "${WARNINGS[@]}"; do

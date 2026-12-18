@@ -5,7 +5,7 @@ kubectl -n myproject-production describe secrets/fe-api-keys
 kubectl get hpa -l consumer-autoscaling=true --namespace=myproject-production -o name
 kubectl delete horizontalpodautoscaler.autoscaling/consumer-stale --dry-run=server --namespace=myproject-production
 kubectl delete horizontalpodautoscaler.autoscaling/consumer.order --dry-run=server --namespace=myproject-production
-kubectl apply --dry-run=server --namespace=myproject-production -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-idle.yaml -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-order.yaml -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-product-recalculation.yaml
+kubectl apply --dry-run=server --namespace=myproject-production -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-idle.yaml -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-long-name-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.yaml -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-order.yaml -f <CONFIGURATION_TARGET_PATH>/autoscaling/consumer-product-recalculation.yaml
 kubectl get pods --namespace=myproject-production -l app=cron -o json
 kubectl exec -t --namespace=myproject-production cron-5d8f7c9b6-k2x4m -- bash -c './phing -S cron-lock > /dev/null 2>&1 & disown'
 kubectl exec --namespace=myproject-production cron-5d8f7c9b6-k2x4m -- ./phing -S cron-watch
@@ -24,12 +24,14 @@ kubectl apply -f -
     > Deployment/consumer-email
     > Deployment/consumer-export
     > Deployment/consumer-idle
+    > Deployment/consumer-long-name-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     > Deployment/consumer-order
     > Deployment/consumer-product-recalculation
     > Deployment/gotenberg
     > Deployment/redis
     > StatefulSet/rabbitmq
     > HorizontalPodAutoscaler/consumer-idle
+    > HorizontalPodAutoscaler/consumer-long-name-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
     > HorizontalPodAutoscaler/consumer-order
     > HorizontalPodAutoscaler/consumer-product-recalculation
     > Job/migrate-application

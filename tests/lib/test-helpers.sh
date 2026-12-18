@@ -135,7 +135,24 @@ check_consumer_invariants() {
     # an autoscaler is bound to its deployment by scaleTargetRef, not by its name (a project template may name the autoscalers differently)
     hpa_targets=$(yq e -N 'select(.kind == "HorizontalPodAutoscaler" and .metadata.labels["consumer-autoscaling"] == "true") | .spec.scaleTargetRef.name' "$manifest")
 
-    if [ -f "${test_tmp}/deploy/consumers.yaml" ]; then
+    # A project that did not source consumers.sh has no consumer of consumers.yaml generated (those of DEFAULT_CONSUMERS may be),
+    # every simulated deployment has to refuse it before it touches the cluster
+    if [ -f "${test_tmp}/deploy/consumers.yaml" ] && grep -q "deploy/parts/consumers.sh was not sourced" "${test_tmp}/output.raw"; then
+        local deploy_log not_refused=""
+        for deploy_log in "${output_dir}"/deploy-*.log; do
+            if [ ! -f "$deploy_log" ] || [ "$(cat "$deploy_log")" != "exit status: 1" ]; then
+                not_refused+=" $(basename "$deploy_log")"
+            fi
+        done
+        if [ -z "$not_refused" ]; then
+            print_success "${prefix}consumers.sh is not sourced and every deployment is refused before it touches the cluster"
+            TESTS_PASSED=$((TESTS_PASSED + 1))
+        else
+            print_error "${prefix}consumers.sh is not sourced, but the deployment is not refused:${not_refused}"
+            TESTS_FAILED=$((TESTS_FAILED + 1))
+            failed=1
+        fi
+    elif [ -f "${test_tmp}/deploy/consumers.yaml" ]; then
         # consumers of DEFAULT_CONSUMERS with other names may be deployed alongside, so only the declared ones are looked up
         local declared missing
         declared=$(yq e '.consumers[].name | "consumer-" + .' "${test_tmp}/deploy/consumers.yaml")

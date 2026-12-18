@@ -1,0 +1,1 @@
+Deploy fails with a readable message when the items of the consumers list are not maps

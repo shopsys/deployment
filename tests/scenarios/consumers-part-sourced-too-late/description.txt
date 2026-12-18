@@ -1,0 +1,1 @@
+Deploy fails when consumers.sh is sourced after environment-variables.sh
