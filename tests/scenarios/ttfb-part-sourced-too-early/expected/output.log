@@ -1,0 +1,6 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare Consumers [SKIP]
+Prepare environment variables [OK]
+[ERROR] deploy/parts/probes.sh has to be sourced after deploy/parts/kubernetes-variables.sh (right before deploy/parts/deploy.sh)
+exit status of deploy-project.sh: 1

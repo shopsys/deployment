@@ -1,0 +1,53 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare Consumers [SKIP]
+Prepare environment variables [OK]
+Prepare Kubernetes variables [OK]
+Prepare Cron [OK]
+Prepare Autoscaling [OK]
+Prepare TTFB probes
+    [OK] ttfb-article (Article): www.example.com/sample-article
+    [OK] ttfb-catalog (Catalog): www.example.com/catalog
+    [OK] ttfb-detail (Detail): www.example.com/sample-product
+    [OK] ttfb-homepage (Homepage): www.example.com/
+    [OK] ttfb-pre-list (Pre-list): www.example.com/sample-pre-list
+
+=== Simulated deployment: continuous-deploy ===
+[WARNING] STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml). nginx does not start when it cannot resolve the host of an upstream, remove the Storefront from the nginx configuration of your project.
+Prepare namespace to run project:
+    Create namespace [SKIP]
+    Delete secret for docker registry [OK]
+    Create new secret for docker registry [OK]
+Check TTFB probes [OK]
+    ttfb-homepage is in the namespace already and was not created by this package, it is taken over
+    [WARNING] ttfb-homepage loses metadata.labels.release (set by its last kubectl apply, the generated probe does not have it). If Prometheus selects the probes by it, the page is no longer measured: add it to the probe template
+    ttfb-detail is in the namespace already and was not created by this package, it is taken over
+    ttfb-detail probes https://www.example.com/sample-product instead of https://***@www.example.com/
+    ttfb-category was not created by this package and is not configured in TTFB_PROBES, it is left untouched (add its type to TTFB_PROBES to take it over)
+    [WARNING] myproject-pre-list was not created by this package and measures the same series as ttfb-pre-list (job ttfb, project myproject, type Pre-list), the page is measured twice until myproject-pre-list is deleted
+    ttfb-old is no longer configured, it is deleted
+    [WARNING] ttfb-article changes from "job ttfb, project myproject, type article" to "job ttfb, project myproject, type Article", its metrics start as new series
+    [WARNING] the last applied configuration of ttfb-catalog cannot be read, what the probe loses by being taken over was not checked
+    ttfb-catalog is in the namespace already and was not created by this package, it is taken over
+    ttfb-legacy was not created by this package and is not configured in TTFB_PROBES, it is left untouched (add its type to TTFB_PROBES to take it over)
+    ttfb-foreign was not created by this package and is not configured in TTFB_PROBES, it is left untouched (add its type to TTFB_PROBES to take it over)
+Lock crons to prevent run next iteration [OK]
+Waiting until all cron instances are done [OK]
+Migrate Application (database migrations, elasticsearch migrations, ...):
+    Delete previous migration pod [OK]
+    Apply configuration [OK]
+    Waiting for migrate application [OK]
+
+section_start:1234567890:migrate_application_logs_sectionLogs from migration application
+section_end:1234567890:migrate_application_logs_section
+
+Deploy new cron container [OK]
+Deploy new Webserver and PHP-FPM container:
+    Deploy Webserver and PHP-FPM container [OK]
+    Delete TTFB probes that are no longer configured [OK]
+    Waiting for start new PHP-FPM container (In case of fail you need to manually check what is state of application) [OK]
+Disable maintenance page [OK]
+Clean old redis keys [OK]
+Check if website is running (www.example.com) [OK]
+exit status: 0
+exit status of deploy-project.sh: 0
