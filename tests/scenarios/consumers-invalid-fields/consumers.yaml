@@ -96,3 +96,11 @@ consumers:
         transports: [listed_transport]
         replicas: 1
         autoscaling: [minReplicas, maxReplicas]
+    # Numbers that do not fit the 32-bit integers of the API
+    -   name: huge
+        transports: [huge_transport]
+        replicas: 1000000000
+        autoscaling:
+            minReplicas: 1000000000
+            maxReplicas: 2000000000
+            threshold: 1000000000

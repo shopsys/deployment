@@ -13,6 +13,9 @@ consumers:
     -   name: trailing-dash-
         transports: [email_transport]
         replicas: 1
+    -   name: trailing-dot.
+        transports: [email_transport]
+        replicas: 1
     -   name: with.dot
         transports: [email_transport]
         replicas: 1

@@ -11,6 +11,7 @@ Consumer 'export': replicas must be a non-negative integer, got '-1'
 Consumer 'missing': replicas must be a non-negative integer, got ''
 Consumer 'notation': replicas must be a non-negative integer, got '0x10'
 Consumer 'zeros': replicas must be a non-negative integer, got '010'
+Consumer 'huge': replicas must be a non-negative integer, got '1000000000'
 Consumer 'idle': autoscaling must be a map with minReplicas, maxReplicas, threshold and optional queues, got 'true'
 Consumer 'empty': autoscaling must be a map with minReplicas, maxReplicas, threshold and optional queues, got ''
 Consumer 'listed': autoscaling must be a map with minReplicas, maxReplicas, threshold and optional queues, got '[minReplicas, maxReplicas]'
@@ -19,11 +20,13 @@ Consumer 'strings': autoscaling.minReplicas must be a non-negative integer (0 ne
 Consumer 'notation': autoscaling.minReplicas must be a non-negative integer (0 needs the HPAScaleToZero feature gate on the cluster), got '0o1'
 Consumer 'zeros': autoscaling.minReplicas must be a non-negative integer (0 needs the HPAScaleToZero feature gate on the cluster), got '01'
 Consumer 'onlymax': autoscaling.minReplicas must be a non-negative integer (0 needs the HPAScaleToZero feature gate on the cluster), got ''
+Consumer 'huge': autoscaling.minReplicas must be a non-negative integer (0 needs the HPAScaleToZero feature gate on the cluster), got '1000000000'
 Consumer 'export': autoscaling.maxReplicas must be an integer greater than autoscaling.minReplicas, got '-1'
 Consumer 'missing': autoscaling.maxReplicas must be an integer greater than autoscaling.minReplicas, got ''
 Consumer 'strings': autoscaling.maxReplicas must be an integer greater than autoscaling.minReplicas, got '3'
 Consumer 'notation': autoscaling.maxReplicas must be an integer greater than autoscaling.minReplicas, got '1_0'
 Consumer 'zeros': autoscaling.maxReplicas must be an integer greater than autoscaling.minReplicas, got '010'
+Consumer 'huge': autoscaling.maxReplicas must be an integer greater than autoscaling.minReplicas, got '2000000000'
 Consumer 'equal': autoscaling.maxReplicas (2) must be greater than autoscaling.minReplicas (2)
 Consumer 'swapped': autoscaling.maxReplicas (9) must be greater than autoscaling.minReplicas (10)
 Consumer 'order': autoscaling.threshold must be a positive integer of ready messages per pod, got '500;other_queue'
@@ -32,6 +35,7 @@ Consumer 'strings': autoscaling.threshold must be a positive integer of ready me
 Consumer 'notation': autoscaling.threshold must be a positive integer of ready messages per pod, got '0x20'
 Consumer 'zeros': autoscaling.threshold must be a positive integer of ready messages per pod, got '0500'
 Consumer 'onlymax': autoscaling.threshold must be a positive integer of ready messages per pod, got ''
+Consumer 'huge': autoscaling.threshold must be a positive integer of ready messages per pod, got '1000000000'
 Consumer 'export': autoscaling.queues must be a non-empty list (or omitted to use transports)
 Consumer 'strings': autoscaling.queues must be a non-empty list (or omitted to use transports)
 exit status of deploy-project.sh: 1

@@ -104,6 +104,15 @@ compare_directories() {
         # A different file must not stop the comparison of the others, the result is counted
         compare_yaml "$expected_file" "$actual_file" "$test_name" || true
     done < <(find "$expected_dir" -type f \( -name "*.yaml" -o -name "*.yml" -o -name "*.log" \) -print0)
+
+    # An output without an expected file would not be compared at all (e.g. an expected file that was not committed)
+    local actual_file
+    while IFS= read -r -d '' actual_file; do
+        if [ ! -f "$expected_dir/${actual_file#$actual_dir/}" ]; then
+            print_error "${prefix}${actual_file#$actual_dir/}: no expected file, run with --update to create it"
+            TESTS_FAILED=$((TESTS_FAILED + 1))
+        fi
+    done < <(find "$actual_dir" -type f \( -name "*.yaml" -o -name "*.yml" -o -name "*.log" \) -print0)
 }
 
 # Build kustomize output for a given path the same way as deploy/parts/deploy.sh does. A failing

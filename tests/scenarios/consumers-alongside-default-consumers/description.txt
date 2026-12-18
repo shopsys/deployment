@@ -1,1 +1,1 @@
-Consumers with different names declared in DEFAULT_CONSUMERS (inside the merge function, as in project-base) and in deploy/consumers.yaml are deployed side by side, only the one from deploy/consumers.yaml gets an autoscaler
+Consumers with different names declared in DEFAULT_CONSUMERS (inside the merge function, as in project-base) and in deploy/consumers.yaml are deployed side by side, only those from deploy/consumers.yaml get an autoscaler (one of them declared with an anchor and a merge key)

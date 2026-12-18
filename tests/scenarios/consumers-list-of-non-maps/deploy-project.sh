@@ -2,7 +2,7 @@
 SCENARIO_NAME="consumers-list-of-non-maps"
 source "$(dirname "$0")/../../lib/scenario-base.sh"
 
-# An empty list would make the loop generating the consumers run once with empty values.
+# Items that are not maps would fail the first yq expression reading their keys with an unreadable error.
 DOMAINS=(DOMAIN_HOSTNAME_1)
 export RUNNING_PRODUCTION=1
 ENABLE_AUTOSCALING=true
