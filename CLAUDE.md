@@ -57,23 +57,24 @@ DISPLAY_FINAL_CONFIGURATION=1 ./deploy/deploy-project.sh deploy
      - `cron.sh`: Cron job configuration
      - `consumers.sh`: Consumer deployments and autoscalers from `deploy/consumers.yaml`
      - `autoscaling.sh`: Horizontal pod autoscaling of php-fpm and storefront
+     - `probes.sh`: TTFB monitoring by Prometheus Operator `Probe` objects from `TTFB_PROBES`
 
 2. **Kubernetes Manifests** (`kubernetes/`)
    - `deployments/`: Application deployments (webserver, php-fpm, redis, rabbitmq, gotenberg, storefront, cron)
-   - `manifest-templates/`: Templates for generated manifests (consumer deployments and their autoscalers)
+   - `manifest-templates/`: Templates for generated manifests (consumer deployments and their autoscalers, TTFB probes)
    - `configmap/`: Configuration files for services
    - `services/`: Kubernetes service definitions
    - `kustomize/`: Kustomization overlays for different deployment scenarios
 
 3. **Deployment Flow**
-   - Validation of the configuration before anything is deployed (kustomize builds, unreplaced placeholders, switched off components, `deploy/consumers.yaml` without its part sourced)
+   - Validation of the configuration before anything is deployed (kustomize builds, unreplaced placeholders, switched off components, `deploy/consumers.yaml` or `TTFB_PROBES` without its part sourced, TTFB probes the cluster would refuse)
    - Namespace creation and secret management
    - Database migrations via temporary job pod
    - Rolling deployment of webserver/PHP-FPM containers
    - Storefront deployment (Next.js application, unless switched off)
    - Optional horizontal pod autoscaling
    - Health checks and maintenance mode management
-   - Report of resources of earlier deployments that are no longer deployed (never deleted automatically, except the stale consumer autoscalers of a project with `deploy/consumers.yaml`)
+   - Report of resources of earlier deployments that are no longer deployed (never deleted automatically, except the stale consumer autoscalers of a project with `deploy/consumers.yaml` and the TTFB probes no longer configured)
 
 ### Key Concepts
 
