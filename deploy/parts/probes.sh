@@ -32,6 +32,9 @@ TTFB_PROBE_FILES=()
 # configuration mistake does not delete probes that are already deployed.
 TTFB_PROBES_INCOMPLETE=0
 
+# What the part read, validate_configuration refuses TTFB_PROBES changed afterwards
+TTFB_PROBES_DECLARATION="$(declare -p TTFB_PROBES 2> /dev/null || true)"
+
 # An indexed array or a plain string (declare -A forgotten) would be read as a
 # single probe of the type "0", and the probes deployed before would be deleted.
 if declare -p TTFB_PROBES > /dev/null 2>&1 && [[ ! "$(declare -p TTFB_PROBES)" =~ ^declare\ -[a-zA-Z]*A ]]; then
@@ -48,7 +51,7 @@ fi
 
 TTFB_PROBES_MANAGED=1
 
-# Silent skip if TTFB_PROBES is not defined at all (project doesn't use probes).
+# Nothing is generated without TTFB_PROBES, deploy.sh then deletes the probes the package created before
 if ! declare -p TTFB_PROBES >/dev/null 2>&1; then
     return 0
 fi
@@ -114,7 +117,7 @@ fi
 
 # Sort keys for deterministic output (associative array iteration order is
 # implementation-defined and would make snapshots and logs non-reproducible).
-readarray -t SORTED_PROBE_TYPES < <(printf '%s\n' "${!TTFB_PROBES[@]}" | LC_ALL=C sort)
+readarray -d '' -t SORTED_PROBE_TYPES < <(printf '%s\0' "${!TTFB_PROBES[@]}" | LC_ALL=C sort -z)
 
 # Maps already used probe slugs to the probe type that produced them.
 declare -A TTFB_PROBE_SLUGS=()

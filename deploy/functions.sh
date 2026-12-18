@@ -254,22 +254,28 @@ function ttfb_stale_probes_selector() {
     echo "${SELECTOR}"
 }
 
-# A yq expression printing a Probe as tab separated fields (each has a prefix or a value, read would skip an empty one):
-# <name>, <created by the package: true|false>, <what identifies the measured series>, labels:<its labels>,
-# applied:<the labels of its last kubectl apply>, url:<its targets without credentials>. The labels of the package are left out.
+# A yq expression printing a Probe as tab separated fields: <name>, <created by the package: true|false>, <what identifies the measured
+# series>, url:<its targets without credentials> (the prefix keeps the field non-empty, read would skip an empty one)
 TTFB_PROBE_SUMMARY='[
     .metadata.name,
     (.metadata.labels."app.kubernetes.io/managed-by" == "shopsys-deployment" and .metadata.labels."app.kubernetes.io/component" == "ttfb-probe"),
     "job " + (.spec.jobName // "-") + ", project " + (.spec.targets.staticConfig.labels.project // "-") + ", type " + (.spec.targets.staticConfig.labels.type // "-"),
-    "labels:" + ([(.metadata.labels // {}) | keys | .[] | select(test("^app\\.kubernetes\\.io/(managed-by|component|name)$") | not)] | join(",")),
-    "applied:" + ([((.metadata.annotations."kubectl.kubernetes.io/last-applied-configuration" // "{}") | from_json | .metadata.labels // {}) | keys | .[] | select(test("^app\\.kubernetes\\.io/(managed-by|component|name)$") | not)] | join(",")),
-    "url:" + ([(.spec.targets.staticConfig.static // [])[] | sub("://[^/@]*@"; "://***@")] | join(" "))
-] | @tsv'
+    "url:" + ([(.spec.targets.staticConfig.static // [])[] | sub("://[^/?#]*@"; "://***@")] | join(" "))
+] | map(tostring | sub("[\t\n\r\"]"; " ")) | @tsv'
+
+# A yq expression printing, one per line, the fields of a Probe that kubectl apply removes from a probe it takes over when they were set
+# by the last kubectl apply of the probe and the generated probe does not have them. The fields the package sets itself are left out.
+TTFB_PROBE_FIELDS='[
+    ((.metadata.labels // {}) | keys | .[] | select(test("^app\\.kubernetes\\.io/(managed-by|component|name)$") | not) | "metadata.labels." + .),
+    ((.spec.targets.staticConfig.labels // {}) | keys | .[] | select(. != "project" and . != "type") | "spec.targets.staticConfig.labels." + .),
+    (select(.spec.targets.staticConfig.relabelingConfigs) | "spec.targets.staticConfig.relabelingConfigs"),
+    (select(.spec.metricRelabelings) | "spec.metricRelabelings")
+] | .[]'
 
 # ttfb_probes_redact
 # Leaves the credentials out of the URLs in the text on its input (an error of kubectl may quote the probe it refused)
 function ttfb_probes_redact() {
-    sed -E 's#://[^/@[:space:]"\\]*@#://***@#g'
+    sed -E 's|://[^/?#[:space:]"\\]*@|://***@|g'
 }
 
 # check_ttfb_probes
@@ -280,62 +286,73 @@ function ttfb_probes_redact() {
 # can be followed in the log of the deployment, and fails when a probe taken over would not keep its series. The credentials of a URL
 # are never printed.
 function check_ttfb_probes() {
-    local DEPLOYED_PROBES OUTPUT MANIFEST NAME CREATED_BY_PACKAGE IDENTITY LABELS APPLIED_LABELS URL LABEL LOST_LABELS WANTED_JOB="" REFUSED=0
+    local DEPLOYED_JSON DEPLOYED_PROBES OUTPUT MANIFEST NAME CREATED_BY_PACKAGE IDENTITY URL FIELD FIELDS LOST_LABELS LOST_FIELDS
+    local WANTED_JOB="" REFUSED=0
     local -a FILES=()
-    local -A WANTED_PROBES=() WANTED_LABELS=() WANTED_URLS=() WANTED_BY_IDENTITY=()
+    local -A WANTED_PROBES=() WANTED_FIELDS=() WANTED_URLS=() WANTED_BY_IDENTITY=()
 
     for MANIFEST in "${TTFB_PROBE_FILES[@]}"; do
-        IFS=$'\t' read -r NAME CREATED_BY_PACKAGE IDENTITY LABELS APPLIED_LABELS URL < <(yq e -N "${TTFB_PROBE_SUMMARY}" "${MANIFEST}") || return 1
+        IFS=$'\t' read -r NAME CREATED_BY_PACKAGE IDENTITY URL < <(yq e -N "${TTFB_PROBE_SUMMARY}" "${MANIFEST}") || return 1
         WANTED_PROBES["${NAME}"]="${IDENTITY}"
-        WANTED_LABELS["${NAME}"]=",${LABELS#labels:},"
+        WANTED_FIELDS["${NAME}"]=$'\n'"$(yq e -N "${TTFB_PROBE_FIELDS}" "${MANIFEST}")"$'\n'
         WANTED_URLS["${NAME}"]="${URL#url:}"
         WANTED_BY_IDENTITY["${IDENTITY}"]="${NAME}"
         WANTED_JOB="${IDENTITY%%,*}"
         FILES+=(-f "${MANIFEST}")
     done
 
-    DEPLOYED_PROBES=$(kubectl get probes.monitoring.coreos.com --namespace="${PROJECT_NAME}" -o json) || return 1
-    DEPLOYED_PROBES=$(yq e -N -p json -o yaml ".items[] | ${TTFB_PROBE_SUMMARY}" - <<< "${DEPLOYED_PROBES}") || return 1
+    DEPLOYED_JSON=$(kubectl get probes.monitoring.coreos.com --namespace="${PROJECT_NAME}" -o json) || return 1
+    DEPLOYED_PROBES=$(yq e -N -p json -o yaml ".items[] | ${TTFB_PROBE_SUMMARY}" - <<< "${DEPLOYED_JSON}") || return 1
 
-    while IFS=$'\t' read -r NAME CREATED_BY_PACKAGE IDENTITY LABELS APPLIED_LABELS URL; do
+    while IFS=$'\t' read -r NAME CREATED_BY_PACKAGE IDENTITY URL; do
         if [ -z "${NAME}" ]; then
             continue
         fi
 
-        if [ -n "${WANTED_PROBES[${NAME}]+set}" ]; then
-            if [ "${CREATED_BY_PACKAGE}" != "true" ]; then
-                echo "    ${NAME} is in the namespace already and was not created by this package, it is taken over"
-
-                # kubectl apply removes what the last kubectl apply of the object set and the generated probe does not have
-                APPLIED_LABELS="${APPLIED_LABELS#applied:}"
-                LOST_LABELS=""
-                for LABEL in ${APPLIED_LABELS//,/ }; do
-                    if [[ "${WANTED_LABELS[${NAME}]}" != *",${LABEL},"* ]]; then
-                        LOST_LABELS+="${LOST_LABELS:+, }${LABEL}"
-                    fi
-                done
-
-                if [ -n "${LOST_LABELS}" ]; then
-                    echo -e "    [${YELLOW}WARNING${NO_COLOR}] ${NAME} loses its labels the generated probe does not have (${LOST_LABELS}). If Prometheus selects the probes by them, the page is no longer measured: add them to the probe template"
-                fi
-            fi
-
+        if [ -n "${WANTED_PROBES[${NAME}]+set}" ] && [ "${CREATED_BY_PACKAGE}" = "true" ]; then
             if [ "${IDENTITY}" != "${WANTED_PROBES[${NAME}]}" ]; then
-                if [ "${CREATED_BY_PACKAGE}" = "true" ]; then
-                    echo -e "    [${YELLOW}WARNING${NO_COLOR}] ${NAME} changes from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\", its metrics start as new series"
+                echo -e "    [${YELLOW}WARNING${NO_COLOR}] ${NAME} changes from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\", its metrics start as new series"
+            fi
+        elif [ -n "${WANTED_PROBES[${NAME}]+set}" ]; then
+            # Taking a probe over is meant to keep its series, so what would end them silently stops the deployment
+            if [ "${IDENTITY}" != "${WANTED_PROBES[${NAME}]}" ]; then
+                if [ "${IDENTITY,,}" = "${WANTED_PROBES[${NAME}],,}" ]; then
+                    echo -e "    [${RED}ERROR${NO_COLOR}] ${NAME} would change from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\" and its metrics would start as new series. Write its type in TTFB_PROBES as the existing probe has it to keep its series, or delete ${NAME} from the cluster to start new ones"
                 else
-                    # taking a probe over is meant to keep its series, a typo in the type would end them silently
-                    if [ "${IDENTITY%, type *}" = "${WANTED_PROBES[${NAME}]%, type *}" ]; then
-                        echo -e "    [${RED}ERROR${NO_COLOR}] ${NAME} would change from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\" and its metrics would start as new series. Write its type in TTFB_PROBES as the existing probe has it to keep its series, or delete ${NAME} from the cluster to start new ones"
-                    else
-                        echo -e "    [${RED}ERROR${NO_COLOR}] ${NAME} would change from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\" and its metrics would start as new series. The job name and the project label are given by the package, delete ${NAME} from the cluster to start new series"
-                    fi
-                    REFUSED=1
+                    echo -e "    [${RED}ERROR${NO_COLOR}] ${NAME} would change from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\" and its metrics would start as new series. The package cannot generate the probe as it is, delete ${NAME} from the cluster to start new series"
                 fi
+                REFUSED=1
+                continue
             fi
 
-            if [ "${URL#url:}" != "${WANTED_URLS[${NAME}]}" ]; then
-                echo "    ${NAME} probes ${WANTED_URLS[${NAME}]} instead of ${URL#url:}"
+            # kubectl apply removes what the last kubectl apply of the object set and the generated probe does not have
+            LOST_LABELS=""
+            LOST_FIELDS=""
+            if FIELDS=$(NAME="${NAME}" yq e -N -p json -o yaml '.items[] | select(.metadata.name == strenv(NAME)) | .metadata.annotations."kubectl.kubernetes.io/last-applied-configuration" // ""' - <<< "${DEPLOYED_JSON}" 2> /dev/null) \
+                && { [ -z "${FIELDS}" ] || FIELDS=$(yq e -N -p json -o yaml "${TTFB_PROBE_FIELDS}" - <<< "${FIELDS}" 2> /dev/null); }; then
+                while IFS= read -r FIELD; do
+                    if [ -z "${FIELD}" ] || [[ "${WANTED_FIELDS[${NAME}]}" == *$'\n'"${FIELD}"$'\n'* ]]; then
+                        continue
+                    elif [[ "${FIELD}" == metadata.labels.* ]]; then
+                        LOST_LABELS+="${LOST_LABELS:+, }${FIELD}"
+                    else
+                        LOST_FIELDS+="${LOST_FIELDS:+, }${FIELD}"
+                    fi
+                done <<< "${FIELDS}"
+            else
+                echo -e "    [${YELLOW}WARNING${NO_COLOR}] the last applied configuration of ${NAME} cannot be read, what the probe loses by being taken over was not checked"
+            fi
+
+            if [ -n "${LOST_FIELDS}" ]; then
+                echo -e "    [${RED}ERROR${NO_COLOR}] ${NAME} would lose ${LOST_FIELDS} (set by its last kubectl apply, the generated probe does not have it) and its metrics would start as new series. Add it to the probe template to keep its series, or delete ${NAME} from the cluster to start new ones"
+                REFUSED=1
+                continue
+            fi
+
+            echo "    ${NAME} is in the namespace already and was not created by this package, it is taken over"
+
+            if [ -n "${LOST_LABELS}" ]; then
+                echo -e "    [${YELLOW}WARNING${NO_COLOR}] ${NAME} loses ${LOST_LABELS} (set by its last kubectl apply, the generated probe does not have it). If Prometheus selects the probes by it, the page is no longer measured: add it to the probe template"
             fi
         elif [ "${CREATED_BY_PACKAGE}" = "true" ]; then
             if [ "${TTFB_PROBES_INCOMPLETE:-0}" = "1" ]; then
@@ -347,6 +364,10 @@ function check_ttfb_probes() {
             echo -e "    [${YELLOW}WARNING${NO_COLOR}] ${NAME} was not created by this package and measures the same series as ${WANTED_BY_IDENTITY[${IDENTITY}]} (${IDENTITY}), the page is measured twice until ${NAME} is deleted"
         elif [ -n "${WANTED_JOB}" ] && [ "${IDENTITY%%,*}" = "${WANTED_JOB}" ]; then
             echo "    ${NAME} was not created by this package and is not configured in TTFB_PROBES, it is left untouched (add its type to TTFB_PROBES to take it over)"
+        fi
+
+        if [ -n "${WANTED_PROBES[${NAME}]+set}" ] && [ -n "${URL#url:}" ] && [ "${URL#url:}" != "${WANTED_URLS[${NAME}]}" ]; then
+            echo "    ${NAME} probes ${WANTED_URLS[${NAME}]} instead of ${URL#url:}"
         fi
     done <<< "${DEPLOYED_PROBES}"
 
@@ -997,6 +1018,11 @@ function validate_configuration() {
     # Without the part the probes would silently not be deployed
     if declare -p TTFB_PROBES > /dev/null 2>&1 && [ "${#TTFB_PROBES[@]}" -gt 0 ] && [ "${TTFB_PROBES_PROCESSED:-0}" != "1" ]; then
         ERRORS+=("TTFB_PROBES is set, but deploy/parts/probes.sh was not sourced, so the probes would not be deployed. Source it in deploy-project.sh right before deploy/parts/deploy.sh, see README.md, section Enable TTFB monitoring.")
+    fi
+
+    # The part reads TTFB_PROBES when it is sourced: probes declared after it would not be deployed, and those deployed before would be deleted
+    if [ "${TTFB_PROBES_PROCESSED:-0}" = "1" ] && [ "$(declare -p TTFB_PROBES 2> /dev/null || true)" != "${TTFB_PROBES_DECLARATION:-}" ]; then
+        ERRORS+=("TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it. Declare TTFB_PROBES in deploy-project.sh before the part is sourced, see README.md, section Enable TTFB monitoring.")
     fi
 
     for MESSAGE in "${WARNINGS[@]}"; do

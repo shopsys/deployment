@@ -19,9 +19,9 @@
 #   autoscalers whose names start with "consumer" are the autoscalers of the consumers
 #   (horizontalpodautoscaler.autoscaling/consumer-order)
 # - DEPLOY_SIMULATION_EXISTING_PROBES: Probe objects existing in the namespace of a project that is
-#   deployed already, "<name>|<package|other>|<job>|<project>|<type>": deployed by the package
-#   (with its labels) or created by other means, with the job name and the project and type labels
-#   of the target (e.g. "ttfb-homepage|other|ttfb|myproject|Homepage")
+#   deployed already, "<name>|<owner>|<job>|<project>|<type>[|<extra>[|<url>]]": created by the
+#   package (with its labels) or by other means, with the job name and the project and type labels
+#   of the target (e.g. "ttfb-homepage|other|ttfb|myproject|Homepage"), see bin/kubectl
 # All are arrays (or strings with an item per line).
 
 DEPLOY_SIMULATION_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

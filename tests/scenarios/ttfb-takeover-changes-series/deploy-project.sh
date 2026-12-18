@@ -3,7 +3,8 @@ SCENARIO_NAME="ttfb-takeover-changes-series"
 source "$(dirname "$0")/../../lib/scenario-base.sh"
 
 # Probes created by other means differ from the generated ones in what identifies their series:
-# the letter case of the type, the project label, the job name. Taking them over would end their
+# the letter case of the type, the project label, the job name, a type other than the name of the
+# probe says, a label of the target set by kubectl apply. Taking them over would end their
 # series and start new ones, so the deployment stops before the crons are locked and says how to
 # keep the series. The probe that keeps its series is reported as taken over.
 DOMAINS=(DOMAIN_HOSTNAME_1)
@@ -32,6 +33,8 @@ declare -A TTFB_PROBES=(
     ["Detail"]="/sample-product"
     ["Search"]="/search"
     ["Blog"]="/blog"
+    ["Catalog"]="/catalog"
+    ["Product"]="/product"
 )
 
 DEPLOY_SIMULATION_EXISTING_PROBES=(
@@ -39,6 +42,8 @@ DEPLOY_SIMULATION_EXISTING_PROBES=(
     "ttfb-detail|other|ttfb|myproject|detail||https://www.example.com/sample-product"
     "ttfb-search|other|ttfb|eshop|Search||https://www.example.com/search"
     "ttfb-blog|other|blackbox|myproject|Blog||https://www.example.com/blog"
+    "ttfb-catalog|other|ttfb|myproject|Catalog|applied-target:env=prod|https://www.example.com/catalog"
+    "ttfb-product|other|ttfb|myproject|Goods||https://www.example.com/product"
 )
 
 case "$1" in

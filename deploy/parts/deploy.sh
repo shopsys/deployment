@@ -101,8 +101,9 @@ if [ -f "${BASE_PATH}/deploy/consumers.yaml" ]; then
 fi
 
 # The TTFB probes are checked in the environment they are deployed to (see parts/probes.sh). When probes are deployed, a cluster that would
-# refuse them stops the deployment here, before anything is changed. When none is configured, the check only reports the probes that are
-# going to be deleted, and a cluster without the Probe CRD or an account without the permissions does not stop the deployment.
+# refuse them or a probe that would not keep its series when taken over stops the deployment here, before the crons are locked. When
+# none is generated, the check only reports the probes that are going to be deleted, and a cluster without the Probe CRD or an account
+# without the permissions does not stop the deployment.
 if [ "${TTFB_PROBES_MANAGED:-0}" = "1" ]; then
     echo -n "Check TTFB probes "
     if TTFB_PROBES_REPORT=$(check_ttfb_probes 2>&1); then
@@ -117,7 +118,9 @@ if [ "${TTFB_PROBES_MANAGED:-0}" = "1" ]; then
         slack_notification "error"
         exit 1
     else
+        # no probe is deployed, so a cluster that does not know the probes is not a reason to stop
         echo -e "[${YELLOW}SKIP${NO_COLOR}]"
+        echo "${TTFB_PROBES_REPORT}"
     fi
     unset TTFB_PROBES_REPORT
 fi

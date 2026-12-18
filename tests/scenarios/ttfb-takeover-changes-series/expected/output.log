@@ -7,8 +7,10 @@ Prepare Cron [OK]
 Prepare Autoscaling [OK]
 Prepare TTFB probes
     [OK] ttfb-blog (Blog): www.example.com/blog
+    [OK] ttfb-catalog (Catalog): www.example.com/catalog
     [OK] ttfb-detail (Detail): www.example.com/sample-product
     [OK] ttfb-homepage (Homepage): www.example.com/
+    [OK] ttfb-product (Product): www.example.com/product
     [OK] ttfb-search (Search): www.example.com/search
 
 === Simulated deployment: continuous-deploy ===
@@ -20,11 +22,10 @@ Prepare namespace to run project:
 Check TTFB probes [ERROR]
 
     ttfb-homepage is in the namespace already and was not created by this package, it is taken over
-    ttfb-detail is in the namespace already and was not created by this package, it is taken over
     [ERROR] ttfb-detail would change from "job ttfb, project myproject, type detail" to "job ttfb, project myproject, type Detail" and its metrics would start as new series. Write its type in TTFB_PROBES as the existing probe has it to keep its series, or delete ttfb-detail from the cluster to start new ones
-    ttfb-search is in the namespace already and was not created by this package, it is taken over
-    [ERROR] ttfb-search would change from "job ttfb, project eshop, type Search" to "job ttfb, project myproject, type Search" and its metrics would start as new series. The job name and the project label are given by the package, delete ttfb-search from the cluster to start new series
-    ttfb-blog is in the namespace already and was not created by this package, it is taken over
-    [ERROR] ttfb-blog would change from "job blackbox, project myproject, type Blog" to "job ttfb, project myproject, type Blog" and its metrics would start as new series. The job name and the project label are given by the package, delete ttfb-blog from the cluster to start new series
+    [ERROR] ttfb-search would change from "job ttfb, project eshop, type Search" to "job ttfb, project myproject, type Search" and its metrics would start as new series. The package cannot generate the probe as it is, delete ttfb-search from the cluster to start new series
+    [ERROR] ttfb-blog would change from "job blackbox, project myproject, type Blog" to "job ttfb, project myproject, type Blog" and its metrics would start as new series. The package cannot generate the probe as it is, delete ttfb-blog from the cluster to start new series
+    [ERROR] ttfb-catalog would lose spec.targets.staticConfig.labels.env (set by its last kubectl apply, the generated probe does not have it) and its metrics would start as new series. Add it to the probe template to keep its series, or delete ttfb-catalog from the cluster to start new ones
+    [ERROR] ttfb-product would change from "job ttfb, project myproject, type Goods" to "job ttfb, project myproject, type Product" and its metrics would start as new series. The package cannot generate the probe as it is, delete ttfb-product from the cluster to start new series
 exit status: 1
 exit status of deploy-project.sh: 0

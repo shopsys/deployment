@@ -35,7 +35,7 @@
     +   source "${DEPLOY_TARGET_PATH}/parts/probes.sh"
         source "${DEPLOY_TARGET_PATH}/parts/deploy.sh"
     ```
-  - the deploy fails before anything is deployed when `TTFB_PROBES` is set and the part is not sourced
+  - the deploy fails before anything is deployed when `TTFB_PROBES` is set and the part is not sourced, or when it is declared after the part
   - probes are generated, checked and deleted only in the `prod` environment (the second part of `PROJECT_NAME`), the deploy account needs `get`, `list`, `create`, `patch` and `delete` permissions on `probes.monitoring.coreos.com` in the project namespace there
   - probes that already exist in the namespace under the same names (`ttfb-<lowercased type>`) are taken over, follow [Take over probes that already exist](README.md#take-over-probes-that-already-exist) to keep their series
   - if your project has its own copy of `deploy/functions.sh` or `deploy/parts/deploy.sh`, update it (the probes are checked before the crons are locked, and the probes no longer configured are deleted after the webserver is applied)

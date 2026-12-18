@@ -13,6 +13,7 @@ Prepare namespace to run project:
     Delete secret for docker registry [OK]
     Create new secret for docker registry [OK]
 Check TTFB probes [SKIP]
+error: simulated failure of "kubectl get probes.monitoring.coreos.com --namespace=myproject-prod -o json"
 Lock crons to prevent run next iteration [OK]
 Waiting until all cron instances are done [OK]
 Migrate Application (database migrations, elasticsearch migrations, ...):

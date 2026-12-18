@@ -13,6 +13,7 @@ source "$(dirname "$0")/../../lib/scenario-base.sh"
 # - ttfb-old was created by the package and is deleted,
 # - ttfb-pre-list was created by the package and stays as it is (not reported),
 # - ttfb-article was created by the package with another letter case of its type (a warning),
+# - ttfb-catalog is taken over, its last applied configuration cannot be read (a warning),
 # - ttfb-legacy and ttfb-foreign carry only one of the labels of the package, so they are not its
 #   probes and stay untouched,
 # - the probe of another job is none of the business of the package (not reported).
@@ -42,6 +43,7 @@ declare -A TTFB_PROBES=(
     ["Detail"]="/sample-product"
     ["Pre-list"]="/sample-pre-list"
     ["Article"]="/sample-article"
+    ["Catalog"]="/catalog"
 )
 
 DEPLOY_SIMULATION_EXISTING_PROBES=(
@@ -52,6 +54,7 @@ DEPLOY_SIMULATION_EXISTING_PROBES=(
     "ttfb-old|package|ttfb|myproject|Old||https://www.example.com/old"
     "ttfb-pre-list|package|ttfb|myproject|Pre-list||https://www.example.com/sample-pre-list"
     "ttfb-article|package|ttfb|myproject|article||https://www.example.com/sample-article"
+    "ttfb-catalog|other|ttfb|myproject|Catalog|broken-annotation|https://www.example.com/catalog"
     "ttfb-legacy|managed-by-only|ttfb|myproject|Legacy"
     "ttfb-foreign|component-only|ttfb|myproject|Foreign"
     "uptime-homepage|other|uptime|myproject|Homepage"
