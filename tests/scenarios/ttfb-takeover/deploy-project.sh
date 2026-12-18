@@ -6,13 +6,13 @@ source "$(dirname "$0")/../../lib/scenario-base.sh"
 # and probes created by the package earlier. The check before the crons are locked reports what
 # happens to them:
 # - ttfb-homepage is taken over as it is, it only loses a label set by kubectl apply (a warning),
-# - ttfb-detail is taken over with another letter case of its type (its series start anew, a
-#   warning) and another URL (reported without the credentials), its label set by other means than
-#   kubectl apply stays (not reported),
+# - ttfb-detail is taken over with another URL (reported without the credentials), its label set
+#   by other means than kubectl apply stays (not reported),
 # - ttfb-category is not configured and stays untouched,
 # - myproject-pre-list measures what the generated ttfb-pre-list does (a warning),
 # - ttfb-old was created by the package and is deleted,
 # - ttfb-pre-list was created by the package and stays as it is (not reported),
+# - ttfb-article was created by the package with another letter case of its type (a warning),
 # - the probe of another job is none of the business of the package (not reported).
 DOMAINS=(DOMAIN_HOSTNAME_1)
 export RUNNING_PRODUCTION=1
@@ -39,15 +39,17 @@ declare -A TTFB_PROBES=(
     ["Homepage"]="/"
     ["Detail"]="/sample-product"
     ["Pre-list"]="/sample-pre-list"
+    ["Article"]="/sample-article"
 )
 
 DEPLOY_SIMULATION_EXISTING_PROBES=(
     "ttfb-homepage|other|ttfb|myproject|Homepage|applied:release=prometheus|https://www.example.com/"
-    "ttfb-detail|other|ttfb|myproject|detail|team=web"
+    "ttfb-detail|other|ttfb|myproject|Detail|team=web"
     "ttfb-category|other|ttfb|myproject|Category||https://www.example.com/sample-category"
     "myproject-pre-list|other|ttfb|myproject|Pre-list||https://www.example.com/sample-pre-list"
     "ttfb-old|package|ttfb|myproject|Old||https://www.example.com/old"
     "ttfb-pre-list|package|ttfb|myproject|Pre-list||https://www.example.com/sample-pre-list"
+    "ttfb-article|package|ttfb|myproject|article||https://www.example.com/sample-article"
     "uptime-homepage|other|uptime|myproject|Homepage"
 )
 

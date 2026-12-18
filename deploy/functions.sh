@@ -277,9 +277,10 @@ function ttfb_probes_redact() {
 # missing permission, a probe refused by the API server): the probes are applied together with the webserver and kubectl apply is not
 # atomic. A dry run is authorized and validated as the real request.
 # Prints what the deployment does with the probes that are in the namespace already, so taking over the probes created by other means
-# can be followed in the log of the deployment. The credentials of a URL are never printed.
+# can be followed in the log of the deployment, and fails when a probe taken over would not keep its series. The credentials of a URL
+# are never printed.
 function check_ttfb_probes() {
-    local DEPLOYED_PROBES OUTPUT MANIFEST NAME CREATED_BY_PACKAGE IDENTITY LABELS APPLIED_LABELS URL LABEL LOST_LABELS WANTED_JOB=""
+    local DEPLOYED_PROBES OUTPUT MANIFEST NAME CREATED_BY_PACKAGE IDENTITY LABELS APPLIED_LABELS URL LABEL LOST_LABELS WANTED_JOB="" REFUSED=0
     local -a FILES=()
     local -A WANTED_PROBES=() WANTED_LABELS=() WANTED_URLS=() WANTED_BY_IDENTITY=()
 
@@ -320,7 +321,13 @@ function check_ttfb_probes() {
             fi
 
             if [ "${IDENTITY}" != "${WANTED_PROBES[${NAME}]}" ]; then
-                echo -e "    [${YELLOW}WARNING${NO_COLOR}] ${NAME} changes from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\", its metrics start as new series"
+                if [ "${CREATED_BY_PACKAGE}" = "true" ]; then
+                    echo -e "    [${YELLOW}WARNING${NO_COLOR}] ${NAME} changes from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\", its metrics start as new series"
+                else
+                    # taking a probe over is meant to keep its series, a typo in the type would end them silently
+                    echo -e "    [${RED}ERROR${NO_COLOR}] ${NAME} would change from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\" and its metrics would start as new series. Configure the probe as it is (e.g. the same letter case of its type) to keep its series, or delete ${NAME} from the cluster to start new ones"
+                    REFUSED=1
+                fi
             fi
 
             if [ "${URL#url:}" != "${WANTED_URLS[${NAME}]}" ]; then
@@ -335,9 +342,13 @@ function check_ttfb_probes() {
         elif [ -n "${WANTED_BY_IDENTITY[${IDENTITY}]+set}" ]; then
             echo -e "    [${YELLOW}WARNING${NO_COLOR}] ${NAME} was not created by this package and measures the same series as ${WANTED_BY_IDENTITY[${IDENTITY}]} (${IDENTITY}), the page is measured twice until ${NAME} is deleted"
         elif [ -n "${WANTED_JOB}" ] && [ "${IDENTITY%%,*}" = "${WANTED_JOB}" ]; then
-            echo "    ${NAME} was not created by this package and is not configured in TTFB_PROBES, it is left untouched"
+            echo "    ${NAME} was not created by this package and is not configured in TTFB_PROBES, it is left untouched (add its type to TTFB_PROBES to take it over)"
         fi
     done <<< "${DEPLOYED_PROBES}"
+
+    if [ "${REFUSED}" = "1" ]; then
+        return 1
+    fi
 
     if [ "${TTFB_PROBES_INCOMPLETE:-0}" != "1" ]; then
         if ! OUTPUT=$(kubectl delete probes.monitoring.coreos.com --namespace="${PROJECT_NAME}" --selector="$(ttfb_stale_probes_selector)" --dry-run=server 2>&1 > /dev/null); then

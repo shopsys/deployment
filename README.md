@@ -678,11 +678,17 @@ A probe named otherwise cannot be taken over, it is left untouched, as is every 
         ttfb-homepage is in the namespace already and was not created by this package, it is taken over
         [WARNING] ttfb-homepage loses its labels the generated probe does not have (release). If Prometheus selects the probes by them, the page is no longer measured: add them to the probe template
         ttfb-detail is in the namespace already and was not created by this package, it is taken over
-        [WARNING] ttfb-detail changes from "job ttfb, project myproject, type detail" to "job ttfb, project myproject, type Detail", its metrics start as new series
         ttfb-detail probes https://www.example.com/sample-product instead of https://***@www.example.com/
-        ttfb-category was not created by this package and is not configured in TTFB_PROBES, it is left untouched
+        ttfb-category was not created by this package and is not configured in TTFB_PROBES, it is left untouched (add its type to TTFB_PROBES to take it over)
         [WARNING] myproject-pre-list was not created by this package and measures the same series as ttfb-pre-list (job ttfb, project myproject, type Pre-list), the page is measured twice until myproject-pre-list is deleted
         ttfb-old is no longer configured, it is deleted
+    ```
+
+    A probe that would not keep its series when taken over (another job name, `project` or `type` label, typically another letter case of the type) stops the deployment there, before anything is changed:
+
+    ```
+    Check TTFB probes [ERROR]
+        [ERROR] ttfb-detail would change from "job ttfb, project myproject, type detail" to "job ttfb, project myproject, type Detail" and its metrics would start as new series. Configure the probe as it is (e.g. the same letter case of its type) to keep its series, or delete ttfb-detail from the cluster to start new ones
     ```
 
     A warning does not stop the deployment. The lines without `[WARNING]` are informational, nothing is printed about a probe that stays as it is. The credentials of a URL are never printed.
