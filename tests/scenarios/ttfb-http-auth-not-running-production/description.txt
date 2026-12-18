@@ -1,0 +1,1 @@
+a prod environment with RUNNING_PRODUCTION=0 is behind HTTP auth, the credentials are embedded into the URLs of the probes

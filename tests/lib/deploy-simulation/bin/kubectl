@@ -47,6 +47,10 @@ fi
 
 # A dry run validates the manifests, nothing is applied
 if [ -n "${MANIFESTS_FILE}" ] && [[ " $* " == *" --dry-run=server "* ]]; then
+    # kubectl warns about an object it is going to take over, a warning does not fail the command
+    if [ -f "${MANIFESTS_FILE}" ] && grep -q '^kind: Probe$' "${MANIFESTS_FILE}"; then
+        echo "Warning: resource probes/$(yq e '.metadata.name' "${MANIFESTS_FILE}") is missing the kubectl.kubernetes.io/last-applied-configuration annotation which is required by kubectl apply." >&2
+    fi
     exit 0
 fi
 
@@ -74,8 +78,9 @@ case " $* " in
         fi
         ;;
     " get probes.monitoring.coreos.com "*" -o json "*)
-        # The probes of DEPLOY_SIMULATION_EXISTING_PROBES, "<name>|<package|other>|<job>|<project>|<type>[|<label>=<value>[|<url>]]" per
-        # line: a probe created by the package carries its labels, a probe created by other means does not. Both may carry one more
+        # The probes of DEPLOY_SIMULATION_EXISTING_PROBES, "<name>|<owner>|<job>|<project>|<type>[|<label>=<value>[|<url>]]" per
+        # line: a probe created by the package (owner "package") carries its labels, a probe created by other means ("other") does
+        # not, "managed-by-only" and "component-only" carry one of them. Both may carry one more
         # label, with "applied:<label>=<value>" the label was set by kubectl apply (it is in the last applied configuration). The
         # probe measures the URL, by default one with credentials.
         PROBES=()
@@ -87,9 +92,11 @@ case " $* " in
 
                 PROBE_LABELS=""
                 PROBE_ANNOTATIONS="{}"
-                if [ "${PROBE_OWNER}" = "package" ]; then
-                    PROBE_LABELS='"app.kubernetes.io/managed-by": "shopsys-deployment", "app.kubernetes.io/component": "ttfb-probe", "app.kubernetes.io/name": "'"${PROBE_NAME}"'"'
-                fi
+                case "${PROBE_OWNER}" in
+                    package) PROBE_LABELS='"app.kubernetes.io/managed-by": "shopsys-deployment", "app.kubernetes.io/component": "ttfb-probe", "app.kubernetes.io/name": "'"${PROBE_NAME}"'"' ;;
+                    managed-by-only) PROBE_LABELS='"app.kubernetes.io/managed-by": "shopsys-deployment"' ;;
+                    component-only) PROBE_LABELS='"app.kubernetes.io/component": "ttfb-probe"' ;;
+                esac
                 if [[ "${PROBE_LABEL}" == applied:* ]]; then
                     PROBE_LABEL="${PROBE_LABEL#applied:}"
                     PROBE_ANNOTATIONS='{"kubectl.kubernetes.io/last-applied-configuration": "{\"metadata\":{\"labels\":{\"'"${PROBE_LABEL%%=*}"'\":\"'"${PROBE_LABEL#*=}"'\"}}}"}'

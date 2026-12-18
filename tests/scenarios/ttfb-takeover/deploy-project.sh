@@ -13,6 +13,8 @@ source "$(dirname "$0")/../../lib/scenario-base.sh"
 # - ttfb-old was created by the package and is deleted,
 # - ttfb-pre-list was created by the package and stays as it is (not reported),
 # - ttfb-article was created by the package with another letter case of its type (a warning),
+# - ttfb-legacy and ttfb-foreign carry only one of the labels of the package, so they are not its
+#   probes and stay untouched,
 # - the probe of another job is none of the business of the package (not reported).
 DOMAINS=(DOMAIN_HOSTNAME_1)
 export RUNNING_PRODUCTION=1
@@ -50,6 +52,8 @@ DEPLOY_SIMULATION_EXISTING_PROBES=(
     "ttfb-old|package|ttfb|myproject|Old||https://www.example.com/old"
     "ttfb-pre-list|package|ttfb|myproject|Pre-list||https://www.example.com/sample-pre-list"
     "ttfb-article|package|ttfb|myproject|article||https://www.example.com/sample-article"
+    "ttfb-legacy|managed-by-only|ttfb|myproject|Legacy"
+    "ttfb-foreign|component-only|ttfb|myproject|Foreign"
     "uptime-homepage|other|uptime|myproject|Homepage"
 )
 

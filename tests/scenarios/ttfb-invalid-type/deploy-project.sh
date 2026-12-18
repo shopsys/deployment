@@ -34,6 +34,9 @@ declare -A TTFB_PROBES=(
     ["Double--hyphen"]="/sample"
     ["Type-of-59-characters-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]="/sample"
     ["Type-of-58-characters-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"]="/sample"
+    ["Under_score"]="/sample"
+    ["Trailing-"]="/sample"
+    ["Dot.type"]="/sample"
     ["Whole-url"]="https://other.example.com/sample"
 )
 

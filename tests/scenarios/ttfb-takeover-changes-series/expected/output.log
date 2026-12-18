@@ -6,8 +6,10 @@ Prepare Kubernetes variables [OK]
 Prepare Cron [OK]
 Prepare Autoscaling [OK]
 Prepare TTFB probes
+    [OK] ttfb-blog (Blog): www.example.com/blog
     [OK] ttfb-detail (Detail): www.example.com/sample-product
     [OK] ttfb-homepage (Homepage): www.example.com/
+    [OK] ttfb-search (Search): www.example.com/search
 
 === Simulated deployment: continuous-deploy ===
 [WARNING] STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml). nginx does not start when it cannot resolve the host of an upstream, remove the Storefront from the nginx configuration of your project.
@@ -19,6 +21,10 @@ Check TTFB probes [ERROR]
 
     ttfb-homepage is in the namespace already and was not created by this package, it is taken over
     ttfb-detail is in the namespace already and was not created by this package, it is taken over
-    [ERROR] ttfb-detail would change from "job ttfb, project myproject, type detail" to "job ttfb, project myproject, type Detail" and its metrics would start as new series. Configure the probe as it is (e.g. the same letter case of its type) to keep its series, or delete ttfb-detail from the cluster to start new ones
+    [ERROR] ttfb-detail would change from "job ttfb, project myproject, type detail" to "job ttfb, project myproject, type Detail" and its metrics would start as new series. Write its type in TTFB_PROBES as the existing probe has it to keep its series, or delete ttfb-detail from the cluster to start new ones
+    ttfb-search is in the namespace already and was not created by this package, it is taken over
+    [ERROR] ttfb-search would change from "job ttfb, project eshop, type Search" to "job ttfb, project myproject, type Search" and its metrics would start as new series. The job name and the project label are given by the package, delete ttfb-search from the cluster to start new series
+    ttfb-blog is in the namespace already and was not created by this package, it is taken over
+    [ERROR] ttfb-blog would change from "job blackbox, project myproject, type Blog" to "job ttfb, project myproject, type Blog" and its metrics would start as new series. The job name and the project label are given by the package, delete ttfb-blog from the cluster to start new series
 exit status: 1
 exit status of deploy-project.sh: 0

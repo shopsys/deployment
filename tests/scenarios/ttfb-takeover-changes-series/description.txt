@@ -1,1 +1,1 @@
-a probe created by other means that would not keep its series when taken over (another letter case of its type) stops the deployment before the crons are locked
+probes created by other means that would not keep their series when taken over (another letter case of the type, another project label or job name) stop the deployment before the crons are locked

@@ -15,7 +15,7 @@ Prepare namespace to run project:
     Delete secret for docker registry [OK]
     Create new secret for docker registry [OK]
 Check TTFB probes [OK]
-    ttfb-homepage is not configured, it is kept, because some probes were not generated
+    ttfb-homepage was not generated, it is kept, because some probes were skipped
 Lock crons to prevent run next iteration [OK]
 Waiting until all cron instances are done [OK]
 Migrate Application (database migrations, elasticsearch migrations, ...):

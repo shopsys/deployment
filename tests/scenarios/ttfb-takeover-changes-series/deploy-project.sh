@@ -2,9 +2,10 @@
 SCENARIO_NAME="ttfb-takeover-changes-series"
 source "$(dirname "$0")/../../lib/scenario-base.sh"
 
-# A probe created by other means is configured with another letter case of its type. Taking it
-# over would end its series and start new ones, so the deployment stops before the crons are
-# locked and says how to keep the series. The other probe is reported as taken over.
+# Probes created by other means differ from the generated ones in what identifies their series:
+# the letter case of the type, the project label, the job name. Taking them over would end their
+# series and start new ones, so the deployment stops before the crons are locked and says how to
+# keep the series. The probe that keeps its series is reported as taken over.
 DOMAINS=(DOMAIN_HOSTNAME_1)
 export RUNNING_PRODUCTION=1
 ENABLE_AUTOSCALING=false
@@ -29,11 +30,15 @@ DEPLOY_SIMULATIONS=(continuous-deploy)
 declare -A TTFB_PROBES=(
     ["Homepage"]="/"
     ["Detail"]="/sample-product"
+    ["Search"]="/search"
+    ["Blog"]="/blog"
 )
 
 DEPLOY_SIMULATION_EXISTING_PROBES=(
     "ttfb-homepage|other|ttfb|myproject|Homepage||https://www.example.com/"
     "ttfb-detail|other|ttfb|myproject|detail||https://www.example.com/sample-product"
+    "ttfb-search|other|ttfb|eshop|Search||https://www.example.com/search"
+    "ttfb-blog|other|blackbox|myproject|Blog||https://www.example.com/blog"
 )
 
 case "$1" in

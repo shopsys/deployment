@@ -333,11 +333,11 @@ function checkDomainIsRunning() {
     if [ ${RUNNING_PRODUCTION} -eq "1" ] && ! containsElement "${domainHostname}" "${forcedHttpAuthHostnames[@]}"; then
         curlResult=$(curl "${curlOptions[@]}" https://${domainHostname} 2> "${curlErrorFile}") || curlExitCode=$?
     else
-        if [ -z ${HTTP_AUTH_CREDENTIALS} ]; then
+        if [ -z "${HTTP_AUTH_CREDENTIALS}" ]; then
             HTTP_AUTH_CREDENTIALS="username:password"
         fi
 
-        curlResult=$(curl --user ${HTTP_AUTH_CREDENTIALS} "${curlOptions[@]}" https://${domainHostname} 2> "${curlErrorFile}") || curlExitCode=$?
+        curlResult=$(curl --user "${HTTP_AUTH_CREDENTIALS}" "${curlOptions[@]}" https://${domainHostname} 2> "${curlErrorFile}") || curlExitCode=$?
     fi
 
     IFS='|' read -r CURL_RETURN_CODE curlFinalUrl curlRedirects curlRemoteIp curlTimeFirstByte curlTimeTotal <<< "${curlResult}"

@@ -26,6 +26,8 @@ Check TTFB probes [OK]
     [WARNING] myproject-pre-list was not created by this package and measures the same series as ttfb-pre-list (job ttfb, project myproject, type Pre-list), the page is measured twice until myproject-pre-list is deleted
     ttfb-old is no longer configured, it is deleted
     [WARNING] ttfb-article changes from "job ttfb, project myproject, type article" to "job ttfb, project myproject, type Article", its metrics start as new series
+    ttfb-legacy was not created by this package and is not configured in TTFB_PROBES, it is left untouched (add its type to TTFB_PROBES to take it over)
+    ttfb-foreign was not created by this package and is not configured in TTFB_PROBES, it is left untouched (add its type to TTFB_PROBES to take it over)
 Lock crons to prevent run next iteration [OK]
 Waiting until all cron instances are done [OK]
 Migrate Application (database migrations, elasticsearch migrations, ...):

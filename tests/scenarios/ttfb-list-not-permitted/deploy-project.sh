@@ -25,8 +25,10 @@ VARS=(
 
 DEPLOY_SIMULATIONS=(continuous-deploy)
 
+# one probe is skipped with a warning, the other one is deployed, so the failed check stops the deployment
 declare -A TTFB_PROBES=(
     ["Homepage"]=""
+    ["Pre list"]="/sample-pre-list"
 )
 
 DEPLOY_SIMULATION_FAIL=("kubectl get probes.monitoring.coreos.com *")

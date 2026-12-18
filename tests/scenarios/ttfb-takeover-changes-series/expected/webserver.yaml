@@ -592,6 +592,31 @@ metadata:
   labels:
     app.kubernetes.io/component: ttfb-probe
     app.kubernetes.io/managed-by: shopsys-deployment
+    app.kubernetes.io/name: ttfb-blog
+  name: ttfb-blog
+  namespace: myproject-prod
+spec:
+  interval: 60s
+  jobName: ttfb
+  module: http_ttfb
+  prober:
+    url: prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
+  scrapeClass: ttfb
+  scrapeTimeout: 45s
+  targets:
+    staticConfig:
+      labels:
+        project: myproject
+        type: Blog
+      static:
+      - https://www.example.com/blog
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  labels:
+    app.kubernetes.io/component: ttfb-probe
+    app.kubernetes.io/managed-by: shopsys-deployment
     app.kubernetes.io/name: ttfb-detail
   name: ttfb-detail
   namespace: myproject-prod
@@ -635,6 +660,31 @@ spec:
         type: Homepage
       static:
       - https://www.example.com/
+---
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  labels:
+    app.kubernetes.io/component: ttfb-probe
+    app.kubernetes.io/managed-by: shopsys-deployment
+    app.kubernetes.io/name: ttfb-search
+  name: ttfb-search
+  namespace: myproject-prod
+spec:
+  interval: 60s
+  jobName: ttfb
+  module: http_ttfb
+  prober:
+    url: prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115
+  scrapeClass: ttfb
+  scrapeTimeout: 45s
+  targets:
+    staticConfig:
+      labels:
+        project: myproject
+        type: Search
+      static:
+      - https://www.example.com/search
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress

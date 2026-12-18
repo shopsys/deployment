@@ -39,8 +39,7 @@ Disable maintenance page [OK]
 Clean old redis keys [OK]
 Clean storefront cache (queries and translations) [OK]
 Check if website is running (www.example.com) [OK]
-Check if website is running (www.example.com/cz) <BASE_PATH>/var/deployment/deploy/parts/deploy.sh: line 336: [: test@user:p@ss/w#rd?%1: binary operator expected
-[OK]
+Check if website is running (www.example.com/cz) [OK]
 exit status: 0
 
 === Simulated deployment: first-deploy ===
@@ -74,7 +73,6 @@ Disable maintenance page [OK]
 Clean old redis keys [OK]
 Clean storefront cache (queries and translations) [OK]
 Check if website is running (www.example.com) [OK]
-Check if website is running (www.example.com/cz) <BASE_PATH>/var/deployment/deploy/parts/deploy.sh: line 336: [: test@user:p@ss/w#rd?%1: binary operator expected
-[OK]
+Check if website is running (www.example.com/cz) [OK]
 exit status: 0
 exit status of deploy-project.sh: 0

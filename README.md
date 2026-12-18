@@ -688,7 +688,7 @@ A probe named otherwise cannot be taken over, it is left untouched, as is every 
 
     ```
     Check TTFB probes [ERROR]
-        [ERROR] ttfb-detail would change from "job ttfb, project myproject, type detail" to "job ttfb, project myproject, type Detail" and its metrics would start as new series. Configure the probe as it is (e.g. the same letter case of its type) to keep its series, or delete ttfb-detail from the cluster to start new ones
+        [ERROR] ttfb-detail would change from "job ttfb, project myproject, type detail" to "job ttfb, project myproject, type Detail" and its metrics would start as new series. Write its type in TTFB_PROBES as the existing probe has it to keep its series, or delete ttfb-detail from the cluster to start new ones
     ```
 
     A warning does not stop the deployment. The lines without `[WARNING]` are informational, nothing is printed about a probe that stays as it is. The credentials of a URL are never printed.

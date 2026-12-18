@@ -325,7 +325,11 @@ function check_ttfb_probes() {
                     echo -e "    [${YELLOW}WARNING${NO_COLOR}] ${NAME} changes from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\", its metrics start as new series"
                 else
                     # taking a probe over is meant to keep its series, a typo in the type would end them silently
-                    echo -e "    [${RED}ERROR${NO_COLOR}] ${NAME} would change from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\" and its metrics would start as new series. Configure the probe as it is (e.g. the same letter case of its type) to keep its series, or delete ${NAME} from the cluster to start new ones"
+                    if [ "${IDENTITY%, type *}" = "${WANTED_PROBES[${NAME}]%, type *}" ]; then
+                        echo -e "    [${RED}ERROR${NO_COLOR}] ${NAME} would change from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\" and its metrics would start as new series. Write its type in TTFB_PROBES as the existing probe has it to keep its series, or delete ${NAME} from the cluster to start new ones"
+                    else
+                        echo -e "    [${RED}ERROR${NO_COLOR}] ${NAME} would change from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\" and its metrics would start as new series. The job name and the project label are given by the package, delete ${NAME} from the cluster to start new series"
+                    fi
                     REFUSED=1
                 fi
             fi
@@ -335,7 +339,7 @@ function check_ttfb_probes() {
             fi
         elif [ "${CREATED_BY_PACKAGE}" = "true" ]; then
             if [ "${TTFB_PROBES_INCOMPLETE:-0}" = "1" ]; then
-                echo "    ${NAME} is not configured, it is kept, because some probes were not generated"
+                echo "    ${NAME} was not generated, it is kept, because some probes were skipped"
             else
                 echo "    ${NAME} is no longer configured, it is deleted"
             fi
