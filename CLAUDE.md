@@ -73,7 +73,7 @@ DISPLAY_FINAL_CONFIGURATION=1 ./deploy/deploy-project.sh deploy
    - Storefront deployment (Next.js application, unless switched off)
    - Optional horizontal pod autoscaling
    - Health checks and maintenance mode management
-   - Report of resources of earlier deployments that are no longer deployed (never deleted automatically)
+   - Report of resources of earlier deployments that are no longer deployed (never deleted automatically, except the stale autoscalers of the consumers declared in `deploy/consumers.yaml`)
 
 ### Key Concepts
 
@@ -81,7 +81,7 @@ DISPLAY_FINAL_CONFIGURATION=1 ./deploy/deploy-project.sh deploy
 - **Multi-Domain Support**: Configure multiple domains via `DOMAIN_HOSTNAME_*` variables
 - **Environment Separation**: Different configurations for production vs development
 - **HTTP Auth**: Optional basic authentication for non-production environments
-- **Consumer Workers**: Background job processing via RabbitMQ
+- **Consumer Workers**: Background job processing via RabbitMQ, declared in `DEFAULT_CONSUMERS` or in `deploy/consumers.yaml` (with optional autoscaling by queue backlog)
 - **Slack Notifications**: Optional deployment status notifications
 
 ### Integration Points

@@ -10,6 +10,24 @@
 2. Run `composer update shopsys/deployment`
 3. Check files in mentioned pull requests and if you have any of them extended in your project, apply changes manually
 
+## Upgrade from v5.7.0 to v5.8.0
+
+- consumers can be declared in `deploy/consumers.yaml` and autoscaled by RabbitMQ queue backlog, see [Consumers](README.md#consumers) ([#84](https://github.com/shopsys/deployment/pull/84))
+  - `DEFAULT_CONSUMERS` keeps working unchanged, nothing changes for projects that do not adopt the file
+  - to use it, source the new part in the `deploy()` function of `deploy-project.sh` before `environment-variables.sh` and move the consumer declaration from `DEFAULT_CONSUMERS` to the file:
+    ```diff
+        source "${DEPLOY_TARGET_PATH}/parts/domain-rabbitmq-management.sh"
+    +   source "${DEPLOY_TARGET_PATH}/parts/consumers.sh"
+        source "${DEPLOY_TARGET_PATH}/parts/environment-variables.sh"
+    ```
+  - the deploy fails before anything is deployed when the file exists and the part is not sourced (or is sourced too late), and when a consumer name is declared both in the file and in `DEFAULT_CONSUMERS` or in `orchestration/kubernetes/deployments`
+  - the deploy account of a project adopting the file needs `list` and `delete` permissions on `horizontalpodautoscalers` in the project namespace, also on the environments without autoscaling (autoscalers of consumers no longer autoscaled are deleted by the deploy)
+  - the autoscaling is disabled by default, enable it per environment with `ENABLE_CONSUMER_AUTOSCALING=true` (with the file present, any other value than `true` and `false` fails the deploy)
+    - the cluster has to provide the external metric `rabbitmq_queue_backlog`, see [Enable consumer autoscaling](README.md#enable-consumer-autoscaling)
+    - the first deploy after enabling it drops the autoscaled consumers to 1 replica until the autoscaler scales them by their queues
+    - `autoscaling.minReplicas: 0` needs the `HPAScaleToZero` feature gate on the cluster, see [Scale a consumer to zero](README.md#scale-a-consumer-to-zero)
+  - if your project has its own copy of `deploy/functions.sh` or `deploy/parts/deploy.sh`, update it (the autoscalers and the permissions are checked before the crons are locked, and the autoscalers no longer deployed are deleted before the configuration is applied)
+
 ## Upgrade from v5.6.0 to v5.7.0
 
 - with `USING_CLOUDFLARE=1` the domains refuse the requests that bypass Cloudflare (403) and no longer read the address of the visitor from the `CF-Connecting-IP` header, which could be forged, see [Configure Cloudflare](./README.md#configure-cloudflare) ([#94](https://github.com/shopsys/deployment/pull/94))
@@ -20,18 +38,6 @@
   - if your project has its own copy of `deploy/parts/domains.sh`, update it
 - consumers are added to the kustomizations also with bash 5.1 and older (e.g. application images based on Debian bullseye), where the deployment failed with ``sed: unterminated `s' command`` ([#95](https://github.com/shopsys/deployment/pull/95))
   - if your project has its own copy of `deploy/functions.sh`, update it
-- consumers can be declared in `deploy/consumers.yaml` and autoscaled by RabbitMQ queue backlog, see [Consumers](README.md#consumers) ([#84](https://github.com/shopsys/deployment/pull/84))
-  - to use it, source the new part in the `deploy()` function of `deploy-project.sh` (before `environment-variables.sh`, the part fails the deploy otherwise) and move the consumer declaration from `DEFAULT_CONSUMERS` to the file:
-    ```diff
-        source "${DEPLOY_TARGET_PATH}/parts/domain-rabbitmq-management.sh"
-    +   source "${DEPLOY_TARGET_PATH}/parts/consumers.sh"
-        source "${DEPLOY_TARGET_PATH}/parts/environment-variables.sh"
-    ```
-  - `DEFAULT_CONSUMERS` keeps working unchanged, nothing changes for projects that do not adopt the file; a consumer name declared both in the file and in `DEFAULT_CONSUMERS` (or in `orchestration/kubernetes/deployments`) fails the deploy
-  - the deploy account of a project adopting the file needs `list` and `delete` permissions on `horizontalpodautoscalers` in the project namespace (autoscalers of consumers no longer autoscaled are deleted by the deploy)
-  - `autoscaling.minReplicas: 0` scales a consumer to zero pods while its queues are empty; it needs the `HPAScaleToZero` feature gate on the cluster, ask your cluster administrator
-  - the autoscaling is disabled by default, enable it per environment with `ENABLE_CONSUMER_AUTOSCALING=true`; the first deploy after enabling it briefly resets the autoscaled consumers to 1 replica, see [Enable consumer autoscaling](README.md#enable-consumer-autoscaling)
-  - if you override `deploy/parts/deploy.sh` in your project, apply the change from the pull request manually (the migrate-application kustomization is built into a file first, then autoscalers of consumers that are no longer autoscaled are deleted and the built file is applied)
 
 ## Upgrade from v5.5.0 to v5.6.0
 
