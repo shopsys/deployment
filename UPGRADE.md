@@ -21,8 +21,8 @@
         source "${DEPLOY_TARGET_PATH}/parts/environment-variables.sh"
     ```
   - the deploy fails before anything is deployed when the file exists and the part is not sourced (or is sourced too late), and when a consumer name is declared both in the file and in `DEFAULT_CONSUMERS` or in `orchestration/kubernetes/deployments`
-  - the deploy account of a project adopting the file needs `list` and `delete` permissions on `horizontalpodautoscalers` in the project namespace, also on the environments without autoscaling (autoscalers of consumers no longer autoscaled are deleted by the deploy)
-  - the autoscaling is disabled by default, enable it per environment with `ENABLE_CONSUMER_AUTOSCALING=true` (with the file present, any other value than `true` and `false` fails the deploy)
+  - the deploy account of a project adopting the file needs `list` and `delete` permissions on `horizontalpodautoscalers` in the project namespace, even on environments without autoscaling (autoscalers of consumers no longer autoscaled are deleted by the deploy)
+  - the autoscaling is disabled by default, enable it per environment with `ENABLE_CONSUMER_AUTOSCALING=true` (when the file is present, any value other than `true` or `false` fails the deploy)
     - the cluster has to provide the external metric `rabbitmq_queue_backlog`, see [Enable consumer autoscaling](README.md#enable-consumer-autoscaling)
     - the first deploy after enabling it drops the autoscaled consumers to 1 replica until the autoscaler scales them by their queues
     - `autoscaling.minReplicas: 0` needs the `HPAScaleToZero` feature gate on the cluster, see [Scale a consumer to zero](README.md#scale-a-consumer-to-zero)

@@ -112,7 +112,7 @@ If you want to define your custom variables see [Define custom variables](#defin
 | USING_CLOUDFLARE             | _1_ OR _0_                       | Set to 1 if your site is using Cloudflare (requests bypassing Cloudflare are refused)                                       | production/devel |
 | MCP_INGRESS_ENABLED          | _1_ OR _0_                       | Set to 0 to disable the separate ingress publishing the MCP endpoints without HTTP basic auth (default: 1)                  | production/devel |
 | MCP_IP_WHITELIST             | 203.0.113.0/24, 198.51.100.10/32 | VPN egress IP ranges allowed to access MCP; when empty, MCP access is not restricted by source IP                           | production/devel |
-| ENABLE_CONSUMER_AUTOSCALING  | _true_ OR _false_                | Enable autoscaling of the consumers declared in `deploy/consumers.yaml` by RabbitMQ queue backlog (default: false; with the file present any other value fails the deploy), see [Consumers](#consumers) | production/devel |
+| ENABLE_CONSUMER_AUTOSCALING  | _true_ OR _false_                | Enable autoscaling of the consumers declared in `deploy/consumers.yaml` by RabbitMQ queue backlog (default: false; when the file is present, any value other than `true` or `false` fails the deploy), see [Consumers](#consumers) | production/devel |
 | STOREFRONT_ENABLED           | _1_ OR _0_                       | Set to 0 when the project has no Storefront, see [Deploy without the Storefront, RabbitMQ or Gotenberg](#deploy-without-the-storefront-rabbitmq-or-gotenberg) (default: 1) | All |
 | RABBITMQ_ENABLED             | _1_ OR _0_                       | Set to 0 when the project does not use RabbitMQ, see [Deploy without the Storefront, RabbitMQ or Gotenberg](#deploy-without-the-storefront-rabbitmq-or-gotenberg) (default: 1) | All |
 | GOTENBERG_ENABLED            | _1_ OR _0_                       | Set to 0 when the project does not use Gotenberg, see [Deploy without the Storefront, RabbitMQ or Gotenberg](#deploy-without-the-storefront-rabbitmq-or-gotenberg) (default: 1) | All |
@@ -348,10 +348,10 @@ This keeps working unchanged, but autoscaling cannot be declared there. For that
    consumers:
        -   name: product-recalculation                   # deployment is named consumer-<name>
            transports: [product_recalculation_priority_high, product_recalculation_priority_regular]
-           replicas: 1                                   # static replicas count, used when consumer autoscaling is disabled
+           replicas: 1                                   # static replica count, used when consumer autoscaling is disabled
            autoscaling:                                  # optional, omit for a consumer with static replicas only
                minReplicas: 1                            # 0 allowed on a cluster with the HPAScaleToZero feature gate
-               maxReplicas: 8                            # must be higher than minReplicas
+               maxReplicas: 8                            # must be greater than minReplicas
                threshold: 500                            # target count of ready messages per pod
                queues: [product_recalculation_priority_high, product_recalculation_priority_regular]   # optional, defaults to transports
        -   name: email
@@ -363,16 +363,16 @@ This keeps working unchanged, but autoscaling cannot be declared there. For that
    |:--------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------|
    | `name`                    | Name of the deployment `consumer-<name>`: lowercase letters, digits and dashes, starting and ending with a letter or digit, at most 54 characters               |
    | `transports`              | Non-empty list of Symfony Messenger transport names passed to `messenger:consume` (same character rules as `autoscaling.queues`)                              |
-   | `replicas`                | Required also with an `autoscaling` block: static replicas count (integer, `0` allowed) used when consumer autoscaling is disabled                            |
+   | `replicas`                | Required even with an `autoscaling` block: static replica count (integer, `0` allowed) used when consumer autoscaling is disabled                            |
    | `autoscaling`             | Optional, omit it for a consumer that should always run with the static `replicas`                                                                            |
    | `autoscaling.minReplicas` | Lower bound of the autoscaler; `0` scales the consumer to zero pods while its queues are empty, see [Scale a consumer to zero](#scale-a-consumer-to-zero) for what it needs |
-   | `autoscaling.maxReplicas` | Upper bound of the autoscaler, must be higher than `minReplicas`                                                                                              |
+   | `autoscaling.maxReplicas` | Upper bound of the autoscaler, must be greater than `minReplicas`                                                                                              |
    | `autoscaling.threshold`   | Target count of ready messages per pod, see [Enable consumer autoscaling](#enable-consumer-autoscaling)                                                        |
    | `autoscaling.queues`      | Non-empty list of RabbitMQ queue names watched by the autoscaler, defaults to `transports` - set it when the queue name differs from the transport name (see `config/packages/messenger.yaml`); letters, digits, `_`, `.` and `-`, starting and ending with a letter or digit, at most 63 characters |
 
 > [!IMPORTANT]
 > Consumer names must be unique across `consumers.yaml`, `DEFAULT_CONSUMERS` and the hand-written `consumer-<name>.yaml` deployments
-> in `orchestration/kubernetes/deployments`. The deploy fails when a name from `consumers.yaml` is already declared in one of the other two,
+> in `orchestration/kubernetes/deployments`. The deploy fails when a name from `consumers.yaml` is already declared in one of the other two;
 > consumers with different names are deployed side by side.
 
 The file is read during deploy, so changing replicas or thresholds does not need a rebuild of the image.
@@ -382,7 +382,7 @@ not only on the one with autoscaling enabled. Unknown keys of a consumer and of 
 Write the numbers in decimal and quote the transport and queue names that YAML would read as something other than a string (`"123"`, `"true"`).
 
 Every deploy of a project with `consumers.yaml` lists the Horizontal pod autoscalers of the consumers and deletes those no longer deployed,
-also on the environments without autoscaling. The deploy account therefore needs `list` and `delete` permissions on `horizontalpodautoscalers` in the namespace of the project.
+even on environments without autoscaling. The deploy account therefore needs `list` and `delete` permissions on `horizontalpodautoscalers` in the namespace of the project.
 
 #### Enable consumer autoscaling
 
@@ -394,32 +394,35 @@ summed over all `queues` of the consumer.
 > The autoscalers need the external metric `rabbitmq_queue_backlog` from the External Metrics API of the cluster: the count of ready messages
 > of a queue, with the label `queue` and limited to the namespace of the project. It is not a part of this package. With
 > [prometheus-adapter](https://github.com/kubernetes-sigs/prometheus-adapter) and the per-queue metrics of the `rabbitmq_prometheus` plugin
-> (`rabbitmq_detailed_queue_messages_ready`, the package only exposes the port 15692 of RabbitMQ) scraped by Prometheus with the `namespace` label it is this rule:
+> (`rabbitmq_detailed_queue_messages_ready` from `/metrics/detailed?family=queue_coarse_metrics` on the port 15692, exposing the port is all the package does)
+> scraped by Prometheus with the `namespace` label it is this rule in the values of the prometheus-adapter Helm chart
+> (in the configuration file of the adapter itself the list is named `externalRules`):
 >
 > ```yaml
-> external:
->     -   seriesQuery: rabbitmq_detailed_queue_messages_ready{namespace!="",queue!=""}
->         name:
->             matches: ^rabbitmq_detailed_queue_messages_ready$
->             as: rabbitmq_queue_backlog
->         resources:
->             overrides:
->                 namespace:
->                     resource: namespace
->         metricsQuery: max by (queue) (<<.Series>>{<<.LabelMatchers>>})
+> rules:
+>     external:
+>         -   seriesQuery: rabbitmq_detailed_queue_messages_ready{namespace!="",queue!=""}
+>             name:
+>                 matches: ^rabbitmq_detailed_queue_messages_ready$
+>                 as: rabbitmq_queue_backlog
+>             resources:
+>                 overrides:
+>                     namespace:
+>                         resource: namespace
+>             metricsQuery: max by (queue) (<<.Series>>{<<.LabelMatchers>>})
 > ```
 >
-> Without the metric the autoscaler reports `ScalingActive: False` and stops scaling in both directions: the consumer keeps the replicas count it has
+> Without the metric the autoscaler reports `ScalingActive: False` and stops scaling in both directions: the consumer keeps the replica count it has
 > (only raised to `minReplicas` or lowered to `maxReplicas`), while the deploy itself succeeds. Check `kubectl describe hpa consumer-<name>` after enabling the autoscaling.
 
 Set `ENABLE_CONSUMER_AUTOSCALING=true` as an environment variable of the environments that should scale (e.g. production only, default is `false`):
 
-- enabled: an autoscaler is deployed for every consumer with an `autoscaling` block and `replicas` is omitted from its deployment, so the autoscaler owns the replicas count
+- enabled: an autoscaler is deployed for every consumer with an `autoscaling` block and `replicas` is omitted from its deployment, so the autoscaler owns the replica count
 - disabled: consumers run with the static `replicas`, so the variable works as a kill switch
 
 Existing autoscalers are updated in place by the deploy. An autoscaler of a consumer that lost its `autoscaling` block, was renamed
 or of an environment where `ENABLE_CONSUMER_AUTOSCALING` was set back to `false` is deleted right before the configuration is applied
-(`kubectl apply` does not prune), a deploy failing earlier never touches them.
+(`kubectl apply` does not prune). A deploy that fails earlier never touches them.
 
 Before the crons are locked and the application is migrated, the deploy of a project with `consumers.yaml` checks that it can list the autoscalers
 and delete those no longer deployed, and lets the API server validate the generated ones (`kubectl apply --dry-run=server`).
@@ -428,18 +431,18 @@ have been prepared: the crons are not locked and nothing of the application is c
 
 `kubectl apply` does not prune the deployments either: a renamed consumer leaves its old deployment `consumer-<old name>` behind, delete it manually
 (this applies to `DEFAULT_CONSUMERS` as well). The autoscalers are cleaned up only while `consumers.yaml` exists. Before removing the file altogether,
-deploy once with `ENABLE_CONSUMER_AUTOSCALING=false`, or delete them manually (`kubectl delete hpa -l consumer-autoscaling=true`),
+deploy once with `ENABLE_CONSUMER_AUTOSCALING=false`, or delete them manually (`kubectl delete hpa --namespace=<namespace> -l consumer-autoscaling=true`),
 otherwise they keep overriding the static replicas.
 
 > [!NOTE]
 > The first deploy of a consumer with an autoscaler (after enabling the flag or after adding its `autoscaling` block) drops it to 1 replica:
 > removing `replicas` from a deployment that was previously applied with a static count makes the API server fall back to the default
-> and the other pods are terminated (each finishes its current message). The autoscaler then sets the count from the queue backlog (at least `minReplicas`),
+> and the other pods are terminated (each gets up to 300 s to finish its current message). The autoscaler then sets the count from the queue backlog (at least `minReplicas`),
 > not from the previous static `replicas`. Do it outside of peak hours if that matters. Later deploys keep the replicas set by the autoscaler.
 
 `threshold` is the target count of ready messages per pod. A useful rule of thumb is the count of messages one pod processes in about a minute (per-pod throughput × 60 s):
 with a threshold of `500` and 2000 ready messages the autoscaler runs 4 pods, with an empty queue it scales down to `minReplicas`.
-Queues filled in batches (tens of thousands of messages at once) reach `maxReplicas` right away with any reasonable threshold, there `maxReplicas` is what matters.
+Queues filled in batches (tens of thousands of messages at once) reach `maxReplicas` right away with any reasonable threshold; there, `maxReplicas` is what matters.
 Scale-up starts without a stabilization window and adds at most 100 % of the pods or 4 pods, whichever is more, every 30 seconds, but the autoscaler reacts to the metric,
 which is as old as the scrape interval of Prometheus (expect 1 to 2 minutes). Scale-down starts after 5 minutes of stabilization and removes at most 1 pod per 2 minutes.
 

@@ -66,14 +66,14 @@ DISPLAY_FINAL_CONFIGURATION=1 ./deploy/deploy-project.sh deploy
    - `kustomize/`: Kustomization overlays for different deployment scenarios
 
 3. **Deployment Flow**
-   - Validation of the configuration before anything is deployed (kustomize builds, unreplaced placeholders, switched off components)
+   - Validation of the configuration before anything is deployed (kustomize builds, unreplaced placeholders, switched off components, `deploy/consumers.yaml` without its part sourced)
    - Namespace creation and secret management
    - Database migrations via temporary job pod
    - Rolling deployment of webserver/PHP-FPM containers
    - Storefront deployment (Next.js application, unless switched off)
    - Optional horizontal pod autoscaling
    - Health checks and maintenance mode management
-   - Report of resources of earlier deployments that are no longer deployed (never deleted automatically, except the stale autoscalers of the consumers declared in `deploy/consumers.yaml`)
+   - Report of resources of earlier deployments that are no longer deployed (never deleted automatically, except the stale consumer autoscalers of a project with `deploy/consumers.yaml`)
 
 ### Key Concepts
 
