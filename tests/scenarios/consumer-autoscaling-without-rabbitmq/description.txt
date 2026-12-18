@@ -1,0 +1,1 @@
+Deploy warns when consumers are autoscaled by the queue backlog while RabbitMQ is switched off

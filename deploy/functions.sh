@@ -838,6 +838,10 @@ function validate_configuration() {
         fi
     fi
 
+    if ! component_enabled "RABBITMQ" && [ -n "$(consumer_hpa_manifests)" ]; then
+        WARNINGS+=("RABBITMQ_ENABLED=0, but consumers are autoscaled by the backlog of the queues of the RabbitMQ of the project, which is not deployed. Without the metric the autoscalers do not scale and the consumers do not get the replicas declared in deploy/consumers.yaml. Set ENABLE_CONSUMER_AUTOSCALING=false, unless the metric is provided otherwise.")
+    fi
+
     if ! component_enabled "GOTENBERG"; then
         MESSAGE=$(configuration_variables_pointing_at "gotenberg" <<< "${ALL_MANIFESTS}")
         if [ -n "${MESSAGE}" ]; then

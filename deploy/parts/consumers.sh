@@ -30,10 +30,17 @@ if ! declare -p ENVIRONMENT_VARIABLES > /dev/null 2>&1; then
 fi
 
 # Anchors, aliases and merge keys (<<) are resolved first, the rules below would not see through them.
+# By the YAML specification the keys written next to a merge key win over the merged ones. yq lets the merged ones win when the merge key
+# is written after them, unless it is told to follow the specification (the flag is not known to the older versions of yq).
+CONSUMERS_YQ_FLAGS=()
+if yq --help 2>&1 | grep -q -- '--yaml-fix-merge-anchor-to-spec'; then
+    CONSUMERS_YQ_FLAGS=(--yaml-fix-merge-anchor-to-spec=true)
+fi
+
 # The assignment of a failing command would stop the deployment without a message (errexit)
-if ! CONSUMERS_YAML=$(yq e 'explode(.)' "${CONSUMERS_YAML_PATH}" 2> /dev/null); then
+if ! CONSUMERS_YAML=$(yq "${CONSUMERS_YQ_FLAGS[@]}" e 'explode(.)' "${CONSUMERS_YAML_PATH}" 2> /dev/null); then
     echo -e "[${RED}ERROR${NO_COLOR}] deploy/consumers.yaml cannot be read:"
-    yq e 'explode(.)' "${CONSUMERS_YAML_PATH}" 2>&1 > /dev/null || true
+    yq "${CONSUMERS_YQ_FLAGS[@]}" e 'explode(.)' "${CONSUMERS_YAML_PATH}" 2>&1 > /dev/null || true
     exit 1
 fi
 
@@ -64,7 +71,7 @@ if [ -n "${DUPLICATE_CONSUMER_NAMES}" ]; then
 fi
 
 # Queue names become label selector values of the HPA metric, hence the Kubernetes label value rules
-INVALID_NAMES=$(yq e '.consumers[] | (.name // "") as $consumer | ((.transports // []), (.autoscaling.queues // [])) | select(tag == "!!seq") | .[] | select(tag != "!!str" or (test("^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$") | not)) | "Consumer '"'"'" + $consumer + "'"'"': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got '"'"'" + tostring + "'"'"'"' - <<< "${CONSUMERS_YAML}")
+INVALID_NAMES=$(yq e '.consumers[] | (.name // "") as $consumer | ((.transports // []), (select((.autoscaling | tag) == "!!map") | .autoscaling.queues // [])) | select(tag == "!!seq") | .[] | select(tag != "!!str" or (test("^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$") | not)) | "Consumer '"'"'" + $consumer + "'"'"': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got '"'"'" + tostring + "'"'"'"' - <<< "${CONSUMERS_YAML}")
 
 if [ -n "${INVALID_NAMES}" ]; then
     echo -e "[${RED}ERROR${NO_COLOR}]"
@@ -124,7 +131,7 @@ while IFS=";" read -r HAS_AUTOSCALING NAME TRANSPORT_NAMES REPLICAS_COUNT MIN_RE
     fi
 done <<< "${CONSUMERS_LINES}"
 
-unset CONSUMERS_YAML_PATH CONSUMERS_YAML INVALID_CONSUMER_NAMES EXISTING_CONSUMER_NAMES DUPLICATE_CONSUMER_NAMES INVALID_NAMES CONSUMER_RULES CONSUMER_KEYS_RULES INVALID_FIELDS CONSUMERS_LINES HAS_AUTOSCALING NAME TRANSPORT_NAMES REPLICAS_COUNT MIN_REPLICAS MAX_REPLICAS SCALE_THRESHOLD QUEUE_NAMES
+unset CONSUMERS_YAML_PATH CONSUMERS_YAML CONSUMERS_YQ_FLAGS INVALID_CONSUMER_NAMES EXISTING_CONSUMER_NAMES DUPLICATE_CONSUMER_NAMES INVALID_NAMES CONSUMER_RULES CONSUMER_KEYS_RULES INVALID_FIELDS CONSUMERS_LINES HAS_AUTOSCALING NAME TRANSPORT_NAMES REPLICAS_COUNT MIN_REPLICAS MAX_REPLICAS SCALE_THRESHOLD QUEUE_NAMES
 
 # validate_configuration stops the deployment of a project with consumers.yaml that did not source this part
 CONSUMERS_YAML_PROCESSED=1

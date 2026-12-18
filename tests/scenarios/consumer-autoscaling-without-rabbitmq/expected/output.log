@@ -1,0 +1,39 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [SKIP]
+Prepare Consumers [OK]
+Prepare environment variables [OK]
+Prepare Kubernetes variables [OK]
+Prepare Cron [OK]
+Prepare Autoscaling [OK]
+
+=== Simulated deployment: continuous-deploy ===
+[WARNING] STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml). nginx does not start when it cannot resolve the host of an upstream, remove the Storefront from the nginx configuration of your project.
+[WARNING] RABBITMQ_ENABLED=0, but the environment variables MESSENGER_TRANSPORT_DSN point at the RabbitMQ of the project (the host rabbitmq), which is not deployed. Use another transport (e.g. doctrine://default) or broker, unless the host is provided otherwise.
+[WARNING] RABBITMQ_ENABLED=0, but consumers are autoscaled by the backlog of the queues of the RabbitMQ of the project, which is not deployed. Without the metric the autoscalers do not scale and the consumers do not get the replicas declared in deploy/consumers.yaml. Set ENABLE_CONSUMER_AUTOSCALING=false, unless the metric is provided otherwise.
+Prepare namespace to run project:
+    Create namespace [SKIP]
+    Delete secret for docker registry [OK]
+    Create new secret for docker registry [OK]
+Check Horizontal pod autoscalers of consumers [OK]
+Lock crons to prevent run next iteration [OK]
+Waiting until all cron instances are done [OK]
+Migrate Application (database migrations, elasticsearch migrations, ...):
+    Delete previous migration pod [OK]
+    Delete Horizontal pod autoscalers of consumers no longer autoscaled [OK]
+    Apply configuration [OK]
+    Waiting for migrate application [OK]
+
+section_start:1234567890:migrate_application_logs_sectionLogs from migration application
+section_end:1234567890:migrate_application_logs_section
+
+Deploy new cron container [OK]
+Deploy new Webserver and PHP-FPM container:
+    Delete previous Horizontal pod autoscaler for Backend [OK]
+    Deploy Webserver and PHP-FPM container [OK]
+    Waiting for start new PHP-FPM container (In case of fail you need to manually check what is state of application) [OK]
+    Deploy Horizontal pod autoscaler for Backend [OK]
+Disable maintenance page [OK]
+Clean old redis keys [OK]
+Check if website is running (www.example.com) [OK]
+exit status: 0
+exit status of deploy-project.sh: 0

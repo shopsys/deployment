@@ -91,3 +91,8 @@ consumers:
         replicas: 1
         autoscaling:
             maxReplicas: 3
+    # A list instead of a map
+    -   name: listed
+        transports: [listed_transport]
+        replicas: 1
+        autoscaling: [minReplicas, maxReplicas]

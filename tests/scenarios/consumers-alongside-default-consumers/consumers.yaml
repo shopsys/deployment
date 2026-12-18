@@ -12,5 +12,6 @@ consumers:
         transports: [product_export]
         replicas: 1
         autoscaling:
-            <<: *recalculation-autoscaling
+            # written before the merge key on purpose: the keys of the consumer win over the merged ones wherever the merge key is
             maxReplicas: 4
+            <<: *recalculation-autoscaling
