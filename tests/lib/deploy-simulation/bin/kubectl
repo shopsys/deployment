@@ -40,6 +40,11 @@ if simulation_fails "${COMMAND}"; then
     exit 1
 fi
 
+# A dry run validates the manifests, nothing is applied
+if [ -n "${MANIFESTS_FILE}" ] && [[ " $* " == *" --dry-run=server "* ]]; then
+    exit 0
+fi
+
 if [ -n "${MANIFESTS_FILE}" ]; then
     if [ "${MANIFESTS_FILE}" != "-" ]; then
         MANIFESTS="$(cat "${MANIFESTS_FILE}")"
@@ -134,6 +139,10 @@ case " $* " in
                 printf '%s-5d8f7c9b6-k2x4m' "${ARGUMENT#app=}"
             fi
         done
+        ;;
+    " get hpa "*"consumer-autoscaling=true "*)
+        # the autoscalers of the consumers carry the label, their names start with "consumer"
+        existing_resources | grep -E '^horizontalpodautoscaler\.autoscaling/consumer' || true
         ;;
     " wait "*"--for=condition=failed "*)
         # the job failed when waiting for its completion fails

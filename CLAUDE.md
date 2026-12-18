@@ -55,23 +55,25 @@ DISPLAY_FINAL_CONFIGURATION=1 ./deploy/deploy-project.sh deploy
      - `environment-variables.sh`: Environment variable management
      - `deploy.sh`: Core deployment logic
      - `cron.sh`: Cron job configuration
-     - `autoscaling.sh`: Horizontal pod autoscaling
+     - `consumers.sh`: Consumer deployments and autoscalers from `deploy/consumers.yaml`
+     - `autoscaling.sh`: Horizontal pod autoscaling of php-fpm and storefront
 
 2. **Kubernetes Manifests** (`kubernetes/`)
    - `deployments/`: Application deployments (webserver, php-fpm, redis, rabbitmq, gotenberg, storefront, cron)
+   - `manifest-templates/`: Templates for generated manifests (consumer deployments and their autoscalers)
    - `configmap/`: Configuration files for services
    - `services/`: Kubernetes service definitions
    - `kustomize/`: Kustomization overlays for different deployment scenarios
 
 3. **Deployment Flow**
-   - Validation of the configuration before anything is deployed (kustomize builds, unreplaced placeholders, switched off components)
+   - Validation of the configuration before anything is deployed (kustomize builds, unreplaced placeholders, switched off components, `deploy/consumers.yaml` without its part sourced)
    - Namespace creation and secret management
    - Database migrations via temporary job pod
    - Rolling deployment of webserver/PHP-FPM containers
    - Storefront deployment (Next.js application, unless switched off)
    - Optional horizontal pod autoscaling
    - Health checks and maintenance mode management
-   - Report of resources of earlier deployments that are no longer deployed (never deleted automatically)
+   - Report of resources of earlier deployments that are no longer deployed (never deleted automatically, except the stale consumer autoscalers of a project with `deploy/consumers.yaml`)
 
 ### Key Concepts
 
@@ -79,7 +81,7 @@ DISPLAY_FINAL_CONFIGURATION=1 ./deploy/deploy-project.sh deploy
 - **Multi-Domain Support**: Configure multiple domains via `DOMAIN_HOSTNAME_*` variables
 - **Environment Separation**: Different configurations for production vs development
 - **HTTP Auth**: Optional basic authentication for non-production environments
-- **Consumer Workers**: Background job processing via RabbitMQ
+- **Consumer Workers**: Background job processing via RabbitMQ, declared in `DEFAULT_CONSUMERS` or in `deploy/consumers.yaml` (with optional autoscaling by queue backlog)
 - **Slack Notifications**: Optional deployment status notifications
 
 ### Integration Points

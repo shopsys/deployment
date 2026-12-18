@@ -1,5 +1,6 @@
 Prepare Domains [OK]
 Prepare RabbitMQ management domain [OK]
+Prepare Consumers [SKIP]
 Prepare environment variables Variable 'EMPTY_VALUE' couldn't be set because it's empty
 [OK]
 Prepare Kubernetes variables [OK]

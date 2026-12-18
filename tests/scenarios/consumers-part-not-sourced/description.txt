@@ -1,0 +1,1 @@
+Deploy fails before anything is deployed when deploy/consumers.yaml exists and consumers.sh is not sourced

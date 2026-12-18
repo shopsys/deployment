@@ -1,0 +1,5 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare environment variables [OK]
+Prepare Consumers [ERROR] consumers.sh must be sourced before environment-variables.sh in deploy-project.sh
+exit status of deploy-project.sh: 1

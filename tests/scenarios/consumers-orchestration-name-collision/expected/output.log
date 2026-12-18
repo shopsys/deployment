@@ -1,0 +1,5 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare Consumers [ERROR] Consumer names must be unique across deploy/consumers.yaml, DEFAULT_CONSUMERS and orchestration/kubernetes/deployments, declared more than once:
+email
+exit status of deploy-project.sh: 1

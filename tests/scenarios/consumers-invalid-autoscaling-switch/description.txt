@@ -1,0 +1,1 @@
+Deploy fails on a value of ENABLE_CONSUMER_AUTOSCALING other than true and false

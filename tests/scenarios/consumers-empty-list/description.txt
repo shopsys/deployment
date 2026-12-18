@@ -1,0 +1,1 @@
+Deploy fails on deploy/consumers.yaml with an empty list of consumers

@@ -154,6 +154,11 @@ setup_test_environment() {
     mkdir -p "${test_tmp}/deploy"
     echo "testuser:\$apr1\$test\$hashedpassword" > "${test_tmp}/deploy/basicHttpAuth"
 
+    # Provide project-level consumer declaration (read by deploy/parts/consumers.sh) when the scenario ships one
+    if [ -f "${SCENARIOS_DIR}/${scenario_name}/consumers.yaml" ]; then
+        cp "${SCENARIOS_DIR}/${scenario_name}/consumers.yaml" "${test_tmp}/deploy/consumers.yaml"
+    fi
+
     echo "$test_tmp"
 }
 
@@ -287,8 +292,12 @@ run_scenario() {
         # Change to BASE_PATH - required for relative paths in kubernetes-variables.sh
         cd "${BASE_PATH}"
 
-        # Run the scenario's deploy-project.sh
-        bash -e "${scenario_dir}/deploy-project.sh" generate
+        # One process per phase as in a real project, where "merge" runs in the image build and the
+        # generation in the CI job, so nothing defined by the merge phase (e.g. DEFAULT_CONSUMERS)
+        # leaks into the generation. A failed merge phase fails the scenario, the generation is skipped.
+        # bash -e: the -e of the shebang is ignored by "bash script"
+        bash -e "${scenario_dir}/deploy-project.sh" merge \
+            && bash -e "${scenario_dir}/deploy-project.sh" generate
     ) > "${test_tmp}/output.raw" 2>&1 || generate_status=$?
 
     echo "exit status of deploy-project.sh: ${generate_status}" >> "${test_tmp}/output.raw"
@@ -311,12 +320,29 @@ run_scenario() {
         return 1
     fi
 
+    # Invariants independent of the expected files, so that a wrong output cannot be recorded as expected by --update
+    if [ "${generate_status}" -eq 0 ]; then
+        print_info "Checking manifest invariants..."
+        if ! check_consumer_invariants "$scenario_name" "$output_dir" "$test_tmp"; then
+            print_error "Manifest invariants violated for scenario: $scenario_name (expected files not updated)"
+            cleanup_test_env "$test_tmp"
+            return 1
+        fi
+    fi
+
     # Update mode: copy generated to expected
     if [ "${UPDATE_MODE}" = "1" ]; then
         print_info "Updating expected files..."
         rm -rf "${scenario_dir}/expected"
         mkdir -p "${scenario_dir}/expected"
         cp -R "${output_dir}/." "${scenario_dir}/expected/"
+
+        # A kustomization that cannot be built is recorded as its error, which is what some scenarios test
+        local failed_builds
+        failed_builds=$(grep -l '^Error: ' "${scenario_dir}/expected/"*.yaml 2> /dev/null | xargs -r -n 1 basename | tr '\n' ' ')
+        if [ -n "$failed_builds" ]; then
+            print_warning "${scenario_name}: recorded a failed kustomize build as expected in ${failed_builds}- make sure the scenario tests it"
+        fi
         print_success "Expected files updated for scenario: $scenario_name"
         return 0
     fi
@@ -325,8 +351,10 @@ run_scenario() {
     print_info "Comparing outputs..."
     local expected_dir="${scenario_dir}/expected"
 
+    # A scenario without expected files tests nothing, so it fails (e.g. the expected files were not committed)
     if [ ! -d "$expected_dir" ]; then
-        print_warning "No expected directory found. Run with --update to create."
+        print_error "${scenario_name}: no expected directory found, run with --update to create it"
+        TESTS_FAILED=$((TESTS_FAILED + 1))
         return 2
     fi
 
@@ -351,7 +379,7 @@ main() {
 
     if [ -n "$SPECIFIC_SCENARIO" ]; then
         # Run specific scenario
-        run_scenario "$SPECIFIC_SCENARIO"
+        run_scenario "$SPECIFIC_SCENARIO" || true
     else
         # Run all scenarios
         for scenario_dir in "${SCENARIOS_DIR}"/*/; do

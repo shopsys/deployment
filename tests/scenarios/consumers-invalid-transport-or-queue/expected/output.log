@@ -1,0 +1,17 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare Consumers [ERROR]
+Consumer 'email': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got 'email_transport; rm -rf /'
+Consumer 'order': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got 'two words'
+Consumer 'order': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got 'placed/orders'
+Consumer 'order': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got '-leading-dash'
+Consumer 'order': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got '123'
+Consumer 'export': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got 'true'
+Consumer 'long': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+Consumer 'characters': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got 'a;b'
+Consumer 'characters': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got 'a|b'
+Consumer 'characters': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got 'a&b'
+Consumer 'characters': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got 'a"b'
+Consumer 'characters': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got 'trailing-'
+Consumer 'characters': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got 'trailing.'
+exit status of deploy-project.sh: 1

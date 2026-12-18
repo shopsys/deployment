@@ -1,0 +1,1 @@
+Deploy stops before the crons are locked when a stale consumer autoscaler cannot be deleted

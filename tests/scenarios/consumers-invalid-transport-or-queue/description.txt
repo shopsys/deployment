@@ -1,0 +1,1 @@
+Deploy fails on transport and queue names that cannot be used in the command of the consumer or in the selector of the autoscaler

@@ -1,0 +1,106 @@
+consumers:
+    # Strings with the field separator of the parser in numeric fields: without the validation in the YAML
+    # "1;garbage" passed as 1 replica and "500;other_queue" as threshold 500 with the queue selector value "other_queue;email_transport"
+    -   name: email
+        transports: [email_transport]
+        replicas: "1;garbage"
+    -   name: order
+        transports: [placed_order_transport]
+        replicas: 1
+        autoscaling:
+            minReplicas: 1
+            maxReplicas: 3
+            threshold: "500;other_queue"
+    # Wrong types and out-of-range values
+    -   name: export
+        transports: export_transport
+        replicas: -1
+        autoscaling:
+            minReplicas: -1
+            maxReplicas: -1
+            threshold: 0
+            queues: []
+    -   name: idle
+        transports: [idle_transport]
+        replicas: 1
+        autoscaling: true
+    # Missing required values and values of a wrong type
+    -   name: missing
+        transports: []
+        autoscaling:
+            minReplicas: 1
+            threshold: 500
+    -   name: strings
+        transports: [strings_transport]
+        replicas: 1
+        autoscaling:
+            minReplicas: "1"
+            maxReplicas: "3"
+            threshold: 1.5
+            queues: strings_queue
+    -   name: empty
+        transports: [empty_transport]
+        replicas: 1
+        autoscaling:
+    # Numbers yq reads as integers, but that would be copied to the manifests as written
+    -   name: notation
+        transports: [notation_transport]
+        replicas: 0x10
+        autoscaling:
+            minReplicas: 0o1
+            maxReplicas: 1_0
+            threshold: 0x20
+    # Misspelled keys would be silently ignored: the consumer would not be autoscaled, or would watch the queues named after its transports
+    -   name: typos
+        transports: [typos_transport]
+        replicas: 1
+        autoscalling:
+            minReplicas: 1
+        autoscaling:
+            minReplicas: 1
+            maxReplicas: 3
+            treshold: 500
+            threshold: 500
+            queue: [other_queue]
+    # The upper bound has to be greater than the lower one, compared as numbers (10 > 9)
+    -   name: equal
+        transports: [equal_transport]
+        replicas: 1
+        autoscaling:
+            minReplicas: 2
+            maxReplicas: 2
+            threshold: 500
+    -   name: swapped
+        transports: [swapped_transport]
+        replicas: 1
+        autoscaling:
+            minReplicas: 10
+            maxReplicas: 9
+            threshold: 500
+    # Leading zeros: a YAML 1.1 parser may read 010 as octal 8
+    -   name: zeros
+        transports: [zeros_transport]
+        replicas: 010
+        autoscaling:
+            minReplicas: 01
+            maxReplicas: 010
+            threshold: 0500
+    # Only the upper bound: the lower bound and the threshold are required as well
+    -   name: onlymax
+        transports: [onlymax_transport]
+        replicas: 1
+        autoscaling:
+            maxReplicas: 3
+    # A list instead of a map
+    -   name: listed
+        transports: [listed_transport]
+        replicas: 1
+        autoscaling: [minReplicas, maxReplicas]
+    # Numbers that do not fit the 32-bit integers of the API
+    -   name: huge
+        transports: [huge_transport]
+        replicas: 1000000000
+        autoscaling:
+            minReplicas: 1000000000
+            maxReplicas: 2000000000
+            threshold: 1000000000

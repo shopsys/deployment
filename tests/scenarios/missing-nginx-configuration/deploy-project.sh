@@ -25,6 +25,7 @@ function run_merge_without_nginx_configuration() {
 }
 
 case "$1" in
-    "generate") run_merge_without_nginx_configuration; run_generate ;;
-    *) echo "Usage: $0 generate"; exit 1 ;;
+    "merge") run_merge_without_nginx_configuration ;;
+    "generate") run_generate ;;
+    *) echo "Usage: $0 merge|generate"; exit 1 ;;
 esac

@@ -1,0 +1,27 @@
+consumers:
+    -   name: email
+        transports: ["email_transport; rm -rf /"]
+        replicas: 1
+    -   name: order
+        transports: [placed_order_transport, "two words"]
+        replicas: 1
+        autoscaling:
+            minReplicas: 1
+            maxReplicas: 3
+            threshold: 500
+            queues: [placed/orders, -leading-dash, 123]
+    -   name: export
+        transports: [true]
+        replicas: 1
+    -   name: long
+        transports: [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+        replicas: 1
+    # Characters that would break the lines read by the parser, the sed replacing the placeholders or the selector of the autoscaler
+    -   name: characters
+        transports: ["a;b", "a|b", "a&b", 'a"b']
+        replicas: 1
+        autoscaling:
+            minReplicas: 1
+            maxReplicas: 3
+            threshold: 500
+            queues: [trailing-, trailing.]

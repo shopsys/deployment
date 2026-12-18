@@ -1,5 +1,6 @@
 Prepare Domains [OK]
 Prepare RabbitMQ management domain [SKIP]
+Prepare Consumers [SKIP]
 Prepare environment variables [OK]
 Prepare Kubernetes variables [OK]
 Prepare Cron [OK]

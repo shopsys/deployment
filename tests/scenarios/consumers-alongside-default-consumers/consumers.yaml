@@ -1,0 +1,17 @@
+consumers:
+    # A name different from the DEFAULT_CONSUMERS one: both consumers are deployed side by side
+    -   name: product-recalculation
+        transports: [product_recalculation_priority_high]
+        replicas: 1
+        autoscaling: &recalculation-autoscaling
+            minReplicas: 1
+            maxReplicas: 8
+            threshold: 500
+    # Anchors, aliases and merge keys are resolved before the declaration is validated
+    -   name: product-export
+        transports: [product_export]
+        replicas: 1
+        autoscaling:
+            # written before the merge key on purpose: the keys of the consumer win over the merged ones wherever the merge key is
+            maxReplicas: 4
+            <<: *recalculation-autoscaling

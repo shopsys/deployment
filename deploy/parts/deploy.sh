@@ -94,6 +94,12 @@ else
     fi
 fi
 
+# The namespace exists by now. Needs list and delete permissions on horizontalpodautoscalers, as the cleanup before the apply of the configuration does
+if [ -f "${BASE_PATH}/deploy/consumers.yaml" ]; then
+    echo -n "Check Horizontal pod autoscalers of consumers "
+    runCommand "ERROR" "check_consumer_hpas"
+fi
+
 DEPLOYED_CRON_POD=$(ready_pod_name "cron") || true
 
 if [[ -n ${DEPLOYED_CRON_POD} ]]; then
@@ -118,6 +124,13 @@ if [ $DISPLAY_FINAL_CONFIGURATION -eq "1" ]; then
     echo "${LAST_COMMAND_OUTPUT}"
     echo -e "section_end:`date +%s`:migrate_application_section\r\e[0K"
     echo ""
+fi
+
+# kubectl apply does not prune, the autoscalers of consumers no longer autoscaled would stay in the namespace and fight the static replicas.
+# They are deleted right before the apply, which sets the static replicas again. Only projects declaring consumers in consumers.yaml are cleaned up
+if [ -f "${BASE_PATH}/deploy/consumers.yaml" ]; then
+    echo -n "    Delete Horizontal pod autoscalers of consumers no longer autoscaled "
+    runCommand "ERROR" "delete_stale_consumer_hpas"
 fi
 
 echo -n "    Apply configuration "

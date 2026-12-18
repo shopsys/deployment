@@ -23,6 +23,7 @@ STOREFRONT_ENVIRONMENT_VARIABLES["GLOB_VALUE"]="*"
 STOREFRONT_ENVIRONMENT_VARIABLES["EMPTY_VALUE"]=""
 
 case "$1" in
-    "generate") run_merge; run_generate ;;
-    *) echo "Usage: $0 generate"; exit 1 ;;
+    "merge") run_merge ;;
+    "generate") run_generate ;;
+    *) echo "Usage: $0 merge|generate"; exit 1 ;;
 esac

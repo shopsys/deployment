@@ -1,5 +1,6 @@
 Prepare Domains [OK]
 Prepare RabbitMQ management domain [OK]
+Prepare Consumers [SKIP]
 Prepare environment variables [OK]
 Prepare Kubernetes variables [OK]
 [WARNING] USING_STOREFRONT is not used anymore, remove it (STOREFRONT_ENABLED=0 switches the Storefront off).

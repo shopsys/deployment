@@ -67,6 +67,7 @@ function run_generate_with_redis_sessions() {
 }
 
 case "$1" in
-    "generate") run_merge; run_generate_with_redis_sessions ;;
-    *) echo "Usage: $0 generate"; exit 1 ;;
+    "merge") run_merge ;;
+    "generate") run_generate_with_redis_sessions ;;
+    *) echo "Usage: $0 merge|generate"; exit 1 ;;
 esac

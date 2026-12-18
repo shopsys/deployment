@@ -15,7 +15,9 @@
 #   "kubectl <arguments>" or "curl <arguments>" (e.g. "kubectl rollout status *"); a failing wait
 #   for the completion of the migration job means the job failed, a failing curl gets 503
 # - DEPLOY_SIMULATION_EXISTING_RESOURCES: resources existing in the namespace of a project that is
-#   deployed already, as "kubectl get -o name" prints them (e.g. deployment.apps/storefront)
+#   deployed already, as "kubectl get -o name" prints them (e.g. deployment.apps/storefront); the
+#   autoscalers whose names start with "consumer" are the autoscalers of the consumers
+#   (horizontalpodautoscaler.autoscaling/consumer-order)
 # Both are arrays (or strings with an item per line).
 
 DEPLOY_SIMULATION_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

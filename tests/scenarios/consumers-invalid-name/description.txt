@@ -1,0 +1,1 @@
+Consumer names that cannot be a part of a deployment name and of a label value (uppercase, underscore, dot, leading or trailing dash, too long, missing) or that contain the field separator of the parser must be rejected

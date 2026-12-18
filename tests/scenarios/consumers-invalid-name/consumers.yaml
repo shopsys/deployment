@@ -1,0 +1,29 @@
+consumers:
+    # The semicolon is the field separator of the lines the parser reads, so the name has to be rejected before the fields are joined
+    -   name: "mail;other_transport;2"
+        transports: [email_transport]
+        replicas: 1
+    # The name is a part of the deployment name and of a label value (at most 63 characters with the prefix consumer-)
+    -   name: Uppercase
+        transports: [email_transport]
+        replicas: 1
+    -   name: under_score
+        transports: [email_transport]
+        replicas: 1
+    -   name: trailing-dash-
+        transports: [email_transport]
+        replicas: 1
+    -   name: trailing-dot.
+        transports: [email_transport]
+        replicas: 1
+    -   name: with.dot
+        transports: [email_transport]
+        replicas: 1
+    -   name: -leading-dash
+        transports: [email_transport]
+        replicas: 1
+    -   name: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        transports: [email_transport]
+        replicas: 1
+    -   transports: [email_transport]
+        replicas: 1

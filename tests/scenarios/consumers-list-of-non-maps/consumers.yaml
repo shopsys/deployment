@@ -1,0 +1,4 @@
+# Items that are not maps: without the check the first yq expression fails with "cannot index array with 'name'"
+consumers:
+    - [email, email_transport, 1]
+    - order

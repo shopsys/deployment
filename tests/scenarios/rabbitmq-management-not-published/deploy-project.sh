@@ -32,6 +32,7 @@ function run_generate_without_rabbitmq_management() {
 }
 
 case "$1" in
-    "generate") run_merge; run_generate_without_rabbitmq_management ;;
-    *) echo "Usage: $0 generate"; exit 1 ;;
+    "merge") run_merge ;;
+    "generate") run_generate_without_rabbitmq_management ;;
+    *) echo "Usage: $0 merge|generate"; exit 1 ;;
 esac
