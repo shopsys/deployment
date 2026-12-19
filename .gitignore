@@ -3,3 +3,5 @@
 composer.lock
 .DS_Store
 /tests/tmp
+/.claude/settings.local.json
+/.claude/worktrees/
