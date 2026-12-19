@@ -1,0 +1,1 @@
+Slack notifications use python and pip defined as shell functions by deploy-project.sh

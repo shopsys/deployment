@@ -9,6 +9,9 @@ CONFIGURATION_TARGET_PATH="${CONFIGURATION_TARGET_PATH:-${BASE_PATH}/var/deploym
 BASIC_AUTH_PATH="${BASIC_AUTH_PATH:-${BASE_PATH}/deploy/basicHttpAuth}"
 DEPLOY_TARGET_PATH="${DEPLOY_TARGET_PATH:-${BASE_PATH}/var/deployment/deploy}"
 
+# The stand-ins of python and pip, the real ones would call Slack and install from PyPI
+simulation_commands_on_path
+
 # Default environment variables (same across most scenarios)
 declare -A ENVIRONMENT_VARIABLES=(
     ["APP_SECRET"]="${APP_SECRET}"
@@ -47,6 +50,7 @@ export FIRST_DEPLOY=0
 export DISPLAY_FINAL_CONFIGURATION=0
 
 function run_generate() {
+    simulation_prepare_commands
     source "${DEPLOY_TARGET_PATH}/functions.sh"
     source "${DEPLOY_TARGET_PATH}/parts/domains.sh"
     source "${DEPLOY_TARGET_PATH}/parts/domain-rabbitmq-management.sh"
@@ -61,6 +65,7 @@ function run_generate() {
 }
 
 function run_merge() {
+    simulation_prepare_commands
     source "${BASE_PATH}/vendor/shopsys/deployment/deploy/functions.sh"
     merge_configuration
     create_consumer_manifests "${DEFAULT_CONSUMERS[@]}"

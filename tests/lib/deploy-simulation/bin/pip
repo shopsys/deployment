@@ -1,0 +1,13 @@
+#!/bin/bash
+# pip stand-in of the deploy simulation (see ../simulate-deploy.sh): installing the package of the Slack notifications
+# (pip install requests) is only recorded. A command matching a pattern of DEPLOY_SIMULATION_FAIL ("pip <arguments>")
+# fails with the exit status 1.
+
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../stub-functions.sh"
+
+simulation_note "pip $(simulation_quote_arguments "$@")"
+
+if simulation_fails "pip $*"; then
+    simulation_note "    ! simulated failure"
+    exit 1
+fi

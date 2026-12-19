@@ -48,6 +48,9 @@ tests/
 │   ├── default-env.sh        # Shared default environment variables
 │   ├── scenario-base.sh      # Configuration and generation shared by the scenarios
 │   └── deploy-simulation/    # Deploy simulation: simulate-deploy.sh and the stand-ins of kubectl, curl, ... (bin/)
+├── scripts/
+│   └── {script-name}/
+│       └── test.sh           # Test of a script of the package that is not a deployment (see below)
 └── scenarios/
     └── {scenario-name}/
         ├── deploy-project.sh # Scenario configuration (required)
@@ -80,7 +83,7 @@ A scenario may set `TEST_DOMAINS_URLS_DIST` in its `env.sh` to the path of the `
 
 ## Deploy Simulation
 
-`simulate_deploy` (`lib/deploy-simulation/simulate-deploy.sh`, called at the end of `run_generate`) runs `deploy/parts/deploy.sh` of the package in the shell of the scenario, on a copy of the generated configuration, with stand-ins of `kubectl`, `curl`, `openssl`, `sleep` and `date` on `PATH`. Nothing is deployed anywhere. The stand-ins record every command and every resource the deployment would apply (`    > <kind>/<name>`) in `deploy-<deployment>.log`, which ends with the exit status of the deployment:
+`simulate_deploy` (`lib/deploy-simulation/simulate-deploy.sh`, called at the end of `run_generate`) runs `deploy/parts/deploy.sh` of the package in the shell of the scenario, on a copy of the generated configuration, with stand-ins of `kubectl`, `curl`, `openssl`, `sleep`, `date`, `python` and `pip` on `PATH`. Nothing is deployed anywhere. The stand-ins record every command and every resource the deployment would apply (`    > <kind>/<name>`) in `deploy-<deployment>.log`, which ends with the exit status of the deployment:
 
 ```
 kubectl apply -f -
@@ -102,15 +105,24 @@ exit status: 0
 Every scenario simulates `continuous-deploy` and `first-deploy` unless its `deploy-project.sh` sets other ones. More variables of `deploy-project.sh` control the simulation:
 
 - `DEPLOY_SIMULATIONS=(continuous-deploy)` - the deployments to simulate
-- `DEPLOY_SIMULATION_FAIL=("kubectl rollout status *")` - glob patterns of the commands that fail (matched against `kubectl <arguments>` or `curl <arguments>`), so the failure paths can be tested. A failing wait for the completion of the migration job means that the job failed, a failing `curl` gets the status code 503. A failing command is marked by `    ! simulated failure` in the log. `kubectl apply --dry-run=server` and `kubectl delete --dry-run=server` are only recorded (and may be failed by a pattern), they do not read their files nor change the simulated namespace
+- `DEPLOY_SIMULATION_FAIL=("kubectl rollout status *")` - glob patterns of the commands that fail (matched against `kubectl <arguments>`, `curl <arguments>`, `pip <arguments>` or `python <type> [<reason>]` of a Slack notification, e.g. `python start`), so the failure paths can be tested. A failing wait for the completion of the migration job means that the job failed, a failing `curl` gets the status code 503. A failing command is marked by `    ! simulated failure` in the log. `kubectl apply --dry-run=server` and `kubectl delete --dry-run=server` are only recorded (and may be failed by a pattern), they do not read their files nor change the simulated namespace
 - `DEPLOY_SIMULATION_EXISTING_RESOURCES=(deployment.apps/storefront)` - other resources existing in the namespace of a project that is deployed already, as `kubectl get -o name` prints them. The autoscalers whose names start with `consumer` (`horizontalpodautoscaler.autoscaling/consumer-order`) are the autoscalers of the consumers, the deployment deletes those it no longer deploys
 - `DEPLOY_SIMULATION_EXISTING_PROBES=("ttfb-homepage|other|ttfb|myproject|Homepage")` - the `Probe` objects existing in the namespace of a project that is deployed already, `<name>|<owner>|<job>|<project>|<type>[|<extra>[|<url>]]`: created by the package (the owner `package`, with its labels) or by other means (`other`; `managed-by-only` and `component-only` carry one of the labels of the package), with the job name and the `project` and `type` labels of its target. `<extra>` is one more label (`<label>=<value>`), a label set by `kubectl apply` (`applied:<label>=<value>`), a label of the target set by `kubectl apply` (`applied-target:<label>=<value>`) or `broken-annotation`; `<url>` is the probed URL (one with credentials by default). A simulated failure of applying probes quotes the probed URL, as `kubectl` does
+- `DEPLOY_SIMULATION_WITHOUT_PYTHON=1` - neither `python` nor `pip` is on `PATH`, neither the stand-ins nor those of the image
+
+The stand-ins of `python` and `pip` stand for the Slack notifications of a scenario with `SLACK_CHANNEL`: `python` records the notification (`python slack-notification.py <type> [<reason>]`) instead of running the script, `pip` records `pip install requests`. They are on `PATH` of the merge and the generation too (`scenario-base.sh`), where `deploy/functions.sh` installs requests and the checks of the configuration notify Slack, and print their records there, so they end up in `output.log`. `run_merge` and `run_generate` pass `DEPLOY_SIMULATION_FAIL` and `DEPLOY_SIMULATION_WITHOUT_PYTHON` to them by `simulation_prepare_commands`, which a generate function of a scenario's own calls first when it uses one of them.
 
 The applied manifests are kept in `tests/tmp/{scenario}/var/deploy-simulation-{deployment}/applied.yaml` with `--keep-tmp`.
 
 A scenario generating its manifests by a function of its own has to call `simulate_deploy` at its end, the test fails otherwise.
 
 `tests/fixtures/orchestration/kubernetes/configmap/nginx.yaml` is intentionally tracked because the deployment package no longer ships `kubernetes/configmap/nginx.yaml`, but test scenarios still need a project-level override to build webserver manifests.
+
+## Tests of scripts
+
+A script of the package that is not a deployment is tested by `scripts/<name>/test.sh`, which the runner runs after the scenarios (or alone by its name, `./tests/run-tests.sh slack-notification`). It checks its cases itself, prints a line per case and passes with the exit status 0; it has no expected files, so `--update` only runs it.
+
+- `slack-notification`: runs `deploy/slack-notification.py` with a stand-in of the module `requests` (`stand-in/requests.py`, nothing is sent) against the answers of Slack and of the GitLab API that used to stop the deployment, and checks that the script exits with 0, what it prints, what it sends and that it prints no token.
 
 ## Expected files are not a proof
 

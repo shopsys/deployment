@@ -1,9 +1,10 @@
 #!/bin/bash
 # Deploy simulation: runs deploy/parts/deploy.sh of the package with stand-ins of kubectl, curl,
-# openssl, sleep and date (bin/) on copies of the generated configuration. The commands the
+# openssl, sleep, date, python and pip (bin/) on copies of the generated configuration. The commands the
 # deployment would run and the resources it would apply are recorded in
 # var/deploy-simulation-<deployment>/deploy.log, which the test runner compares like the
-# generated manifests (deploy-<deployment>.log).
+# generated manifests (deploy-<deployment>.log). The stand-ins of python and pip (the Slack
+# notifications) are on PATH in the merge and the generation too, where they print their records.
 #
 # Variables a scenario may set (before simulate_deploy is called):
 # - DEPLOY_SIMULATIONS: the deployments to simulate, each one of
@@ -12,8 +13,10 @@
 #     first-deploy-with-demo-data  FIRST_DEPLOY=1 and FIRST_DEPLOY_LOAD_DEMO_DATA=1, the namespace is empty
 #   (default: continuous-deploy first-deploy)
 # - DEPLOY_SIMULATION_FAIL: glob patterns of the commands that fail, matched against
-#   "kubectl <arguments>" or "curl <arguments>" (e.g. "kubectl rollout status *"); a failing wait
+#   "kubectl <arguments>", "curl <arguments>", "pip <arguments>" or "python <type> [<reason>]" of a
+#   Slack notification (e.g. "kubectl rollout status *", "python start"); a failing wait
 #   for the completion of the migration job means the job failed, a failing curl gets 503
+# - DEPLOY_SIMULATION_WITHOUT_PYTHON=1: neither python nor pip is on PATH (read by simulation_prepare_commands)
 # - DEPLOY_SIMULATION_EXISTING_RESOURCES: resources existing in the namespace of a project that is
 #   deployed already, as "kubectl get -o name" prints them (e.g. deployment.apps/storefront); the
 #   autoscalers whose names start with "consumer" are the autoscalers of the consumers
@@ -25,6 +28,69 @@
 # All are arrays (or strings with an item per line).
 
 DEPLOY_SIMULATION_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# simulation_link_commands <directory> <source-directory>...
+# Links the commands of the source directories into the directory (the first one of a name wins, as on PATH), except python
+# and pip, so that PATH can be built without them
+function simulation_link_commands() {
+    local TARGET_DIR="${1}"
+    local SOURCE_DIR COMMAND_PATH NAME
+    local -a COMMAND_PATHS=()
+    local -A LINKED=()
+
+    mkdir -p "${TARGET_DIR}"
+
+    for SOURCE_DIR in "${@:2}"; do
+        for COMMAND_PATH in "${SOURCE_DIR}"/*; do
+            NAME="${COMMAND_PATH##*/}"
+
+            if [[ "${NAME}" == python* || "${NAME}" == pip* ]] || [ -n "${LINKED[${NAME}]+set}" ] || [ -d "${COMMAND_PATH}" ] || [ ! -x "${COMMAND_PATH}" ]; then
+                continue
+            fi
+
+            LINKED["${NAME}"]=1
+            COMMAND_PATHS+=("${COMMAND_PATH}")
+        done
+    done
+
+    if [ "${#COMMAND_PATHS[@]}" -gt 0 ]; then
+        ln -s "${COMMAND_PATHS[@]}" "${TARGET_DIR}/"
+    fi
+}
+
+# simulation_commands_on_path
+# Called when scenario-base.sh is sourced: puts the stand-ins of python and pip (bin/) on PATH of the merge and the
+# generation, where deploy/functions.sh installs requests and the checks of the configuration notify Slack when
+# SLACK_CHANNEL is set. The other stand-ins are put on PATH only by simulate_deploy.
+function simulation_commands_on_path() {
+    local COMMANDS_DIR="${BASE_PATH}/var/simulation-commands"
+
+    mkdir -p "${COMMANDS_DIR}"
+    ln -sfn "${DEPLOY_SIMULATION_PATH}/bin/python" "${COMMANDS_DIR}/python"
+    ln -sfn "${DEPLOY_SIMULATION_PATH}/bin/pip" "${COMMANDS_DIR}/pip"
+    export PATH="${COMMANDS_DIR}:${PATH}"
+}
+
+# simulation_prepare_commands
+# Called by run_merge and run_generate before deploy/functions.sh is sourced (a generate function of a scenario's own
+# calls it too when it needs one of the variables): gives DEPLOY_SIMULATION_FAIL to the stand-ins of python and pip, and
+# with DEPLOY_SIMULATION_WITHOUT_PYTHON=1 takes python and pip off PATH, the stand-ins and those of the image.
+function simulation_prepare_commands() {
+    local FAIL_PATTERNS
+    local -a PATH_DIRS=()
+
+    # An array cannot be exported, the stand-ins get the patterns separated by line breaks (simulate_deploy reads both)
+    FAIL_PATTERNS="$(printf '%s\n' "${DEPLOY_SIMULATION_FAIL[@]}")"
+    unset DEPLOY_SIMULATION_FAIL
+    export DEPLOY_SIMULATION_FAIL="${FAIL_PATTERNS}"
+
+    if [ "${DEPLOY_SIMULATION_WITHOUT_PYTHON:-0}" = "1" ]; then
+        IFS=":" read -r -a PATH_DIRS <<< "${PATH}"
+        rm -rf "${BASE_PATH}/var/simulation-path"
+        simulation_link_commands "${BASE_PATH}/var/simulation-path" "${PATH_DIRS[@]}"
+        export PATH="${BASE_PATH}/var/simulation-path"
+    fi
+}
 
 # simulate_deploy
 # Called at the end of the generation of a scenario, in its shell, so the deployment sees the
@@ -63,7 +129,12 @@ function simulate_deploy() {
             EXISTING_PROBES="$(printf '%s\n' "${DEPLOY_SIMULATION_EXISTING_PROBES[@]}")"
             unset DEPLOY_SIMULATION_FAIL DEPLOY_SIMULATION_EXISTING_RESOURCES DEPLOY_SIMULATION_EXISTING_PROBES
 
-            export PATH="${DEPLOY_SIMULATION_PATH}/bin:${PATH}"
+            if [ "${DEPLOY_SIMULATION_WITHOUT_PYTHON:-0}" = "1" ]; then
+                simulation_link_commands "${SIMULATION_DIR}/bin" "${DEPLOY_SIMULATION_PATH}/bin"
+                export PATH="${SIMULATION_DIR}/bin:${PATH}"
+            else
+                export PATH="${DEPLOY_SIMULATION_PATH}/bin:${PATH}"
+            fi
             export DEPLOY_SIMULATION_DIR="${SIMULATION_DIR}"
             export DEPLOY_SIMULATION_LOG="${SIMULATION_DIR}/deploy.log"
             export DEPLOY_SIMULATION_BASE_PATH="${BASE_PATH}"

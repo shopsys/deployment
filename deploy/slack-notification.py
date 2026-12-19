@@ -1,9 +1,20 @@
-import requests
 from enum import Enum
 import os
 import subprocess
 import re
 import sys
+from typing import List, Optional
+
+# A missing module is reported by the main block, the deployment goes on without the notification
+try:
+    import requests
+except ImportError:
+    requests = None
+
+
+# The deployment never stops because of a notification (see docs/guides/slack-notifications.md): every failure is printed
+# as one line and the script exits with 0. The requests carry SLACK_TOKEN and API_TOKEN in their headers, so only the error
+# of Slack and the type of an exception of requests are printed, never the request itself.
 
 
 class Type(Enum):
@@ -48,14 +59,44 @@ def parse_change(change: str) -> str:
     return change
 
 
-def get_deployed_commit_hash() -> str:
-    api_url = f"{os.environ.get('CI_API_V4_URL')}/projects/{os.environ.get('CI_PROJECT_ID')}"
+def changes_left_out(reason: str) -> None:
+    print(f"The list of changes is left out of the Slack message: {reason}")
+    return None
+
+
+def get_deployed_commit_hash() -> Optional[str]:
+    """The commit of the last successful deployment of the environment production, None (with a line saying why) when
+    the GitLab API does not tell it."""
+    api_v4_url = os.environ.get('CI_API_V4_URL')
+    project_id = os.environ.get('CI_PROJECT_ID')
+
+    if not api_v4_url or not project_id:
+        return changes_left_out('CI_API_V4_URL or CI_PROJECT_ID is not set')
+
+    api_url = f"{api_v4_url}/projects/{project_id}"
     api_token = os.environ.get('API_TOKEN')
 
-    response = requests.get(f"{api_url}/deployments?environment=production&status=success&sort=desc",
-                            headers={'PRIVATE-TOKEN': api_token}, timeout=10).json()
+    try:
+        response = requests.get(f"{api_url}/deployments?environment=production&status=success&sort=desc",
+                                headers={'PRIVATE-TOKEN': api_token}, timeout=10)
+    except requests.RequestException as e:
+        return changes_left_out(f"the request to the GitLab API failed ({type(e).__name__})")
 
-    return response[0]['sha']
+    if not 200 <= response.status_code < 300:
+        return changes_left_out(f"the GitLab API answered with the HTTP status {response.status_code}")
+
+    try:
+        deployments = response.json()
+    except ValueError:
+        return changes_left_out('the GitLab API did not answer with JSON')
+
+    if not isinstance(deployments, list):
+        return changes_left_out('the GitLab API did not answer with a list of deployments')
+
+    if len(deployments) == 0 or not isinstance(deployments[0], dict) or not deployments[0].get('sha'):
+        return changes_left_out('the GitLab API returned no successful deployment of the environment production')
+
+    return deployments[0]['sha']
 
 
 def start_deploy() -> None:
@@ -66,8 +107,18 @@ def start_deploy() -> None:
     if os.environ.get('SLACK_DISABLE_CHANGES') is not None:
         return
 
+    # The changes are a reply in the thread of the start message
+    if message_id is None:
+        changes_left_out('there is no start message to reply to')
+        return
+
+    deployed_commit_hash = get_deployed_commit_hash()
+
+    if deployed_commit_hash is None:
+        return
+
     text = 'There are deploying changes:\n' + ''.join(
-        get_deploy_changes(get_deployed_commit_hash(), os.environ.get('CI_COMMIT_SHA')))
+        get_deploy_changes(deployed_commit_hash, os.environ.get('CI_COMMIT_SHA')))
     call_slack(text, message_id, unfurl_links=True)
 
 
@@ -81,7 +132,8 @@ def end_deploy(end_type: Type) -> None:
         call_slack(text)
 
 
-def call_slack(text: str, message_id: str = None, unfurl_links: bool = False) -> str:
+def call_slack(text: str, message_id: str = None, unfurl_links: bool = False) -> Optional[str]:
+    """Posts the message, returns its ts, None when it was not posted or Slack did not tell its ts."""
     url = 'https://slack.com/api/chat.postMessage'
 
     data = {
@@ -94,35 +146,72 @@ def call_slack(text: str, message_id: str = None, unfurl_links: bool = False) ->
     if message_id:
         data['thread_ts'] = message_id
 
-    r = requests.post(url, json=data, headers={'content-type': 'application/json; charset=utf-8',
-                                               'Authorization': f"Bearer {os.environ.get('SLACK_TOKEN')}"}, timeout=10)
-    response = r.json()
+    try:
+        r = requests.post(url, json=data, headers={'content-type': 'application/json; charset=utf-8',
+                                                   'Authorization': f"Bearer {os.environ.get('SLACK_TOKEN')}"}, timeout=10)
+    except requests.RequestException as e:
+        print(f"Error: the request to Slack failed ({type(e).__name__})")
+        return None
 
-    if not response['ok']:
-        print('Error: ' + response['error'])
+    try:
+        response = r.json()
+    except ValueError:
+        print(f"Error: Slack answered with the HTTP status {r.status_code} and not with JSON")
+        return None
 
-    return response['ts']
+    if not isinstance(response, dict):
+        print(f"Error: Slack answered with the HTTP status {r.status_code} and not with a JSON object")
+        return None
+
+    if not response.get('ok'):
+        print('Error: ' + str(response.get('error', 'Slack did not accept the message')))
+        return None
+
+    return response.get('ts') or None
 
 
-if __name__ == '__main__':
+def redact(text: str) -> str:
+    """The text on one line, without the values of the tokens."""
+    for name in ('SLACK_TOKEN', 'API_TOKEN'):
+        value = os.environ.get(name)
+        if value:
+            text = text.replace(value, '***')
+
+    return ' '.join(text.split())
+
+
+def main(arguments: List[str]) -> None:
     if os.environ.get('SLACK_TOKEN') is None or os.environ.get('SLACK_CHANNEL') is None:
         print('Error: Missing env variables SLACK_TOKEN or SLACK_CHANNEL')
-        sys.exit(0)
+        return
 
-    if len(sys.argv) > 1:
-        arg = sys.argv[1]
+    if len(arguments) > 0:
+        arg = arguments[0]
     else:
         print('Error: Missing argument. You can choose one of: start, end, error')
-        sys.exit(0)
+        return
+
+    if requests is None:
+        print('Error: The Python module requests is not installed (pip install requests)')
+        return
 
     if arg == 'start':
         start_deploy()
-        sys.exit(0)
+        return
 
     if arg == 'end':
         end_deploy(Type.SUCCESS)
-        sys.exit(0)
+        return
 
     if arg == 'error':
         end_deploy(Type.ERROR)
-        sys.exit(0)
+        return
+
+
+if __name__ == '__main__':
+    try:
+        main(sys.argv[1:])
+    except Exception as e:
+        print(redact(f"Error: The Slack notification failed: {type(e).__name__}: {e}"))
+
+    sys.exit(0)

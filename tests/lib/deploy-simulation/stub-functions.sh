@@ -78,3 +78,14 @@ function simulation_applied() {
 
     [ -f "${DEPLOY_SIMULATION_DIR}/applied-resources" ] && grep -qxF "${1}" "${DEPLOY_SIMULATION_DIR}/applied-resources"
 }
+
+# simulation_note <line>
+# Records the line in the log of the simulated deployment, or prints it when there is none: python and pip run also in the
+# merge and the generation (see simulation_commands_on_path in simulate-deploy.sh), whose output is compared as output.log
+function simulation_note() {
+    if [ -n "${DEPLOY_SIMULATION_LOG:-}" ]; then
+        simulation_record "${1}"
+    else
+        simulation_sanitize "${1}"
+    fi
+}

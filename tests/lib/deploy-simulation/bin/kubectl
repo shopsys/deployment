@@ -11,7 +11,7 @@
 # A command matching a pattern of DEPLOY_SIMULATION_FAIL fails. A failing wait for the completion
 # of the migration job means the job failed.
 
-source "$(dirname "${BASH_SOURCE[0]}")/../stub-functions.sh"
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../stub-functions.sh"
 
 COMMAND="kubectl $*"
 MANIFESTS_FILE=""

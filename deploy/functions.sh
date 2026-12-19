@@ -53,10 +53,24 @@ function urlEncode() {
     printf '%s\n' "${encoded//+/%20}"
 }
 
+# slack_notification <type>
+# Posts a message about the deployment to Slack when SLACK_CHANNEL is set (see docs/guides/slack-notifications.md). A
+# notification never stops the deployment nor changes its exit status: whatever fails (the script, a request, a missing
+# python), a warning is printed and the deployment goes on. python is called as a command, so that a function of that
+# name defined by deploy-project.sh (a wrapper of python3, for example) is used; a missing python is found by type before
+# the call, so that bash does not report it with a line number of this file.
 function slack_notification() {
-    if [ -n "${SLACK_CHANNEL}" ]; then
-        python ${DEPLOY_TARGET_PATH}/slack-notification.py "$1"
+    if [ -z "${SLACK_CHANNEL}" ]; then
+        return 0
     fi
+
+    if ! type python > /dev/null 2>&1; then
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] python is not available, the Slack notification was not sent"
+    elif ! python "${DEPLOY_TARGET_PATH}/slack-notification.py" "$@"; then
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] Slack notification failed, the result of the deployment is not affected"
+    fi
+
+    return 0
 }
 
 function runCommand() {
@@ -1070,7 +1084,12 @@ function report_leftover_resources() {
     fi
 }
 
-# Install package for slack notification
+# Install the package of the Slack notifications, without it the notifications are not sent and the deployment goes on
+# (see slack_notification, pip is called as a command and checked by type before the call for the same reasons)
 if [ -n "${SLACK_CHANNEL}" ]; then
-    pip install requests
+    if ! type pip > /dev/null 2>&1; then
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] pip is not available, requests for the Slack notifications was not installed"
+    elif ! pip install requests; then
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] pip install requests for the Slack notifications failed, the result of the deployment is not affected"
+    fi
 fi
