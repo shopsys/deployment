@@ -1,0 +1,1 @@
+Slack notification of a deployment stopped by a patch that kustomize cannot apply, without the values kustomize quotes

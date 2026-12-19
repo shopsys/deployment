@@ -19,14 +19,12 @@ fi
 
 # Any other value (1, True, ...) would silently disable the autoscaling and delete the deployed autoscalers
 if [ "${ENABLE_CONSUMER_AUTOSCALING}" != true ] && [ "${ENABLE_CONSUMER_AUTOSCALING}" != false ]; then
-    echo -e "[${RED}ERROR${NO_COLOR}] ENABLE_CONSUMER_AUTOSCALING must be true or false, got '${ENABLE_CONSUMER_AUTOSCALING}'"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}] ENABLE_CONSUMER_AUTOSCALING must be true or false, got '${ENABLE_CONSUMER_AUTOSCALING}'"
 fi
 
 # environment-variables.sh unsets the array after injecting it
 if ! declare -p ENVIRONMENT_VARIABLES > /dev/null 2>&1; then
-    echo -e "[${RED}ERROR${NO_COLOR}] consumers.sh must be sourced before environment-variables.sh in deploy-project.sh"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}] consumers.sh must be sourced before environment-variables.sh in deploy-project.sh"
 fi
 
 # Anchors, aliases and merge keys (<<) are resolved first, the rules below would not see through them.
@@ -39,14 +37,12 @@ fi
 
 # The assignment of a failing command would stop the deployment without a message (errexit)
 if ! CONSUMERS_YAML=$(yq "${CONSUMERS_YQ_FLAGS[@]}" e 'explode(.)' "${CONSUMERS_YAML_PATH}" 2> /dev/null); then
-    echo -e "[${RED}ERROR${NO_COLOR}] deploy/consumers.yaml cannot be read:"
-    yq "${CONSUMERS_YQ_FLAGS[@]}" e 'explode(.)' "${CONSUMERS_YAML_PATH}" 2>&1 > /dev/null || true
-    exit 1
+    CONSUMERS_YAML_ERROR=$(yq "${CONSUMERS_YQ_FLAGS[@]}" e 'explode(.)' "${CONSUMERS_YAML_PATH}" 2>&1 > /dev/null) || true
+    configuration_error "[${RED}ERROR${NO_COLOR}] deploy/consumers.yaml cannot be read:" ${CONSUMERS_YAML_ERROR:+"${CONSUMERS_YAML_ERROR}"}
 fi
 
 if [ "$(yq e '(.consumers | tag) == "!!seq" and (.consumers | length) > 0 and ([.consumers[] | tag == "!!map"] | all)' - <<< "${CONSUMERS_YAML}")" != true ]; then
-    echo -e "[${RED}ERROR${NO_COLOR}] deploy/consumers.yaml must declare a non-empty list of consumers (each with name, transports, replicas) under the consumers key"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}] deploy/consumers.yaml must declare a non-empty list of consumers (each with name, transports, replicas) under the consumers key"
 fi
 
 # The deployment consumer-<name> labels its pods app=consumer-<name>, a label value of at most 63 characters.
@@ -54,9 +50,7 @@ fi
 INVALID_CONSUMER_NAMES=$(yq e '.consumers[] | (.name // "") | select(tostring | test("^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$") | not) | "Consumer name must match ^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$ (lowercase, starting and ending with a letter or digit, at most 54 characters), got '"'"'" + tostring + "'"'"'"' - <<< "${CONSUMERS_YAML}")
 
 if [ -n "${INVALID_CONSUMER_NAMES}" ]; then
-    echo -e "[${RED}ERROR${NO_COLOR}]"
-    echo "${INVALID_CONSUMER_NAMES}"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}]" "${INVALID_CONSUMER_NAMES}"
 fi
 
 # Consumers of DEFAULT_CONSUMERS (the merge phase, another process) and of orchestration/kubernetes/deployments are known only
@@ -65,18 +59,14 @@ EXISTING_CONSUMER_NAMES=$(compgen -G "${CONFIGURATION_TARGET_PATH}/deployments/c
 DUPLICATE_CONSUMER_NAMES=$( (yq e '.consumers[].name' - <<< "${CONSUMERS_YAML}"; echo "${EXISTING_CONSUMER_NAMES}") | sed '/^$/d' | sort | uniq -d)
 
 if [ -n "${DUPLICATE_CONSUMER_NAMES}" ]; then
-    echo -e "[${RED}ERROR${NO_COLOR}] Consumer names must be unique across deploy/consumers.yaml, DEFAULT_CONSUMERS and orchestration/kubernetes/deployments, declared more than once:"
-    echo "${DUPLICATE_CONSUMER_NAMES}"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}] Consumer names must be unique across deploy/consumers.yaml, DEFAULT_CONSUMERS and orchestration/kubernetes/deployments, declared more than once:" "${DUPLICATE_CONSUMER_NAMES}"
 fi
 
 # Queue names become label selector values of the HPA metric, hence the Kubernetes label value rules
 INVALID_NAMES=$(yq e '.consumers[] | (.name // "") as $consumer | ((.transports // []), (select((.autoscaling | tag) == "!!map") | .autoscaling.queues // [])) | select(tag == "!!seq") | .[] | select(tag != "!!str" or (test("^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$") | not)) | "Consumer '"'"'" + $consumer + "'"'"': transport or queue name must be a string (quote a number or a boolean) matching ^[A-Za-z0-9]([A-Za-z0-9_.-]{0,61}[A-Za-z0-9])?$, got '"'"'" + tostring + "'"'"'"' - <<< "${CONSUMERS_YAML}")
 
 if [ -n "${INVALID_NAMES}" ]; then
-    echo -e "[${RED}ERROR${NO_COLOR}]"
-    echo "${INVALID_NAMES}"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}]" "${INVALID_NAMES}"
 fi
 
 # Every consumer is validated regardless of ENABLE_CONSUMER_AUTOSCALING, so that a broken declaration fails on every environment.
@@ -108,14 +98,11 @@ CONSUMER_KEYS_RULES=$(cat <<'YQ'
 YQ
 )
 if ! INVALID_FIELDS=$(yq e "${CONSUMER_KEYS_RULES}" - <<< "${CONSUMERS_YAML}" && yq e "${CONSUMER_RULES}" - <<< "${CONSUMERS_YAML}"); then
-    echo -e "[${RED}ERROR${NO_COLOR}] deploy/consumers.yaml cannot be validated"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}] deploy/consumers.yaml cannot be validated"
 fi
 
 if [ -n "${INVALID_FIELDS}" ]; then
-    echo -e "[${RED}ERROR${NO_COLOR}]"
-    echo "${INVALID_FIELDS}"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}]" "${INVALID_FIELDS}"
 fi
 
 CONSUMERS_LINES=$(yq e '.consumers[] | [(has("autoscaling") | tostring), .name, (.transports | join(" ")), .replicas, (.autoscaling.minReplicas // ""), (.autoscaling.maxReplicas // ""), (.autoscaling.threshold // ""), ((.autoscaling.queues // .transports) | join(" "))] | join(";")' - <<< "${CONSUMERS_YAML}")

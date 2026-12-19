@@ -87,12 +87,14 @@ function check_case() {
 
 SLACK_POST="POST https://slack.com/api/chat.postMessage"
 GITLAB_GET="GET https://gitlab.example.com/api/v4/projects/42/deployments?environment=production&status=success&sort=desc"
-START_POST="${SLACK_POST} - :in_progress: Deployment to production started."
+JOB_LINK="<https://gitlab.example.com/myproject/-/jobs/1|View deployment pipeline>"
+START_POST="${SLACK_POST} - :in_progress: Deployment to production started.\n :gitlab: ${JOB_LINK}"
+STOP_POST="${SLACK_POST} - :warning: Deployment stopped by a check of the configuration, nothing was changed on the cluster.\n Reason:"
 LEFT_OUT="The list of changes is left out of the Slack message:"
 
 check_case "start with the list of changes" \
     "" \
-    "${START_POST}"$'\n'"${GITLAB_GET}"$'\n'"${SLACK_POST} 1234567890.000100 There are deploying changes:" \
+    "${START_POST}"$'\n'"${GITLAB_GET}"$'\n'"${SLACK_POST} 1234567890.000100 There are deploying changes:\n• [ABC-1] second change\n" \
     -- start
 
 check_case "start without the list of changes (SLACK_DISABLE_CHANGES)" \
@@ -152,8 +154,28 @@ check_case "end refused by Slack (ok: false)" \
 
 check_case "error failing with an exception the script does not expect" \
     "Error: The Slack notification failed: RuntimeError: Unexpected failure with the headers {'content-type': 'application/json; charset=utf-8', 'Authorization': 'Bearer ***'}" \
-    "${SLACK_POST} - :x: Deployment ended with error." \
+    "${SLACK_POST} - :x: Deployment ended with error.\n <https://www.example.com|Check your page> and ${JOB_LINK} <!here>" \
     STAND_IN_SLACK=runtime-error -- error
+
+check_case "configuration-error with its reason" \
+    "" \
+    "${STOP_POST} TTFB_PROBES_ENABLED has to be 1 (the component is deployed) or 0 (it is not), \"false\" given\n :gitlab: ${JOB_LINK}" \
+    -- configuration-error 'TTFB_PROBES_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "false" given'
+
+check_case "configuration-error with a reason Slack would read as markup" \
+    "" \
+    "${STOP_POST} -n 'quoted' \$HOME &amp;lt;!here&amp;gt; &lt;!here&gt; a &amp; b\n :gitlab: ${JOB_LINK}" \
+    -- configuration-error "-n 'quoted' \$HOME &lt;!here&gt; <!here> a & b"
+
+check_case "configuration-error with a reason quoting a token" \
+    "" \
+    "${STOP_POST} the token *** is refused\n :gitlab: ${JOB_LINK}" \
+    -- configuration-error "the token ${SLACK_TOKEN_VALUE} is refused"
+
+check_case "configuration-error without a reason" \
+    "" \
+    "${STOP_POST} not given\n :gitlab: ${JOB_LINK}" \
+    -- configuration-error
 
 check_case "without SLACK_TOKEN" \
     "Error: Missing env variables SLACK_TOKEN or SLACK_CHANNEL" \

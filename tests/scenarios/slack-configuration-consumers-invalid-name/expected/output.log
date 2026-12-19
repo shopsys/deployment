@@ -1,0 +1,9 @@
+pip install requests
+pip install requests
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare Consumers [ERROR]
+Consumer name must match ^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$ (lowercase, starting and ending with a letter or digit, at most 54 characters), got 'it's;$HOME'
+Consumer name must match ^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$ (lowercase, starting and ending with a letter or digit, at most 54 characters), got 'Uppercase'
+python slack-notification.py configuration-error 'Consumer name must match ^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$ (lowercase, starting and ending with a letter or digit, at most 54 characters), got '\''it'\''s;$HOME'\'''
+exit status of deploy-project.sh: 1

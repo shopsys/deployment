@@ -13,8 +13,7 @@ for EXTRA_CONTAINERS_ARRAY in ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS STOREFRONT_
     declare -n EXTRA_CONTAINERS="${EXTRA_CONTAINERS_ARRAY}"
 
     if [ "${#EXTRA_CONTAINERS[@]}" -gt 0 ]; then
-        echo -e "[${RED}ERROR${NO_COLOR}] ${EXTRA_CONTAINERS_ARRAY} was not processed, define it before deploy/parts/environment-variables.sh of the package is loaded"
-        exit 1
+        configuration_error "[${RED}ERROR${NO_COLOR}] ${EXTRA_CONTAINERS_ARRAY} was not processed, define it before deploy/parts/environment-variables.sh of the package is loaded"
     fi
 
     unset -n EXTRA_CONTAINERS
@@ -49,8 +48,7 @@ fi
 VARS+=(ADMIN_URL)
 
 if [[ $PROJECT_NAME != *"-"* ]]; then
-    echo -e "[${RED}ERROR${NO_COLOR}] PROJECT_NAME must contain a dash to separate project and environment"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}] PROJECT_NAME must contain a dash to separate project and environment"
 fi
 
 projectNameSplit=(${PROJECT_NAME//-/ })

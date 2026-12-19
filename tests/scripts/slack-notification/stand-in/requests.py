@@ -3,7 +3,7 @@
 STAND_IN_SLACK sets the answer of Slack: ok, not-ok, no-ts, not-json, exception (a requests exception), runtime-error
 (an exception the script does not expect). STAND_IN_GITLAB sets the answer of the GitLab API: ok, 401-object, empty-list,
 exception. The exceptions quote the headers of the request, as the tokens could get into a message. Every request is
-recorded in STAND_IN_RECORD: "<method> <url> <thread_ts or -> <first line of the text>".
+recorded in STAND_IN_RECORD: "GET <url>" or "POST <url> <thread_ts or -> <text, its line breaks written as \\n>".
 """
 import os
 
@@ -34,7 +34,7 @@ def record(line):
 
 
 def post(url, json=None, headers=None, timeout=None):
-    record(f"POST {url} {json.get('thread_ts', '-')} {json['text'].splitlines()[0]}")
+    record(f"POST {url} {json.get('thread_ts', '-')} " + json['text'].replace('\n', '\\n'))
     answer = os.environ.get('STAND_IN_SLACK', 'ok')
 
     if answer == 'exception':

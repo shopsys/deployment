@@ -1,0 +1,12 @@
+# env written as a map instead of a list: kustomize refuses the patch and quotes it, the password included
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+    name: webserver-php-fpm
+spec:
+    template:
+        spec:
+            containers:
+                -   name: php-fpm
+                    env:
+                        DATABASE_PASSWORD: "patched-database-password"

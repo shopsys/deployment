@@ -1,0 +1,1 @@
+Slack notification of a deployment stopped by the validation of the configuration because deploy/parts/consumers.sh was not sourced

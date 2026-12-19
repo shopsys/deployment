@@ -1,0 +1,2 @@
+python slack-notification.py configuration-error '3 errors, the first: The images of the kustomization migrate-application/continuous-deploy contain placeholders that were not replaced: {{TAG}}. Add the variables to VARS in deploy-project.sh.'
+exit status: 1

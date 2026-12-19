@@ -132,6 +132,15 @@ def end_deploy(end_type: Type) -> None:
         call_slack(text)
 
 
+def stop_deploy(reason: str) -> None:
+    """The deployment was stopped by a check of the configuration before it changed anything on the cluster."""
+    reason = redact(reason) or 'not given'
+    # Slack reads <, > and & as the start of a link, a mention or an entity
+    reason = reason.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+    text = f":warning: Deployment stopped by a check of the configuration, nothing was changed on the cluster.\n Reason: {reason}\n :gitlab: <{os.getenv('CI_JOB_URL', 'https://example.com')}|View deployment pipeline>"
+    call_slack(text)
+
+
 def call_slack(text: str, message_id: str = None, unfurl_links: bool = False) -> Optional[str]:
     """Posts the message, returns its ts, None when it was not posted or Slack did not tell its ts."""
     url = 'https://slack.com/api/chat.postMessage'
@@ -188,7 +197,7 @@ def main(arguments: List[str]) -> None:
     if len(arguments) > 0:
         arg = arguments[0]
     else:
-        print('Error: Missing argument. You can choose one of: start, end, error')
+        print('Error: Missing argument. You can choose one of: start, end, error, configuration-error')
         return
 
     if requests is None:
@@ -205,6 +214,10 @@ def main(arguments: List[str]) -> None:
 
     if arg == 'error':
         end_deploy(Type.ERROR)
+        return
+
+    if arg == 'configuration-error':
+        stop_deploy(arguments[1] if len(arguments) > 1 else '')
         return
 
 

@@ -1,0 +1,1 @@
+Slack notification of a deployment stopped by deploy/parts/consumers.sh on an invalid consumer name

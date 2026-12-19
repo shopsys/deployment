@@ -1,0 +1,1 @@
+A stop of the check of the consumer autoscalers against the cluster notifies Slack of an error
