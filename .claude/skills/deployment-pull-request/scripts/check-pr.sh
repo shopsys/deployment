@@ -144,7 +144,11 @@ while read -r HASH PARENTS; do
         problem "commit ${SHORT} \"${SUBJECT}\": message has an attribution (Co-Authored-By, Claude-Session or a Claude Code footer)"
     fi
 done < "${WORK}/commits"
-[ "${FIXUPS}" -gt 0 ] && note "commits: ${FIXUPS} fixup commits, folded only when a tidy history is asked for"
+if [ "${FIXUPS}" -eq 1 ]; then
+    note "commits: 1 fixup commit to fold before the merge"
+elif [ "${FIXUPS}" -gt 1 ]; then
+    note "commits: ${FIXUPS} fixup commits to fold before the merge"
+fi
 
 if [ "${TITLE_SET}" = 1 ]; then
     subject_problems "${TITLE}" > "${WORK}/subject"
@@ -154,6 +158,9 @@ if [ "${TITLE_SET}" = 1 ]; then
     case "${TITLE}" in
         'fixup! '*) problem "title \"${TITLE}\": is a fixup subject" ;;
     esac
+    if [ "${#TITLE}" -gt 60 ]; then
+        problem "title \"${TITLE}\": has ${#TITLE} characters, at most 60 (name the main change, the rest belongs to the description)"
+    fi
 fi
 
 # Changed files
@@ -185,6 +192,7 @@ if [ -f "${CHECK_DOCS}" ]; then
     bash "${CHECK_DOCS}" > "${WORK}/docs" 2>&1
     OTHER=0
     while IFS= read -r LINE; do
+        [ "${LINE}" = "No problems found" ] && continue
         FILE="${LINE%%:*}"
         if grep -Fxq -- "${FILE}" "${WORK}/changed"; then
             problem "${LINE}"
@@ -237,6 +245,70 @@ while read -r LINE LINK; do
             ;;
     esac
 done < "${WORK}/notes"
+
+# Upgrade notes the branch adds: a top-level bullet of UPGRADE.md whose first line, without its links, is not in
+# UPGRADE.md of the base (a repaired or renamed link of an old note does not make it an added note)
+
+git show "${BASE}:UPGRADE.md" 2> /dev/null | awk '/^- / { s = $0; gsub(/\[[^]]*\]\([^)]*\)/, "[]", s); print s }' > "${WORK}/old-bullets"
+git show "HEAD:UPGRADE.md" 2> /dev/null | awk -v old="${WORK}/old-bullets" '
+    function report(no, text) { print "UPGRADE.md:" no ": " text }
+    function check(   i, line, no, fence, diff, count, lang, text, low, w, k) {
+        if (!isnew) return
+        fence = 0; diff = 0; count = 0
+        for (i = 1; i <= n; i++) {
+            line = L[i]; no = first + i - 1
+            if (index(line, "\342\200\224") || index(line, "\342\200\223")) report(no, "a long dash")
+            if (line ~ /^ *```/) {
+                if (!fence) {
+                    fence = 1
+                    lang = line; sub(/^ *```/, "", lang)
+                    if (lang == "") report(no, "a code block without a language")
+                    diff = (lang == "diff")
+                    if (!diff) count++
+                } else {
+                    if (!diff) count++
+                    fence = 0; diff = 0
+                }
+                continue
+            }
+            if (fence) { if (!diff && line !~ /^[ \t]*$/) count++; continue }
+            if (line ~ /^[ \t]*$/) continue
+            count++
+            if (line ~ /^   +[-*] /) report(no, "a third nesting level")
+            text = line
+            sub(/^ *- /, "", text)
+            gsub(/`[^`]*`/, "", text)
+            gsub(/\]\([^)]*\)/, "]", text)
+            if (index(text, " - ")) report(no, "a dash")
+            low = " " tolower(text) " "
+            gsub(/[^a-z0-9_]/, " ", low)
+            gsub(/ +/, " ", low)
+            for (k = 1; k <= nwords; k++) {
+                w = words[k]
+                if (index(low, " " w " ")) report(no, "the word \"" w "\" is banned in a note")
+            }
+        }
+        if (count > 4) report(first, "the note has " count " lines outside diff blocks, the limit is 4")
+    }
+    BEGIN {
+        while ((getline l < old) > 0) known[l] = 1
+        # the filler words of deployment-docs and the history words of deployment-upgrade-notes
+        nwords = split("simply|just|easily|seamlessly|powerful|please|note that|now|new|no longer", words, "|")
+    }
+    /^- / || /^#/ {
+        check()
+        n = 0; isnew = 0
+        if ($0 ~ /^- /) {
+            s = $0; gsub(/\[[^]]*\]\([^)]*\)/, "[]", s)
+            isnew = !(s in known)
+            first = NR; n = 1; L[1] = $0
+        }
+        next
+    }
+    n > 0 { n++; L[n] = $0 }
+    END { check() }
+' > "${WORK}/note-problems"
+while IFS= read -r LINE; do problem "${LINE}"; done < "${WORK}/note-problems"
 
 # Description
 

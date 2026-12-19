@@ -5,16 +5,17 @@ description: >-
   commit subjects, the title, the description, the checks before opening, the link of the upgrade note, the CI check
   and the review threads. Use this skill whenever you open a pull request in this repository, write or rewrite a pull
   request title or description, prepare a branch for review (commits, tests, upgrade note) or answer or fix review
-  comments of a pull request here, even when the request only says "push it" or "open a PR".
+  comments of a pull request here, even when the request only says "push it" or "open a PR". The pages are written by
+  `deployment-docs`, the notes in UPGRADE.md by `deployment-upgrade-notes`.
 ---
 
 # Pull requests of shopsys/deployment
 
 The repository is public (`github.com/shopsys/deployment`), its default branch is `main` and only maintainers merge.
-A pull request is merged either squashed or by a merge commit (rebase merging is off).
-Both take the title of the pull request as the subject of the commit on `main` and GitHub appends ` (#<number>)`; a merge commit also brings the commits of the branch to `main` as they are.
+A pull request is merged either squashed or by a merge commit (rebase merging is off), and both have been used.
+A squash merge takes the title of the pull request as the subject of its commit on `main` and GitHub appends ` (#<number>)`; a merge commit brings the commits of the branch to `main` as they are, so every commit of the branch is written to land there.
 This file holds the rules, `templates/description.md` the skeleton of the description, `examples/description.md` a filled one and `scripts/check-pr.sh` checks the mechanical rules.
-Everything about the documentation is in the `deployment-docs` skill and everything about the notes in `UPGRADE.md` in the `deployment-upgrade-notes` skill; neither is repeated here.
+Everything about the pages (and the references to them in messages of `deploy/`) is in the `deployment-docs` skill and everything about the notes in `UPGRADE.md` in the `deployment-upgrade-notes` skill; neither is repeated here.
 
 ## What the skill may do
 
@@ -32,19 +33,27 @@ Everything about the documentation is in the `deployment-docs` skill and everyth
 
 ## Commits
 
-- Subject: the style of the title below. A body is optional, plain text, and says why when the subject cannot.
-- One logical change per commit. Before the first review a tidy history (code, tests, documentation) is welcome; after it the history is rewritten only when the user asks for it.
-- Each commit adds only the upgrade note of its own change.
+- Every commit of the branch is fit to land on `main` as it is: the subject in the style of the title below, one logical change, no `WIP`. A body is optional, plain text, and says why when the subject cannot.
+- Before opening, a tidy history (code, tests, pages) is welcome. While a review runs the history is not rewritten.
+- The upgrade note of a change belongs to the commit of that change, see `deployment-upgrade-notes`.
 - A fix found by a review that belongs to one commit of the branch is `git commit --fixup=<that commit>`. A fix that belongs to no commit of the branch, or to several, is its own commit with a normal subject.
-- Fixup commits stay while the review runs. `git rebase --autosquash origin/main` and a force push happen only when a tidy history is asked for. A merge commit would bring them to `main`, so the report says when an approved pull request still has fixup commits.
+- The fixups stay while the review runs, and every report says how many remain.
+- The review is over when every thread is fixed or answered and the user says the pull request is ready or asks for a tidy history. Then fold the fixups onto the base, force push, run the suite again and say so in the report:
+
+  ```bash
+  GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash "$(git merge-base HEAD origin/main)"
+  git push --force-with-lease origin <branch>
+  ```
+
 - No attribution: no `Co-Authored-By`, no `Claude-Session`, no "Generated with Claude Code", no session link, in commits or anywhere in the pull request.
 
 ## Title
 
 - One lowercase sentence in the imperative saying what changes for projects, no final full stop. Names keep their case (`TTFB`, `RabbitMQ`, `Prometheus`, variables and file names as written), without backticks.
 - No ticket prefix, no conventional-commit prefix (`feat:`), no ` (#<number>)`, no past tense.
-- Examples from `main`: `add TTFB monitoring of selected pages by Prometheus probes`, `fix adding consumers to the kustomizations with bash 5.1 and older`, `report why the check of a running website failed`, `allow setting the images of nginx, RabbitMQ and the Redis exporter`.
+- Examples from `main`: `add TTFB monitoring of selected pages by Prometheus probes`, `report why the check of a running website failed`, `refuse the requests bypassing Cloudflare`.
 - Not: `Added website check timeout`, `feat: website check timeout`, `Fix the website check.`
+- At most 60 characters. Name the one main change and leave the rest to the description: `move the documentation from the README into pages in docs`, not `move the documentation from the README into pages in docs and link them from the messages of the deployment`.
 
 ## Description
 
@@ -55,7 +64,7 @@ Sections that do not apply are deleted, never left empty.
 - **Below the rule** (`---`), one `<details>` block with the summary `Details for AI-assisted review`: design decisions and rejected alternatives, how the tests were run and their result, what is verified and what is not, conflicts with other open pull requests, places in the code that look wrong and are not changed here, what is deferred. Short too: facts, no story of how the work went.
 - Never in it: commit hashes (a rebase invalidates them), internal labels (task numbers, review rounds, names of agents or sessions), names of customers, customer projects or people, real hostnames, credentials, URLs with credentials. Log lines come from the test scenarios, which use `example.com`.
 - A place in the code that looks wrong and is not fixed goes into the details block, never into the documentation.
-- Language: English and the language rules of `deployment-docs` (plain sentences, no em or en dashes, no filler words). Code, variables and files in backticks. No `@login` unless that person is meant to be notified.
+- Language: English, by the language rules of `deployment-docs`. No `@login` unless that person is meant to be notified.
 - The description says what the branch contains now. After review fixes, update the parts whose facts changed.
 
 ## Before opening
@@ -68,8 +77,8 @@ Sections that do not apply are deleted, never left empty.
    ```
 
 3. Regenerate expected files with `--update` (see `tests/README.md`) only for an intended change of the output, then read `git diff -- tests/scenarios` line by line: every changed line has to follow from the change.
-4. A change of a feature, a variable, a check or a message has its pages updated by the `deployment-docs` skill, and `.claude/skills/deployment-docs/scripts/check-docs.sh` prints nothing about the changed files.
-5. `UPGRADE.md` gets a note only when a project has to do or may do something, written by the `deployment-upgrade-notes` skill. Until the pull request exists, its top-level bullet ends without the link.
+4. A change of a feature, a variable, a check or a message has its pages (and the references in `deploy/`) updated by the `deployment-docs` skill, and `.claude/skills/deployment-docs/scripts/check-docs.sh` prints nothing about the changed files.
+5. `UPGRADE.md` gets a note only when `deployment-upgrade-notes` says so, written by that skill. Until the pull request exists, its top-level bullet ends without the link.
 6. Look for overlapping open pull requests: `gh pr list --state open --json number,title,files`. Name the overlaps in the details block.
 7. Write the title and the description, then run `scripts/check-pr.sh --title "<title>" <description file>` and fix every problem it prints.
 
@@ -82,11 +91,11 @@ Sections that do not apply are deleted, never left empty.
    gh pr create --repo shopsys/deployment --base main --head <branch> --title "<title>" --body-file <description file>
    ```
 
-3. Add the link to each top-level note of `UPGRADE.md` this pull request adds, at the end of its bullet: `([#<number>](https://github.com/shopsys/deployment/pull/<number>))`.
-4. Commit the link: amend when the note is in the last commit, otherwise `git commit --fixup=<commit of the note>`. Before the first review the fixup may be folded by `git rebase --autosquash origin/main`.
-5. Push; after an amend or a rebase that is `git push --force-with-lease origin <branch>`. Run `scripts/check-pr.sh --pr <number>`.
+3. Add the link of this pull request to the end of each top-level note of `UPGRADE.md` the branch adds, in the form of `deployment-upgrade-notes`.
+4. Commit the link: amend when the note is in the last commit, otherwise `git commit --fixup=<commit of the note>`, folded as described under Commits.
+5. Push; after an amend that is `git push --force-with-lease origin <branch>`. Run `scripts/check-pr.sh --pr <number>`.
 6. Wait for the check `Test Kubernetes Manifests`: `gh pr checks <number> --watch`. When it fails, read `gh run view <run id> --log-failed` and name the failing scenarios.
-7. Report: the URL, the state of the check (a failure said plainly), what is not verified, and any force push with its branch.
+7. Report: the URL, the state of the check (a failure said plainly), what is not verified, how many fixup commits remain, and any force push with its branch.
 
 ## Review comments
 
@@ -100,9 +109,10 @@ Sections that do not apply are deleted, never left empty.
 3. Run the tests and `scripts/check-pr.sh` again, push, then reply in the thread with what changed or why nothing did: `gh api repos/shopsys/deployment/pulls/<number>/comments/<comment databaseId>/replies -f body='<reply>'`.
 4. Update the description where its facts changed: `gh pr edit <number> --body-file <description file>`.
 5. Resolve a thread on GitHub only when the user asks for it.
+6. Report how many fixup commits remain. When the review is over, fold them as described under Commits.
 
 ## The checker
 
 `scripts/check-pr.sh [--base <ref>] [--pr <number>] [--title "<title>"] [<description file>]`, run from anywhere in the repository, changes nothing and does not fetch.
-It checks the branch (not `main`), `git diff --check`, the commit subjects and their attribution trailers (`fixup! ` subjects are accepted), the links of the top-level notes the branch adds to `UPGRADE.md`, the output of `check-docs.sh` for the changed files, and the description: the rule, one details block with its summary, no template comments, no commit hashes, no attribution, no dashes, no URLs with credentials.
+It checks the branch (not `main`), `git diff --check`, the commit subjects and their attribution trailers (`fixup! ` subjects are accepted and counted in a note), the links of the top-level notes the branch adds to `UPGRADE.md`, the mechanical rules of those notes (no long dashes, no third nesting level, at most four lines outside `diff` blocks, a language on every fenced block, no banned words), the output of `check-docs.sh` for the changed files, and the title (the style of a subject, at most 60 characters) and the description: the rule, one details block with its summary, no template comments, no commit hashes, no attribution, no dashes, no URLs with credentials.
 Lines starting with `note:` need a look and do not fail it. Judgement is not checked: whether the text is true, short and public.

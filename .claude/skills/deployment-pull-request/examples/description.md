@@ -1,4 +1,4 @@
-Title: `allow setting the timeout of the website check at the end of the deployment`
+Title: `allow setting the timeout of the website check`
 
 The feature below is invented; the file shows the length and the tone of a description, not a real change.
 

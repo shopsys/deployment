@@ -105,13 +105,11 @@ orchestration/kubernetes/
 ```
 
 The deployment system will automatically use your custom manifests instead of the defaults. Strategic merge patches in `orchestration/kubernetes/patches/<kustomization>/` and additional manifests in `orchestration/kubernetes/resources/<kustomization>/` are added to the kustomizations without overriding them.
-## Documentation
 
-- `README.md` is the index; the pages live in `docs/getting-started`, `docs/guides` and `docs/reference`. Upgrade notes are in `UPGRADE.md`.
-- The documentation is written by the rules of the `deployment-docs` skill in `.claude/skills/deployment-docs/` (read it before editing any page; `scripts/check-docs.sh` checks the pages).
-- Messages printed by `deploy/` link the pages by URL (`https://github.com/shopsys/deployment/blob/HEAD/docs/guides/consumers.md`), comments in it refer to them by path, never to README sections.
-- A change of a feature, a variable, a check or a message is finished only with its pages updated.
+## Skills
 
-## Pull requests
+The project skills are in `.claude/skills/`; read the one that fits before you start.
 
-- Branches, commits, titles, descriptions, opening a pull request and answering its review follow the `deployment-pull-request` skill in `.claude/skills/deployment-pull-request/` (`scripts/check-pr.sh` checks the branch and the description before opening).
+- `deployment-docs`: `README.md` (the index), the pages in `docs/getting-started`, `docs/guides` and `docs/reference`, and the references to them from `deploy/`. Messages printed by `deploy/` link the pages by URL (`https://github.com/shopsys/deployment/blob/HEAD/docs/guides/consumers.md`), comments in it refer to them by path, never to README sections. A change of a feature, a variable, a check or a message is finished only with its pages updated. `scripts/check-docs.sh` checks the pages.
+- `deployment-upgrade-notes`: the notes in `UPGRADE.md`, whether a change needs one and what it holds.
+- `deployment-pull-request`: branches, commits, titles, descriptions, opening a pull request, its CI check and its review threads. `scripts/check-pr.sh` checks the branch, the upgrade notes and the description before opening.

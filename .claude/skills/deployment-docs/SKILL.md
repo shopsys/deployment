@@ -1,11 +1,12 @@
 ---
 name: deployment-docs
 description: >-
-  Rules, page templates and a checker for the documentation of the shopsys/deployment package: README.md (the index),
-  the pages in docs/ (getting started, guides, reference) and UPGRADE.md. Use this skill whenever you create or edit
-  README.md, anything under docs/ or UPGRADE.md, and whenever a change adds or changes a feature, a variable, a part in
-  deploy/parts/, a check, a message printed by the deployment or a resource it deletes, even when the request does not
-  mention documentation: such a change is finished only when its pages follow these rules.
+  Rules, page templates and a checker for the documentation of the shopsys/deployment package: README.md (the index)
+  and the pages in docs/ (getting started, guides, reference). Use this skill whenever you create or edit README.md or
+  anything under docs/, and whenever a change adds or changes a feature, a variable, a part in deploy/parts/, a check,
+  a message printed by the deployment or a resource it deletes, even when the request does not mention documentation:
+  such a change is finished only when its pages follow these rules. Upgrade notes in UPGRADE.md: see
+  `deployment-upgrade-notes`. Commits and pull requests: see `deployment-pull-request`.
 ---
 
 # Documentation of shopsys/deployment
@@ -158,34 +159,20 @@ The cluster needs:
 - Link to a page. Link to a section (`consumers.md#setup`) only for a fixed heading or a `###` task; the anchor is the heading in lowercase, punctuation removed, spaces as hyphens.
 - A message printed by `deploy/` links its page by full URL: `see https://github.com/shopsys/deployment/blob/HEAD/docs/guides/consumers.md`. The URL is the last thing on its line, with no punctuation after it (log viewers pull trailing punctuation into the link). A comment in `deploy/` refers to the page by path: `see docs/guides/consumers.md`. Never `README.md, section ...`.
 - Pages are never renamed or moved, because messages of released versions link to them. When it cannot be avoided, a short page stays at the old path and links to the new one.
-- `UPGRADE.md` links to pages as `docs/guides/<page>.md`.
 
 ## Truth
 
 - Check every statement against the code (`deploy/`, `kubernetes/`) or a test (`tests/scenarios/*/expected/`) before you write it. Copy names, defaults, limits and messages from there, never from memory or from older text. Keep the `file:line` you checked in your notes or in the collapsed part of the pull request description, never in the page.
 - Facts outside this repository (project-base files, Kubernetes, Prometheus Operator, ingress-nginx) are written only with a link to their source or when the maintainers confirmed them. What is not verified is not written.
-- The links of the messages lead to the documentation of the latest version, so a guide of a feature added after the documentation was introduced gets a row `**Since**` with the version (e.g. `5.9.0`) at the end of its at a glance table, and a variable, key or check added later to an existing feature ends its description with `Since 5.9.0.` The version is the one of the open section of `UPGRADE.md`. This is the only history allowed outside `UPGRADE.md`; existing rows and pages get nothing.
+- The links of the messages lead to the documentation of the latest version, so a guide of a feature added after the documentation was introduced gets a row `**Since**` with the version (e.g. `5.9.0`) at the end of its at a glance table, and a variable, key or check added later to an existing feature ends its description with `Since 5.9.0.` The version is the one of the open section of `UPGRADE.md`, see `deployment-upgrade-notes`. This is the only history allowed in the pages; existing rows and pages get nothing.
 - Links to project-base always go to the `shopsys/shopsys` repository on its default branch, `https://github.com/shopsys/shopsys/blob/HEAD/project-base/app/...`, never to a named branch, never to a commit hash and never to the `shopsys/project-base` mirror.
-- Describe what the code does now. No plans and no history (`new`, `now`, `no longer`) outside `UPGRADE.md`, except the `Since` version above, the page title "Resources that are no longer deployed" and quoted messages of the deployment.
+- Describe what the code does now. No plans and no history (`new`, `now`, `no longer`), except the `Since` version above, the page title "Resources that are no longer deployed" and quoted messages of the deployment.
 - When old text contradicts the code, the code wins. When the code looks wrong, say so in the pull request instead of documenting it.
 
 ## UPGRADE.md
 
-A new version gets `## Upgrade from v<old> to v<new>` above the previous one. Each item says what changed and what the project has to do:
-
-````markdown
-- <what changed, lowercase, no final full stop>, see [<Title>](docs/guides/<page>.md) ([#<number>](https://github.com/shopsys/deployment/pull/<number>))
-  - add <what> to `deploy-project.sh`:
-    ```diff
-    + <line>
-    ```
-  - <what the project can fill in to use it>
-  - <at most one practical warning that is easy to get burned by>
-````
-
-- Allowed besides: `if your project has its own copy of <file>, update it`.
-- Not in upgrade notes: permissions, limits to environments, optional variables and switches, safety checks and error states, `nothing changes for projects that ...`, bug fixes. They are in the documentation behind the link.
-- Every top-level item ends with the link to its pull request in the form above.
+The upgrade notes are written by the `deployment-upgrade-notes` skill: whether a change needs a note, its form, its links to the pages and the version sections.
+`check-docs.sh` only checks that the links of `UPGRADE.md` lead to existing pages and sections.
 
 ## When a feature changes
 
@@ -195,15 +182,16 @@ Touch every page that applies, in the same pull request:
 2. `docs/reference/variables.md`, `docs/reference/deployment-checks.md`, `docs/reference/leftover-resources.md`.
 3. `docs/getting-started/deploy-project.md` for a new part or order, `overview.md` for a new component or stage.
 4. `README.md`: the index line of a new page, `What is deployed` for a new component.
-5. `UPGRADE.md`: the item under the next version.
+5. `UPGRADE.md`: the note of the change, when a project has to or may do something (`deployment-upgrade-notes`).
 6. `CLAUDE.md` when the architecture changes (a part, a component, a kind of check).
 7. Messages in `deploy/`: the URL of the page. After changing a message, run `./tests/run-tests.sh --update` (see `tests/README.md`), review the diff of the expected files and update the copied log examples.
 
 ## Before you finish
 
-1. Run `.claude/skills/deployment-docs/scripts/check-docs.sh` from the repository root and fix every problem it prints. It looks at the files git tracks (or would track) in `docs/getting-started/`, `docs/guides/` and `docs/reference/`, `README.md`, `UPGRADE.md` and `deploy/`, and checks the breadcrumbs, the sections of guides, the at a glance rows, the `<details>` blocks, code fences, YAML lists, headings, callouts, table columns, sorting, the repeated rows against the reference, dashes, italics, links, project-base links and anchors, log lines against their source files, the `Since` row and the references in `deploy/` (printed ones by full URL of an existing page, comments by path).
+1. Run `.claude/skills/deployment-docs/scripts/check-docs.sh` from the repository root and fix every problem it prints. It looks at the files git tracks (or would track) in `docs/getting-started/`, `docs/guides/` and `docs/reference/`, `README.md`, the links of `UPGRADE.md` and `deploy/`, and checks the breadcrumbs, the sections of guides, the at a glance rows, the `<details>` blocks, code fences, YAML lists, headings, callouts, table columns, sorting, the repeated rows against the reference, dashes, italics, links, project-base links and anchors, log lines against their source files, the `Since` row and the references in `deploy/` (printed ones by full URL of an existing page, comments by path).
 2. Preview each changed page as GitHub renders it: every `<details>` collapses and the lists and code inside it render.
 3. Read each page with every block collapsed: it is complete and starts with what the feature does.
 4. Compare the rows of each guide with the reference rows: variables with the same first three cells and the first sentence of the description, checks and resources identical, only those of its own group.
 5. Compare the page with the rules a script cannot check: the at a glance values, the `Since` version of a new feature or variable, the lead-in under `## Setup`, `Cluster requirements` without anything every project needs, log examples only where a scenario shows the situation, no history words.
 6. Confirm each statement against the code or a test, and that no customer, person or real hostname is named.
+7. A change a project has to react to also gets its note (`deployment-upgrade-notes`), and a finished change goes into a pull request (`deployment-pull-request`).

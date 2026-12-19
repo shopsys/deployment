@@ -4,13 +4,14 @@ description: >-
   Rules for the upgrade notes in UPGRADE.md of the shopsys/deployment package: whether a change needs a note, what a
   note holds, how long it may be, how a breaking change is marked and how a new version section is opened. Use this
   skill whenever you add, shorten, review or reword a note in UPGRADE.md, decide whether a change needs one, or open a
-  new `## Upgrade from v<old> to v<new>` section, even when the request only says "add the upgrade note".
+  new `## Upgrade from v<old> to v<new>` section, even when the request only says "add the upgrade note". The pages a
+  note links: `deployment-docs`. The pull request link, commits and `scripts/check-pr.sh`: `deployment-pull-request`.
 ---
 
 # Upgrade notes of shopsys/deployment
 
 A note tells a project upgrading the package what to do, and links the page that explains the rest.
-The page rules (links, `diff` blocks, wording, vocabulary) are in the `deployment-docs` skill and are not repeated here.
+The rules of the pages a note links (`diff` blocks, wording, vocabulary, example values) are in the `deployment-docs` skill, the pull request link and the commits in the `deployment-pull-request` skill; neither is repeated here.
 `examples.md` holds before and after pairs.
 
 ## Does the change need a note?
@@ -34,7 +35,7 @@ A note exists only when a project has to do something or may want to do somethin
 - <what changed, lowercase, no final full stop>, see [<Title>](docs/guides/<page>.md) ([#<number>](https://github.com/shopsys/deployment/pull/<number>))
   - add <what> to `deploy-project.sh`:
     ```diff
-    +   <line>
+    + <line>
     ```
   - <what the project may fill in, one short example>
   - <at most one warning about something easy to get wrong>
@@ -44,7 +45,7 @@ A note exists only when a project has to do something or may want to do somethin
 - The first line says what changed in one clause and links the page by its path `docs/<group>/<page>.md`. The link text is the title of the page, or of a `###` task when the note is only about that task.
 - When the action is the whole note, the first line is the action, as in the note of #90: set `CONFIG_DIRECTORY` if your application keeps its configuration elsewhere than in `config/`.
 - Sub-bullets are imperative and addressed to the project: `add`, `set`, `remove`, `move`, `update`.
-- A `diff` block follows the rules of `deployment-docs` and shows the changed lines with their context.
+- A `diff` block follows the rules of `deployment-docs`.
 - The link of the pull request ends every top-level bullet. It is added when the pull request exists, see `deployment-pull-request`.
 
 ## What a note holds
@@ -64,10 +65,8 @@ Everything else is in the page behind the link: permissions of the deployment ac
 
 ## Language
 
-- Plain, imperative or present tense, one sentence per bullet, no final full stop.
-- No `simply`, `just`, `now`, `new`, `no longer`, `please`, no praise, no dashes (`-` as a dash, en or em dashes), no ticket numbers.
-- The vocabulary and the spelling of names are those of `deployment-docs`: package, project, part, deployment, deployment account, Storefront, RabbitMQ.
-- No names of customers, projects, people or real hostnames. Example values are those of `deployment-docs`.
+- Plain, imperative or present tense, one sentence per bullet, no final full stop, no praise, no ticket numbers.
+- The language rules of `deployment-docs` apply (dashes, filler words, vocabulary, names, example values). A note also has none of the history words `now`, `new` and `no longer`.
 
 ## Breaking changes
 
@@ -84,6 +83,6 @@ The pull request link stays at the end. Add no other bold text to a note.
 
 ## Before you finish
 
-1. Apply the test of the Length section to every sentence, and confirm each statement against the code and that every fact the note drops is on the page.
+1. Apply the test of the Length section to every sentence, and confirm that every statement is true and every fact the note drops is on the page.
 2. Run `.claude/skills/deployment-docs/scripts/check-docs.sh`: it checks the links of `UPGRADE.md` (that the pages and sections exist).
-3. By hand, since no script checks them: no dashes, no `now`, `new` or `simply`, no third level, the `diff` fence has a language, the bullet ends with the pull request link (`deployment-pull-request` checks it once the pull request exists).
+3. Run `.claude/skills/deployment-pull-request/scripts/check-pr.sh`: for the notes the branch adds it checks the dashes, the history and filler words, the third level, the four lines, the language of the fences and the link.
