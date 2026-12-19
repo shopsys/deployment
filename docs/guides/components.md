@@ -44,13 +44,13 @@ Nothing is deployed for a switched off component, and the deployment does not wa
 
 | Switch | Not deployed | Also |
 | --- | --- | --- |
-| `STOREFRONT_ENABLED=0` | the Storefront `Deployment`, `Service` and autoscaler | The deployment waits only for PHP-FPM and does not clean the cache of the Storefront. `STOREFRONT_ENVIRONMENT_VARIABLES`, `STOREFRONT_CPU_REQUEST`, `MIN_STOREFRONT_REPLICAS` and `MAX_STOREFRONT_REPLICAS` are not used. |
+| `STOREFRONT_ENABLED=0` | the Storefront `Deployment`, `Service` and autoscaler | The deployment waits only for PHP-FPM and does not clean the cache of the Storefront (`clean-redis-storefront`). `STOREFRONT_ENVIRONMENT_VARIABLES`, `STOREFRONT_CPU_REQUEST`, `MIN_STOREFRONT_REPLICAS` and `MAX_STOREFRONT_REPLICAS` are not used. |
 | `RABBITMQ_ENABLED=0` | the RabbitMQ `StatefulSet`, `Service` and the management `Ingress` | `deploy/parts/domain-rabbitmq-management.sh` does nothing. The consumers are deployed, their transports have to use another broker, e.g. `doctrine://default`. |
 | `GOTENBERG_ENABLED=0` | the Gotenberg `Deployment` and `Service` | Nothing. |
 
 What the project has to change:
 
-- **`orchestration/kubernetes/configmap/nginx.yaml`**: without the Storefront it must not proxy to `storefront:3000`, as the upstream `storefront-upstream` of the [`nginx.yaml` of project-base](https://github.com/shopsys/shopsys/blob/HEAD/project-base/app/orchestration/kubernetes/configmap/nginx.yaml) does. nginx does not start when it cannot resolve the host of an upstream, and it runs in the pod of PHP-FPM, so the new pods would never become ready. It may seem to work while the `storefront` service of an earlier deployment still exists, change it before you delete the Storefront that stayed behind.
+- **`orchestration/kubernetes/configmap/nginx.yaml`**: without the Storefront it must not proxy to `storefront:3000`, as the upstream `storefront-upstream` of the [`nginx.yaml` of project-base](https://github.com/shopsys/shopsys/blob/HEAD/project-base/app/orchestration/kubernetes/configmap/nginx.yaml) does. nginx does not start when it cannot resolve the host of an upstream, and it runs in the pod of PHP-FPM, so the new pods never become ready and the deployment fails after the migrations. It may seem to work while the `storefront` service of an earlier deployment still exists, change it before you delete the Storefront that stayed behind.
 - **`VARS` in `deploy-project.sh`**: every variable listed there has to be set, so remove the placeholders of a switched off component: `STOREFRONT_TAG` without the Storefront, `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` and `RABBITMQ_IP_WHITELIST` without RabbitMQ. The CI/CD variables are not needed either.
 - **`ENVIRONMENT_VARIABLES`**: a variable must not point at the host `rabbitmq` or `gotenberg` of a switched off component. The deployment warns about it, but it does not stop, the host may be provided otherwise.
 - **Overridden `kustomization.yaml` files**: the manifests of a switched off component are removed from them when they are listed under the paths of the package, e.g. `../../deployments/storefront.yaml`. A kustomization that deploys a resource of the component in another way stops the deployment.
@@ -59,7 +59,7 @@ What the project has to change:
 
 ### Publish the RabbitMQ management
 
-The management of RabbitMQ is published on `rabbitmq.<first domain>`, or on the hostname set in `RABBITMQ_DOMAIN_HOSTNAME`.
+The management of RabbitMQ is published on `rabbitmq.<value of DOMAIN_HOSTNAME_1>`, or on the hostname set in `RABBITMQ_DOMAIN_HOSTNAME`.
 You sign in with `RABBITMQ_DEFAULT_USER` and `RABBITMQ_DEFAULT_PASS`.
 
 1. Source the part before `deploy/parts/kubernetes-variables.sh` in `deploy-project.sh`:
@@ -70,8 +70,8 @@ You sign in with `RABBITMQ_DEFAULT_USER` and `RABBITMQ_DEFAULT_PASS`.
          source "${DEPLOY_TARGET_PATH}/parts/consumers.sh"
    ```
 
-2. Set `RABBITMQ_DOMAIN_HOSTNAME` to publish the management on another hostname than `rabbitmq.<first domain>`, e.g. `rabbitmq.example.com`.
-3. Set `RABBITMQ_IP_WHITELIST` to restrict the access to addresses or ranges, separated by commas, e.g. `192.0.2.10,198.51.100.0/24`. Without it every address can reach the management.
+2. Set `RABBITMQ_DOMAIN_HOSTNAME` to publish the management on another hostname than `rabbitmq.<value of DOMAIN_HOSTNAME_1>`, e.g. `rabbitmq.example.com`. Set it when the value of `DOMAIN_HOSTNAME_1` contains a path, the hostname is built from the whole value.
+3. Set the CI/CD variable `RABBITMQ_IP_WHITELIST` to restrict the access to addresses or ranges, separated by commas, e.g. `192.0.2.10,198.51.100.0/24`. It is listed in `VARS` of project-base, so an empty value stops the deployment: to let every address reach the management, remove `RABBITMQ_IP_WHITELIST` from `VARS` instead.
 
 ### Set the versions of the images
 
@@ -106,7 +106,7 @@ The variables have no effect on a manifest the project overrides with the image 
 | `RABBITMQ_DEFAULT_USER` | Required | CI/CD variable | The user of RabbitMQ and its management, written to the `{{RABBITMQ_DEFAULT_USER}}` placeholder when it is listed in `VARS`. |
 | `RABBITMQ_DOMAIN_HOSTNAME` | `rabbitmq.${DOMAIN_HOSTNAME_1}` | Either | The hostname `deploy/parts/domain-rabbitmq-management.sh` publishes the RabbitMQ management on. |
 | `RABBITMQ_ENABLED` | `1` | Either | `0` switches RabbitMQ off, it is not deployed and its management is not published. |
-| `RABBITMQ_IP_WHITELIST` | Not set | CI/CD variable | Comma-separated addresses or ranges allowed to reach the RabbitMQ management. |
+| `RABBITMQ_IP_WHITELIST` | Required | CI/CD variable | Comma-separated addresses or ranges allowed to reach the RabbitMQ management. |
 | `RABBITMQ_VERSION` | `rabbitmq:4.1-management-alpine` | Either | The image of RabbitMQ, repository and tag. |
 | `REDIS_EXPORTER_VERSION` | `oliver006/redis_exporter` | Either | The image of the Redis exporter in the Redis pod, repository and tag. |
 | `REDIS_VERSION` | `redis:7.4-alpine` | Either | The image of Redis, repository and tag. |
@@ -130,6 +130,7 @@ A switch that is not `1` or `0` stops the deployment while the parts prepare the
 | A component switch is not `1` or `0` | Preparation | Stops | `<COMPONENT>_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "<value>" given` |
 | A patch patches only resources that are not deployed | Preparation | Skips the patch | `orchestration/kubernetes/patches/<directory>/<file> is not applied, it patches resources that are not deployed: <resources>` |
 | A patch patches resources that are not deployed together with other resources | Preparation | Stops | `orchestration/kubernetes/patches/<directory>/<file> patches resources that are not deployed (<resources>) together with other resources, it can be applied only as a whole.` |
+| RabbitMQ is switched off | Preparation | Skips the part | `Prepare RabbitMQ management domain` |
 | The RabbitMQ management has no hostname | Preparation | Skips the management `Ingress` | `The RabbitMQ management is not published, its Ingress has no hostname: source deploy/parts/domain-rabbitmq-management.sh before deploy/parts/kubernetes-variables.sh to publish it` |
 | `USING_STOREFRONT` is set | Preparation | Warns | `USING_STOREFRONT is not used anymore, remove it (STOREFRONT_ENABLED=0 switches the Storefront off).` |
 | `USING_STOREFRONT=false` is set while the Storefront is switched on | Preparation | Warns | `USING_STOREFRONT is not used anymore, the Storefront is deployed.` |

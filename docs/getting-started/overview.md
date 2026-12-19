@@ -21,22 +21,22 @@ The components that can be switched off are described in [Configure the componen
 | Consumers | `Deployment` `consumer-<name>` for every consumer, and a `HorizontalPodAutoscaler` `consumer-<name>` for every autoscaled one | No |
 | Migration job | `Job` `migrate-application`, applied together with Redis, RabbitMQ, Gotenberg and the consumers | No |
 | Autoscalers | `HorizontalPodAutoscaler` `webserver-php-fpm` and `storefront`, only with `ENABLE_AUTOSCALING=true` | No |
-| TTFB probes | `Probe` `ttfb-<type>` for every page you list, only in the environment `prod` | No |
+| TTFB probes | `Probe` `ttfb-<type>` for every page you list, only in the environment `prod` | Yes, `TTFB_PROBES_ENABLED=0` |
 | Namespace and secrets | `Namespace`, the secrets `dockerregistry`, `fe-api-keys` and, on domains with HTTP auth, `http-auth` | No |
 
 ## How a deployment runs
 
 A deployment is one run of `deploy-project.sh deploy` in the deploy job.
-The merge runs first and the deployment reads the files it produced.
+The merge runs first, in the build of the image of the application, after `composer install` ([`Dockerfile` of project-base](https://github.com/shopsys/shopsys/blob/HEAD/project-base/app/docker/php-fpm/Dockerfile)), and the deploy job copies its result out of the image in `var/`.
 The stages are the ones named in [Deployment checks](../reference/deployment-checks.md#stages).
 
 1. **Merge**: `deploy-project.sh merge` copies `kubernetes/` of the package to `CONFIGURATION_TARGET_PATH` and `orchestration/kubernetes/` of the project over it, copies `deploy/` of the package to `DEPLOY_TARGET_PATH` and creates the deployments of the consumers from `DEFAULT_CONSUMERS`.
 2. **Preparation**: `deploy-project.sh deploy` sources the parts one by one. Each part prints a `Prepare ...` line and edits the copied manifests, nothing is deployed.
-3. **Validation**: `deploy/parts/deploy.sh` checks the required variables and that every kustomization builds, that no placeholder is left unreplaced and that nothing refers to a switched off component. A stop leaves nothing deployed.
-4. **Cluster check**: the deployment sends the Slack start message when `SLACK_CHANNEL` is set, creates the namespace and recreates the secrets of the registry and of the HTTP auth. It generates the keys of the FE API once, lowers the resource requests when `RUNNING_PRODUCTION=0` and dry-runs the autoscalers of consumers and the TTFB probes.
-5. **Deployment**: the deployment locks the crons and waits until the running cron jobs are done, then runs the migration job, which is applied with Redis, RabbitMQ, Gotenberg and the consumers. The site stays in the maintenance page until the new version is deployed.
-6. **Deployment**: when the migration job succeeds, the cron is deployed, then the webserver kustomization (PHP-FPM, nginx, the Storefront, the ingresses and the probes). The autoscalers of PHP-FPM and the Storefront are deleted before and applied again after the rollout, which the deployment waits for.
-7. **End**: the deployment turns the maintenance page off, cleans the old Redis keys and the cache of the Storefront and runs the Phing target `build-deploy-part-3-non-blocking` when the application has it.
+3. **Validation**: `deploy/parts/deploy.sh` checks the required variables, that every kustomization builds, that no image keeps a placeholder that was not replaced (a placeholder elsewhere is reported as a warning) and that no resource of a switched off component is deployed. A stop leaves nothing deployed.
+4. **Cluster check**: the deployment sends the Slack start message when `SLACK_CHANNEL` is set, creates the namespace and recreates the secret of the registry and, on a project with HTTP auth, the secret of the HTTP auth. It generates the keys of the FE API once, lowers the resource requests when `RUNNING_PRODUCTION=0` or `DOWNSCALE_RESOURCE=1` and dry-runs the autoscalers of consumers and the TTFB probes.
+5. **Deployment**: when a cron pod is running (not in a first deployment), the deployment locks the crons and waits until the running cron jobs are done. Then it runs the migration job, which is applied with Redis, RabbitMQ, Gotenberg and the consumers. The migration job of a continuous deployment turns the maintenance page on when there are migrations to run, the first deployment does not.
+6. **Deployment**: when the migration job succeeds, the cron is deployed, then the webserver kustomization (PHP-FPM, nginx, the Storefront, the ingresses and the probes). With `ENABLE_AUTOSCALING=true` the autoscalers of PHP-FPM and the Storefront are deleted before and applied again after the rollout, which the deployment waits for. The TTFB probes that are no longer configured are deleted right after the webserver is applied.
+7. **End**: the deployment always turns the maintenance page off, cleans the old Redis keys and the cache of the Storefront and runs the Phing target `build-deploy-part-3-non-blocking` when the application has it.
 8. **End**: the deployment checks that every domain answers, reports the resources of earlier deployments that this deployment does not deploy (see [Resources that are no longer deployed](../reference/leftover-resources.md)) and sends the Slack end message.
 
 When the migration job fails, the deployment restarts the cron pod, turns the maintenance page off, prints the log of the job and stops.

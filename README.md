@@ -1,7 +1,7 @@
 # Kubernetes deployment of Shopsys Platform
 
 The package `shopsys/deployment` deploys a Shopsys Platform application to Kubernetes with bash, `yq` and `kustomize`.
-A project installs it with Composer, copies `deploy-project.sh` into its application root and runs it from a GitLab CI job.
+A project installs it with Composer, copies `deploy-project.sh` to `deploy/deploy-project.sh` in its application root and runs it from a GitLab CI job.
 
 ## What is deployed
 

@@ -16,8 +16,9 @@ first cell within a stage. Rows of resources are sorted alphabetically by the fi
 
 variables.md              | Variable | Default | Set in | Description |
                           Default: the value in backticks, Required or Not set.
-                          Set in: CI/CD variable, `deploy-project.sh`, Either or `.gitlab-ci.yml` (the CI job
-                          defines it). Arrays are `deploy-project.sh`.
+                          Set in: CI/CD variable, `deploy-project.sh`, Either, `.gitlab-ci.yml` (the CI job
+                          defines it) or Predefined by GitLab (GitLab sets it in every job). Arrays are
+                          `deploy-project.sh`.
                           Description: at most two sentences, its first sentence is what the guides repeat.
 deployment-checks.md      | Check | Stage | Result | Message in the log |
                           Starts with ## Stages (see below) before the groups.

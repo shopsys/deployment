@@ -8,7 +8,7 @@ The package does not ship the file, you copy it from project-base when you insta
 ## Layout of the file
 
 The file has the paths, a `deploy()` function that declares the configuration and sources the parts, a `merge()` function and a `case` that runs one of them.
-The deploy job runs `./deploy/deploy-project.sh deploy`, the merge runs `./deploy/deploy-project.sh merge`.
+The deploy job runs `./deploy/deploy-project.sh deploy`, the build of the image of the application runs `./deploy/deploy-project.sh merge`, see [Installation](installation.md).
 The skeleton shows the structure, the current file is the [`deploy-project.sh` of project-base](https://github.com/shopsys/shopsys/blob/HEAD/project-base/app/deploy/deploy-project.sh):
 
 ```bash
@@ -115,7 +115,8 @@ The other declarations belong to the guides:
 ## Parts and their order
 
 Every part is sourced from `${DEPLOY_TARGET_PATH}/parts/` inside `deploy()` after the declarations, in the order of this table.
-A part stops the deployment when it is sourced in a wrong place, the checks are listed in [Deployment checks](../reference/deployment-checks.md).
+A part sourced in a wrong place may stop the deployment or silently not take effect: only some misplacements are detected, they are listed in [Deployment checks](../reference/deployment-checks.md).
+For example, a part sourced after `deploy.sh` runs when everything is deployed already, and nothing reports it.
 
 | Part | Required | Must be sourced | What it prepares |
 | --- | --- | --- | --- |

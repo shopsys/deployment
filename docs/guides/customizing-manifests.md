@@ -122,7 +122,8 @@ The kustomization sets the namespace of the environment, so the manifest does no
 
 2. Run the deployment.
 
-The placeholders available in every manifest (`{{TAG}}`, `{{PROJECT_NAME}}` and the variables listed in `VARS`) are replaced in patches and resources as well.
+The placeholders of the variables listed in `VARS` are replaced in patches and resources as well: those the project lists (`TAG` and `PROJECT_NAME` in project-base) and those `deploy/parts/kubernetes-variables.sh` adds (`NGINX_VERSION`, `REDIS_VERSION`, `REDIS_EXPORTER_VERSION`, `RABBITMQ_VERSION`, `GOTENBERG_VERSION`, `ADMIN_URL`, `NAME_OF_PROJECT`, `PROJECT_ENVIRONMENT`, `DOMAINS_URLS_FILEPATH`, `DOMAINS_URLS_FILENAME` and `S3_ENDPOINT`).
+A placeholder of a variable that is not listed stays as it is.
 
 ### Override a manifest
 

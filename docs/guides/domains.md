@@ -51,8 +51,9 @@ The example adds a third domain to a project with two:
          )
    ```
 
-2. Delete the CI/CD variable of the domain when no other part of the project reads it.
-3. After the deployment, list the ingresses of the environment and delete the one of the removed domain, the deployment does not delete it:
+2. Remove the domain from the domain configuration of the application as well, starting with its entry in `domains_urls.yaml.dist` in `CONFIG_DIRECTORY`. The deployment writes the URL of the n-th entry of `DOMAINS` to the n-th entry of that file, so without the change of the application the URLs shift onto other domains of the application.
+3. Delete the CI/CD variable of the domain when no other part of the project reads it.
+4. After the deployment, list the ingresses of the environment and delete the one of the removed domain, the deployment does not delete it:
 
    ```bash
    kubectl get ingress --namespace=myproject-prod
@@ -104,7 +105,7 @@ The ingresses need the ingress controller and the certificate issuer every insta
 - **Ingress**: `eshop-domain-<index>` serves the whole domain. The counterpart hostname (with `www.` when the domain has none, without it otherwise) is added to the ingress and redirects to the hostname of the domain, and HTTP redirects to HTTPS (both with the status `308`).
 - **Path domain**: with a path (`www.example.com/en`) the ingress serves only that path.
 - **Certificate**: one TLS secret per hostname, domains with the same hostname share it.
-- **`domains_urls.yaml`**: the generated file holds the URL of every domain in the order of `DOMAINS`, and is mounted in the containers.
+- **`domains_urls.yaml`**: the generated file is a copy of `domains_urls.yaml.dist` of the application with the URL of the n-th entry of `DOMAINS` written to its n-th entry, so the order of `DOMAINS` has to match the domains of the application. The file is mounted in the containers.
 - **Storefront**: it gets `DOMAIN_HOSTNAME_<number>` and `PUBLIC_GRAPHQL_ENDPOINT_HOSTNAME_<number>` of every domain, see [Pass environment variables to the containers](environment-variables.md).
 - **HTTP auth**: a domain has it with `RUNNING_PRODUCTION=0` or when `FORCE_HTTP_AUTH_IN_PRODUCTION` lists it, see [Restrict access to the domains](access.md).
 - **Check of the websites**: the last stage requests every domain and follows its redirects. A domain with HTTP auth is requested with `HTTP_AUTH_CREDENTIALS`, or with `username:password` when it is not set.

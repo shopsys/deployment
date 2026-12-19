@@ -14,7 +14,7 @@ A project whose domains are behind Cloudflare wants it, so nobody can bypass Clo
 
 ## Setup
 
-1. Make sure the cluster meets the requirements of ingress-nginx under Cluster requirements below, the ingresses are refused otherwise.
+1. Make sure the cluster meets the requirements of ingress-nginx under Cluster requirements below, the ingresses are refused or left unprotected otherwise.
 2. Switch the protection on in the `deploy()` function of `deploy-project.sh`, right after `DOMAINS`, or set the CI/CD variable `USING_CLOUDFLARE`.
    Every domain is protected by default.
    To keep a domain reachable directly on the origin (for example a domain that is not behind Cloudflare), list it in the array `CLOUDFLARE_EXCLUDED_DOMAINS` right after `USING_CLOUDFLARE`:
@@ -72,6 +72,7 @@ What the protection means for the project:
 
 - Everything that reaches a protected domain outside Cloudflare and outside the trusted ranges gets 403, for example an external monitoring or an integration that calls the origin directly.
 - The MCP ingress is published through the first domain of `DOMAINS`, so it is protected unless that domain is in `CLOUDFLARE_EXCLUDED_DOMAINS`.
+- When the domains of one hostname differ in the protection (a domain with a path in `CLOUDFLARE_EXCLUDED_DOMAINS`), the MCP ingress follows the first domain of `DOMAINS` and the redirect hostname (with or without `www.`) follows one of them. Keep the domains of a hostname together.
 - The RabbitMQ management has its own hostname and whitelist and is not affected.
 - An `Ingress` of the project that publishes other paths of a protected domain has to refuse the direct requests too, its paths stay reachable on the origin otherwise.
   An ingress rendered by `render_ingress` gets the line automatically, add it to the beginning of the `configuration-snippet` of any other one.
@@ -87,9 +88,11 @@ Ask the administrator of the cluster whether it meets these requirements.
 
 The cluster needs:
 
-- **ingress-nginx 1.13.0 or newer** with `use-proxy-protocol` and `use-forwarded-headers` enabled: `$proxy_protocol_addr_trusted` is defined by the `nginx.conf` of the controller only then. It is a name from the template of the controller, check that it still exists after an upgrade of the controller.
+- **ingress-nginx 1.13.0 or newer** with `use-proxy-protocol` and `use-forwarded-headers` both enabled: the controller defines `$proxy_protocol_addr_trusted` from 1.13.0 and only then. It is a name from the template of the controller, check that it still exists after an upgrade of the controller. Verified with `rke2-ingress-nginx` 1.15.1. With a controller older than 1.13.0 the Ingress is accepted, but nginx refuses the generated configuration: the controller keeps the previous configuration and applies no further change of any Ingress until this one is fixed.
 - **`proxy-real-ip-cidr`** containing the [Cloudflare ranges](https://www.cloudflare.com/ips/) and the internal network of the cluster. The ranges are maintained by Cloudflare, not by the package.
-- **Snippet annotations allowed** (`allow-snippet-annotations` and `annotations-risk-level`, see the [ConfigMap of ingress-nginx](https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/)), as the ingresses of the package use `configuration-snippet`. A controller that drops the snippets leaves the domains unprotected without any error.
+- **Snippet annotations allowed**, as the ingresses of the package use `configuration-snippet`: the ConfigMap of the controller needs both `allow-snippet-annotations: "true"` and `annotations-risk-level: Critical`, the defaults are `false` and `High`, see the [ConfigMap of ingress-nginx](https://kubernetes.github.io/ingress-nginx/user-guide/nginx-configuration/configmap/). Without them:
+  - with the admission webhook active, the webhook refuses the Ingress and the deployment stops when it applies the ingresses (`Deploy Webserver and PHP-FPM container`), with the message `... annotation cannot be used. Snippet directives are disabled by the Ingress administrator` or `annotation group ConfigurationSnippet contains risky annotation based on ingress configuration`
+  - with `allow-snippet-annotations` off and no admission webhook, the Ingress is accepted and the snippet is dropped without any error, so the domain is published without the protection
 - **Ports of the controller reachable only through the load balancer**: the controller trusts the address in the PROXY protocol header, so whoever can connect to the controller directly can claim a Cloudflare address.
 
 To check it:

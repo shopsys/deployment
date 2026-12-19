@@ -78,7 +78,8 @@ The part `deploy/parts/environment-variables.sh` writes the variables to the man
 
 - **Containers**: `ENVIRONMENT_VARIABLES` goes to the consumers, PHP-FPM, cron and the migration jobs, `STOREFRONT_ENVIRONMENT_VARIABLES` to the Storefront unless it is switched off, see [Configure the components](components.md).
 - **Cron jobs**: the cron container runs its jobs with the same variables, the part writes them to the environment file of the jobs.
-- **Added by the package**: `MAILER_FORCE_WHITELIST` is `true` unless `RUNNING_PRODUCTION=1`. The Storefront gets `DOMAIN_HOSTNAME_<number>` and `PUBLIC_GRAPHQL_ENDPOINT_HOSTNAME_<number>` of every domain and `INTERNAL_ENDPOINT`, which the Storefront containers of the array of extra containers do not get.
+- **Set by the package**: `MAILER_FORCE_WHITELIST` is `false` with `RUNNING_PRODUCTION=1` and `true` otherwise. The package sets it after your declaration, so it overwrites a value of `MAILER_FORCE_WHITELIST` in `ENVIRONMENT_VARIABLES`.
+- **Added to the Storefront**: `DOMAIN_HOSTNAME_<number>` and `PUBLIC_GRAPHQL_ENDPOINT_HOSTNAME_<number>` of every domain and `INTERNAL_ENDPOINT` are added to the Storefront container only. The containers of `STOREFRONT_ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS` get none of these three groups.
 - **Extra containers**: the variables are added to the end of the `env` of the container. A variable the container already defines in its manifest is kept as it is.
 - **Switched off Storefront**: the containers of the arrays of extra containers get the variables anyway, a container of a patch that is not applied is not deployed.
 - **Empty value**: a variable with an empty value is skipped.

@@ -85,7 +85,8 @@ The keys of a consumer in `deploy/consumers.yaml`:
 
 ## What happens during the deployment
 
-The part reads `deploy/consumers.yaml` while it prepares the manifests and generates one `consumer-<name>` `Deployment` for every consumer.
+The part reads `deploy/consumers.yaml` of the checkout of the deploy job while it prepares the manifests and generates one `consumer-<name>` `Deployment` for every consumer.
+The file is read during the deployment, so changing the replicas or the thresholds needs no rebuild of the image of the application. `DEFAULT_CONSUMERS` is read by the merge in the build of the image, so changing it needs a new image.
 The whole file, including the `autoscaling` blocks, is validated on every deployment, also when `ENABLE_CONSUMER_AUTOSCALING` is not set, so a mistake stops the deployment on every environment.
 Unknown keys of a consumer and of its `autoscaling` block are refused too, so a misspelled key is not silently ignored.
 
@@ -105,6 +106,7 @@ Unknown keys of a consumer and of its `autoscaling` block are refused too, so a 
 | `deploy/consumers.yaml` cannot be read | Preparation | Stops | `deploy/consumers.yaml cannot be read:` |
 | `deploy/consumers.yaml` cannot be validated | Preparation | Stops | `deploy/consumers.yaml cannot be validated` |
 | `deploy/consumers.yaml` does not declare a non-empty list of consumers | Preparation | Stops | `deploy/consumers.yaml must declare a non-empty list of consumers (each with name, transports, replicas) under the consumers key` |
+| `deploy/consumers.yaml` does not exist | Preparation | Skips the consumers | `Prepare Consumers` |
 | `deploy/parts/consumers.sh` is sourced after `deploy/parts/environment-variables.sh` | Preparation | Stops | `consumers.sh must be sourced before environment-variables.sh in deploy-project.sh` |
 | `replicas` is not a non-negative integer | Preparation | Stops | `Consumer '<name>': replicas must be a non-negative integer, got '<value>'` |
 | `transports` is not a non-empty list | Preparation | Stops | `Consumer '<name>': transports must be a non-empty list` |

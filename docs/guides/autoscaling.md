@@ -73,12 +73,14 @@ A failure to delete the previous autoscaler is skipped, a failure to apply the n
 - **PHP-FPM** is scaled by the CPU utilization of its `php-fpm` container, the target is 120 % of its CPU request.
 - **The Storefront** is scaled by the CPU utilization of its pods, the target is 120 % of its CPU request.
 - **With `RUNNING_PRODUCTION=0`** both autoscalers keep 2 replicas whatever the variables say.
-- **The CPU request** of both containers is `500m` in the manifests. `PHP_FPM_CPU_REQUEST` and `STOREFRONT_CPU_REQUEST` change it, and `DOWNSCALE_RESOURCE=1` or `RUNNING_PRODUCTION=0` lowers it to `0.01`.
+- **The CPU request** of both containers is `500m` in the manifests. `PHP_FPM_CPU_REQUEST` and `STOREFRONT_CPU_REQUEST` change it, and `DOWNSCALE_RESOURCE=1` or `RUNNING_PRODUCTION=0` lowers it to `0.01`. With either of them the two variables are ignored.
 
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
 | The autoscaler of PHP-FPM cannot be applied | Deployment | Stops | `Deploy Horizontal pod autoscaler for Backend` |
 | The autoscaler of the Storefront cannot be applied | Deployment | Stops | `Deploy Horizontal pod autoscaler for Storefront` |
+| The previous autoscaler of PHP-FPM cannot be deleted | Deployment | Skips the deletion | `Delete previous Horizontal pod autoscaler for Backend` |
+| The previous autoscaler of the Storefront cannot be deleted | Deployment | Skips the deletion | `Delete previous Horizontal pod autoscaler for Storefront` |
 
 The log of a deployment with the autoscalers:
 

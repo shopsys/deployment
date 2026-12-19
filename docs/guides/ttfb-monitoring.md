@@ -128,6 +128,7 @@ The part generates one `Probe` object per entry from `kubernetes/manifest-templa
 The deployment sets the name `ttfb-<lowercased type>` (for example `ttfb-pre-list`), the URL, the `project` label (the part of `PROJECT_NAME` before the first dash), the `type` label, the labels `app.kubernetes.io/managed-by: shopsys-deployment`, `app.kubernetes.io/component: ttfb-probe` and `app.kubernetes.io/name: ttfb-<lowercased type>`, and `spec.prober.url` when `TTFB_PROBES_PROBER_URL` is set.
 Everything else comes from the template, so override the template in `orchestration/kubernetes/manifest-templates/` when your cluster differs, see [Customize the manifests](customizing-manifests.md).
 The job name of every probe is `ttfb`.
+The patches of `orchestration/kubernetes/patches/webserver/` cannot change the generated probes: `deploy/parts/kubernetes-variables.sh` applies them before `deploy/parts/probes.sh` adds the probes to the kustomization, so a patch of a probe stops the deployment with `The patches and resources of the project cannot be applied to the kustomization webserver`.
 
 The value of `RUNNING_PRODUCTION` does not affect whether the probes are generated, it only affects HTTP auth.
 The probes are applied together with the webserver.
@@ -156,8 +157,8 @@ When any configured probe is skipped with a warning, nothing is deleted in that 
 | `TTFB_PROBES_DOMAIN` is not the name of a variable | Preparation | Warns, skips every probe | `TTFB_PROBES_DOMAIN has to be the name of the variable with the domain (e.g. DOMAIN_HOSTNAME_2), "<value>" is not a name of a variable - skipping all TTFB probes` |
 | `TTFB_PROBES_ENABLED` is not `1` or `0` | Preparation | Stops | `TTFB_PROBES_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "<value>" given` |
 | Two probe types differ only in letter case | Preparation | Stops | `probe types "<type>" and "<type>" differ only in letter case and would both create the probe ttfb-<lowercased-type> - rename or remove one of them` |
-| `TTFB_PROBES` is changed after `deploy/parts/probes.sh` is sourced | Validation | Stops | `TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it.` |
-| `TTFB_PROBES` is set, but `deploy/parts/probes.sh` is not sourced | Validation | Stops | `TTFB_PROBES is set, but deploy/parts/probes.sh was not sourced, so the probes would not be deployed.` |
+| `TTFB_PROBES` is changed after `deploy/parts/probes.sh` is sourced, unless `TTFB_PROBES_ENABLED=0` | Validation | Stops | `TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it.` |
+| `TTFB_PROBES` is set, but `deploy/parts/probes.sh` is not sourced, unless `TTFB_PROBES_ENABLED=0` | Validation | Stops | `TTFB_PROBES is set, but deploy/parts/probes.sh was not sourced, so the probes would not be deployed.` |
 | A probe created by other means measures the same series as a generated probe | Cluster check | Warns | `<probe> was not created by this package and measures the same series as <probe> (<series>), the page is measured twice until <probe> is deleted` |
 | A probe created by the package changes its series | Cluster check | Warns | `<probe> changes from "<series>" to "<series>", its metrics start as new series` |
 | A probe taken over loses a label of the object | Cluster check | Warns | `<probe> loses <labels> (set by its last kubectl apply, the generated probe does not have it).` |

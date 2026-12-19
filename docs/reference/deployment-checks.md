@@ -8,13 +8,15 @@ The checks are grouped by the page that explains them, in the order of the docum
 ## Stages
 
 Every check runs in one of these stages of the deployment.
+The configuration check of the Validation stage prints nothing when everything is fine.
+The Cluster check stage prints `Check Horizontal pod autoscalers of consumers [OK]` for a project with `deploy/consumers.yaml` and `Check TTFB probes [OK]` for the environment `prod` of a project that sources `deploy/parts/probes.sh`.
 
 | Stage | When | A stop leaves |
 | --- | --- | --- |
 | Preparation | while the parts prepare the manifests (the `Prepare ...` lines) | nothing deployed |
-| Validation | after the parts, before anything is deployed | nothing deployed |
-| Cluster check | the namespace and its secrets (registry, HTTP auth, API keys) are prepared and the cluster is asked in dry runs, before the crons are locked | the namespace and its secrets prepared, nothing of the application changed |
-| Deployment | the crons are locked, the application is migrated, the new version is applied and waited for | the crons locked; a failed migration restarts the cron pod and turns the maintenance page off, a stop after the migration leaves the application migrated, the new version partly applied and the maintenance page on |
+| Validation | after the parts, before anything is deployed; a stop of the check of the configuration prints `The configuration cannot be deployed, nothing was deployed.` | nothing deployed |
+| Cluster check | the namespace and its secrets (registry, HTTP auth, API keys) are prepared and the cluster is asked in dry runs, before the crons are locked | the namespace and some of its secrets prepared, nothing of the application changed; the secret of the registry is deleted before it is created, so a failed creation leaves the namespace without it |
+| Deployment | the crons are locked, the application is migrated, the new version is applied and waited for | the crons locked; a failed migration restarts the cron pod and turns the maintenance page off, a stop after the migration leaves the application migrated, the new version partly applied and the maintenance page on when the migration turned it on |
 | End | after the maintenance page is turned off: the check of the websites, the report of leftover resources | the new version deployed |
 
 ## Overview
@@ -25,10 +27,14 @@ See [Overview](../getting-started/overview.md).
 | --- | --- | --- | --- |
 | The configuration of the migration cannot be applied | Deployment | Stops | `Apply configuration` |
 | The cron cannot be applied | Deployment | Stops | `Deploy new cron container` |
+| The cron pod cannot be restarted after a failed migration | Deployment | Skips the restart | `Restore previous cron container` |
 | The crons cannot be locked | Deployment | Stops | `Lock crons to prevent run next iteration` |
 | The maintenance page cannot be turned off | Deployment | Stops | `Disable maintenance page` |
+| The maintenance page cannot be turned off after a failed migration | Deployment | Skips turning it off | `Disable Maintenance page if exists` |
 | The migration job fails | Deployment | Stops after restarting the cron pod and turning the maintenance page off | `Waiting for migrate application` |
 | The new PHP-FPM or Storefront pods do not become ready | Deployment | Stops | `Waiting for start new PHP-FPM and Storefront container (In case of fail you need to manually check what is state of application)` |
+| The new PHP-FPM pods do not become ready while the Storefront is switched off | Deployment | Stops | `Waiting for start new PHP-FPM container (In case of fail you need to manually check what is state of application)` |
+| The previous migration job cannot be deleted | Deployment | Skips the deletion | `Delete previous migration pod` |
 | The running cron jobs cannot be waited for | Deployment | Stops | `Waiting until all cron instances are done` |
 | The webserver cannot be applied | Deployment | Stops | `Deploy Webserver and PHP-FPM container` |
 | Clearing the cache of the Storefront fails | End | Warns | `Clean storefront cache (queries and translations)` |
@@ -46,6 +52,8 @@ See [Installation](../getting-started/installation.md).
 | `domains_urls.yaml.dist` is not in `CONFIG_DIRECTORY` | Preparation | Stops | `<directory>/domains_urls.yaml.dist (or .yml.dist) of the application does not exist, set CONFIG_DIRECTORY to the directory of the configuration of the application` |
 | `PROJECT_NAME` has no dash | Preparation | Stops | `PROJECT_NAME must contain a dash to separate project and environment` |
 | `deploy/parts/deploy.sh` needs a variable that is empty | Validation | Stops | `Variable <name> is not set` |
+| The namespace cannot be created, for example because it exists already | Cluster check | Skips the creation | `Create namespace` |
+| The previous secret of the image registry cannot be deleted, for example because it does not exist | Cluster check | Skips the deletion | `Delete secret for docker registry` |
 | The private key of the FE API cannot be generated | Cluster check | Stops | `Create Private Key for FE API` |
 | The public key of the FE API cannot be generated | Cluster check | Stops | `Create Public Key for FE API` |
 | The secret of the image registry cannot be created | Cluster check | Stops | `Create new secret for docker registry` |
@@ -100,6 +108,7 @@ See [Configure the components](../guides/components.md).
 | A component switch is not `1` or `0` | Preparation | Stops | `<COMPONENT>_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "<value>" given` |
 | A patch patches only resources that are not deployed | Preparation | Skips the patch | `orchestration/kubernetes/patches/<directory>/<file> is not applied, it patches resources that are not deployed: <resources>` |
 | A patch patches resources that are not deployed together with other resources | Preparation | Stops | `orchestration/kubernetes/patches/<directory>/<file> patches resources that are not deployed (<resources>) together with other resources, it can be applied only as a whole.` |
+| RabbitMQ is switched off | Preparation | Skips the part | `Prepare RabbitMQ management domain` |
 | The RabbitMQ management has no hostname | Preparation | Skips the management `Ingress` | `The RabbitMQ management is not published, its Ingress has no hostname: source deploy/parts/domain-rabbitmq-management.sh before deploy/parts/kubernetes-variables.sh to publish it` |
 | `USING_STOREFRONT` is set | Preparation | Warns | `USING_STOREFRONT is not used anymore, remove it (STOREFRONT_ENABLED=0 switches the Storefront off).` |
 | `USING_STOREFRONT=false` is set while the Storefront is switched on | Preparation | Warns | `USING_STOREFRONT is not used anymore, the Storefront is deployed.` |
@@ -130,6 +139,7 @@ See [Declare consumers](../guides/consumers.md).
 | `deploy/consumers.yaml` cannot be read | Preparation | Stops | `deploy/consumers.yaml cannot be read:` |
 | `deploy/consumers.yaml` cannot be validated | Preparation | Stops | `deploy/consumers.yaml cannot be validated` |
 | `deploy/consumers.yaml` does not declare a non-empty list of consumers | Preparation | Stops | `deploy/consumers.yaml must declare a non-empty list of consumers (each with name, transports, replicas) under the consumers key` |
+| `deploy/consumers.yaml` does not exist | Preparation | Skips the consumers | `Prepare Consumers` |
 | `deploy/parts/consumers.sh` is sourced after `deploy/parts/environment-variables.sh` | Preparation | Stops | `consumers.sh must be sourced before environment-variables.sh in deploy-project.sh` |
 | `replicas` is not a non-negative integer | Preparation | Stops | `Consumer '<name>': replicas must be a non-negative integer, got '<value>'` |
 | `transports` is not a non-empty list | Preparation | Stops | `Consumer '<name>': transports must be a non-empty list` |
@@ -154,6 +164,8 @@ See [Autoscale PHP-FPM and the Storefront](../guides/autoscaling.md).
 | --- | --- | --- | --- |
 | The autoscaler of PHP-FPM cannot be applied | Deployment | Stops | `Deploy Horizontal pod autoscaler for Backend` |
 | The autoscaler of the Storefront cannot be applied | Deployment | Stops | `Deploy Horizontal pod autoscaler for Storefront` |
+| The previous autoscaler of PHP-FPM cannot be deleted | Deployment | Skips the deletion | `Delete previous Horizontal pod autoscaler for Backend` |
+| The previous autoscaler of the Storefront cannot be deleted | Deployment | Skips the deletion | `Delete previous Horizontal pod autoscaler for Storefront` |
 
 ## Customize the manifests
 
@@ -186,8 +198,8 @@ See [Monitor the time to first byte](../guides/ttfb-monitoring.md).
 | `TTFB_PROBES_DOMAIN` is not the name of a variable | Preparation | Warns, skips every probe | `TTFB_PROBES_DOMAIN has to be the name of the variable with the domain (e.g. DOMAIN_HOSTNAME_2), "<value>" is not a name of a variable - skipping all TTFB probes` |
 | `TTFB_PROBES_ENABLED` is not `1` or `0` | Preparation | Stops | `TTFB_PROBES_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "<value>" given` |
 | Two probe types differ only in letter case | Preparation | Stops | `probe types "<type>" and "<type>" differ only in letter case and would both create the probe ttfb-<lowercased-type> - rename or remove one of them` |
-| `TTFB_PROBES` is changed after `deploy/parts/probes.sh` is sourced | Validation | Stops | `TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it.` |
-| `TTFB_PROBES` is set, but `deploy/parts/probes.sh` is not sourced | Validation | Stops | `TTFB_PROBES is set, but deploy/parts/probes.sh was not sourced, so the probes would not be deployed.` |
+| `TTFB_PROBES` is changed after `deploy/parts/probes.sh` is sourced, unless `TTFB_PROBES_ENABLED=0` | Validation | Stops | `TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it.` |
+| `TTFB_PROBES` is set, but `deploy/parts/probes.sh` is not sourced, unless `TTFB_PROBES_ENABLED=0` | Validation | Stops | `TTFB_PROBES is set, but deploy/parts/probes.sh was not sourced, so the probes would not be deployed.` |
 | A probe created by other means measures the same series as a generated probe | Cluster check | Warns | `<probe> was not created by this package and measures the same series as <probe> (<series>), the page is measured twice until <probe> is deleted` |
 | A probe created by the package changes its series | Cluster check | Warns | `<probe> changes from "<series>" to "<series>", its metrics start as new series` |
 | A probe taken over loses a label of the object | Cluster check | Warns | `<probe> loses <labels> (set by its last kubectl apply, the generated probe does not have it).` |
@@ -213,7 +225,13 @@ See [Notify Slack about deployments](../guides/slack-notifications.md).
 
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
-| `SLACK_CHANNEL` is set, but `SLACK_TOKEN` is not | Validation | Warns, posts nothing | `Error: Missing env variables SLACK_TOKEN or SLACK_CHANNEL` |
+| A request to Slack or to the GitLab API times out | Cluster check | Stops | `Traceback (most recent call last):` |
+| Slack refuses the start message | Cluster check | Stops | `Error: <error of Slack>` |
+| `SLACK_CHANNEL` is set, but `SLACK_TOKEN` is not | Cluster check | Warns, posts nothing | `Error: Missing env variables SLACK_TOKEN or SLACK_CHANNEL` |
+| The GitLab API answers with an error, for example because `API_TOKEN` is missing or invalid | Cluster check | Stops | `KeyError: 0` |
+| The GitLab API returns no successful deployment of the environment `production` | Cluster check | Stops | `IndexError: list index out of range` |
+| A request to Slack times out | End | Stops | `Traceback (most recent call last):` |
+| Slack refuses the end message | End | Stops | `Error: <error of Slack>` |
 
 ## Related pages
 

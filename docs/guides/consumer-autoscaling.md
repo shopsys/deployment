@@ -51,6 +51,10 @@ Autoscale a consumer or scale it to zero, the consumers have to be declared in `
    kubectl describe hpa consumer-<name> --namespace=<namespace>
    ```
 
+   When the metric is not available (the adapter has no rule for it, or the series does not exist), the condition `ScalingActive` is `False` with the reason `FailedGetExternalMetric`, and a warning event of the same reason is recorded.
+   The autoscaler then scales in neither direction: the consumer keeps its replica count, which is only raised to `minReplicas` or lowered to `maxReplicas`.
+   The deployment passes, because it does not check the metric.
+
 The variable decides what the deployment does:
 
 - **`true`**: an autoscaler is deployed for every consumer with an `autoscaling` block and `replicas` is left out of its deployment, so the autoscaler owns the replica count
@@ -71,7 +75,7 @@ Queues filled in batches (tens of thousands of messages at once) reach `maxRepli
 Set `autoscaling.minReplicas` to `0`.
 All pods of the consumer stop while its queues are empty and the first one starts when a message arrives.
 
-- It needs the `HPAScaleToZero` [feature gate](https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/) of Kubernetes, see Cluster requirements below. Without it the API server rejects the autoscaler and the deployment stops before the crons are locked.
+- It needs the `HPAScaleToZero` [feature gate](https://kubernetes.io/docs/reference/command-line-tools-reference/feature-gates/) of Kubernetes and an Object or External metric, which the autoscalers of the package use (`external` in `kubernetes/manifest-templates/consumer-hpa.template.yaml`), see Cluster requirements below. Without the gate the API server refuses the autoscaler with `spec.minReplicas: Invalid value: 0: must be greater than or equal to 1`, and the check `Check Horizontal pod autoscalers of consumers` stops the deployment before the crons are locked, see [Deployment checks](../reference/deployment-checks.md#autoscale-consumers-by-queue-backlog).
 - With an empty queue even the last pod is stopped by the scale-down, at the earliest after the 5 minutes of stabilization and possibly in the middle of a message. Do not use `0` for consumers whose messages take longer than a few minutes.
 - A consumer scaled to zero stays at zero while the metric is not available.
 
@@ -151,7 +155,8 @@ Clusters operated by the maintainers of this package meet these requirements.
 The cluster needs:
 
 - **The external metric `rabbitmq_queue_backlog`** in the External Metrics API: the count of ready messages of a queue, with the label `queue`, limited to the namespace of the project. It is not a part of this package, and without it the autoscalers do not scale
-- **The `HPAScaleToZero` feature gate**, needed only to scale a consumer to zero (`autoscaling.minReplicas: 0`). It is not confirmed for the clusters of the maintainers: ask the administrator of the cluster whether it is switched on
+- **The `HPAScaleToZero` feature gate**, needed only to scale a consumer to zero (`autoscaling.minReplicas: 0`). It is off by default up to Kubernetes 1.36 and on by default since 1.37. When it is off, enable it on kube-apiserver in every version and, from 1.36, also on kube-controller-manager. It is not confirmed for the clusters of the maintainers: ask the administrator of the cluster whether it is switched on
+  - from Kubernetes 1.36 the autoscaler raises a consumer from 0 replicas only when it scaled the consumer to 0 itself, a consumer that is at 0 replicas for another reason (scaled by hand) is not raised, and `kubectl describe hpa` shows `ScalingActive` as `False` with the reason `ScalingDisabled`
 - **Permissions of the deployment account** on `horizontalpodautoscalers` in the namespace of the project: `get`, `list`, `create`, `patch` and `delete`
 
 To check it:

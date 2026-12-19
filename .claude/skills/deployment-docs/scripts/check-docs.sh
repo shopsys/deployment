@@ -192,7 +192,7 @@ scan() {
                     if (tkind == "Variable") {
                         if (n != 4) err("variables table row needs four cells")
                         else {
-                            if (c[3] != "CI/CD variable" && c[3] != "`deploy-project.sh`" && c[3] != "Either" && c[3] != "`.gitlab-ci.yml`") err("Set in has to be CI/CD variable, `deploy-project.sh`, Either or `.gitlab-ci.yml`, not " c[3])
+                            if (c[3] != "CI/CD variable" && c[3] != "`deploy-project.sh`" && c[3] != "Either" && c[3] != "`.gitlab-ci.yml`" && c[3] != "Predefined by GitLab") err("Set in has to be CI/CD variable, `deploy-project.sh`, Either, `.gitlab-ci.yml` or Predefined by GitLab, not " c[3])
                             key = c[1]; gsub(/`/, "", key); key = tolower(key)
                             if (tprev != "" && key < tprev) err("variables are not sorted alphabetically by name: " c[1])
                             tprev = key
