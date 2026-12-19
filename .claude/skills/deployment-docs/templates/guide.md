@@ -20,6 +20,9 @@ Intro: one to three sentences. What the feature does and when a project wants it
 Where: file names in backticks (`deploy-project.sh`, `deploy/consumers.yaml`), CI/CD variable as plain text, as in the
 Set in column. Default: a short phrase saying what happens without any setup (Off, The cron pod runs no job).
 Cluster row with requirements: "<short list>, see Cluster requirements below".
+Since: an optional last row `| **Since** | 5.9.0 |`, only for a feature added after the documentation was introduced
+(the version of the open section of UPGRADE.md). A variable, key or check added later to an existing feature ends its
+description with "Since 5.9.0." instead.
 A guide with nothing to set in the project (a cluster side feature): You set is "Nothing in the project", Where names
 what is configured (e.g. Nodes of the cluster), and ## Setup and ## Options are left out.
 -->

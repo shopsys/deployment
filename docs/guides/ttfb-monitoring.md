@@ -152,7 +152,7 @@ When any configured probe is skipped with a warning, nothing is deleted in that 
 | The probed domain has HTTP auth, but `HTTP_AUTH_CREDENTIALS` is empty | Preparation | Warns, skips every probe | `HTTP auth is active for <name> but HTTP_AUTH_CREDENTIALS is not set - skipping all TTFB probes` |
 | The probes are switched off | Preparation | Skips the probes | `Prepare TTFB probes switched off by TTFB_PROBES_ENABLED=0` |
 | The variable named in `TTFB_PROBES_DOMAIN` is empty | Preparation | Warns, skips every probe | `domain variable <name> is not set - skipping all TTFB probes` |
-| `TTFB_PROBES` is not an associative array | Preparation | Stops | `TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...)), see docs/guides/ttfb-monitoring.md in shopsys/deployment` |
+| `TTFB_PROBES` is not an associative array | Preparation | Stops | `TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...))` |
 | `TTFB_PROBES_DOMAIN` is not the name of a variable | Preparation | Warns, skips every probe | `TTFB_PROBES_DOMAIN has to be the name of the variable with the domain (e.g. DOMAIN_HOSTNAME_2), "<value>" is not a name of a variable - skipping all TTFB probes` |
 | `TTFB_PROBES_ENABLED` is not `1` or `0` | Preparation | Stops | `TTFB_PROBES_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "<value>" given` |
 | Two probe types differ only in letter case | Preparation | Stops | `probe types "<type>" and "<type>" differ only in letter case and would both create the probe ttfb-<lowercased-type> - rename or remove one of them` |

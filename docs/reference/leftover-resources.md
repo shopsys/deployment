@@ -14,7 +14,7 @@ The report of a production deployment with RabbitMQ and Gotenberg switched off:
 
 <!-- tests/scenarios/without-rabbitmq-and-gotenberg/expected/output.log -->
 ```text
-[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see docs/reference/leftover-resources.md in shopsys/deployment):
+[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy:
     statefulset.apps/rabbitmq
     service/rabbitmq
     ingress.networking.k8s.io/rabbitmq-domain
@@ -24,6 +24,7 @@ The report of a production deployment with RabbitMQ and Gotenberg switched off:
 They are not deleted automatically. Delete them once they are not needed:
     kubectl delete --namespace=myproject-production statefulset.apps/rabbitmq service/rabbitmq ingress.networking.k8s.io/rabbitmq-domain persistentvolumeclaim/rabbitmq-data-rabbitmq-0 deployment.apps/gotenberg service/gotenberg
 The persistent volume claim holds the data of RabbitMQ, including the messages that were not consumed yet.
+See https://github.com/shopsys/deployment/blob/HEAD/docs/reference/leftover-resources.md
 ```
 
 ## Add and remove domains

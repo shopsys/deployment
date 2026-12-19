@@ -104,12 +104,12 @@ The cluster needs:
 - **Keys of a YAML file** used by two guides are described in the guide whose setup creates the file, the other guide links to that table.
 - **Sorting**: variables alphabetically by name, case-insensitive. Checks and the Stages table keep the order of the deployment: checks by `Stage` in the order below, alphabetically by the first cell within a stage. Resources alphabetically by the first cell.
 - **Stage**: `Preparation` (the parts prepare the manifests, nothing is deployed), `Validation` (before anything is deployed), `Cluster check` (the namespace and its secrets (registry, HTTP auth, API keys) are prepared and the cluster is asked in dry runs, before the crons are locked), `Deployment` (the crons are locked, the application is migrated, the new version is applied and waited for), `End` (after the maintenance page is turned off: the check of the websites, the report of leftover resources).
-- **Result** starts with `Stops`, `Warns` or `Skips`. **Message in the log** is the message as printed, without the status tag in square brackets wherever it stands (`[ERROR]`, `[WARNING]`, `[SKIP]`, `[FAILED]`, `[OK]`), up to the end of its first sentence (a full stop inside `e.g.`, a file name or parentheses does not end it), variable parts as `<placeholders>`.
+- **Result** starts with `Stops`, `Warns` or `Skips`. **Message in the log** is the message as printed, without the status tag in square brackets wherever it stands (`[ERROR]`, `[WARNING]`, `[SKIP]`, `[FAILED]`, `[OK]`), without the trailing `, see <URL>` reference, up to the end of its first sentence (a full stop inside `e.g.`, a file name or parentheses does not end it), variable parts as `<placeholders>`.
 - **What the deployment does**: `Reports it`, `Deletes it` or `Nothing`.
 
 ## Formatting
 
-- **Top of a guide**: breadcrumb, title, intro of one to three sentences, then the at a glance table with exactly these rows: **You set** (names), **Where** (file names in backticks, `` `deploy-project.sh` ``, `` `deploy/consumers.yaml` ``, and `CI/CD variable` as plain text, as in the `Set in` column), **Default** (a short phrase saying what happens without any setup, e.g. `Off`), **Cluster** (`Nothing extra`, or a short list and `see Cluster requirements below`).
+- **Top of a guide**: breadcrumb, title, intro of one to three sentences, then the at a glance table with exactly these rows (and **Since** as the last row only for a feature added after the documentation was introduced): **You set** (names), **Where** (file names in backticks, `` `deploy-project.sh` ``, `` `deploy/consumers.yaml` ``, and `CI/CD variable` as plain text, as in the `Set in` column), **Default** (a short phrase saying what happens without any setup, e.g. `Off`), **Cluster** (`Nothing extra`, or a short list and `see Cluster requirements below`).
 - **Procedures** are numbered steps with one action each, the code block or table of a step indented under it (3 spaces under `1.`). Alternatives and facts are bullets. A paragraph has one idea and at most four sentences.
 - **Tables** for anything with two or more attributes per item, with the fixed columns above (other content: columns chosen for the page). Never a table for running text, never a list of variables written as sentences. Cells hold no lists or code blocks.
 - **Emphasis**: bold only for the term a list item or a table row is about and for the one warning that matters. No italics, no ALL CAPS, no emoji, no horizontal rules.
@@ -156,15 +156,17 @@ The cluster needs:
 
 - Links between pages are relative (`../reference/variables.md`) and their text is the title of the target page or the heading of the target section. Never `here`, `this page` or a bare URL.
 - Link to a page. Link to a section (`consumers.md#setup`) only for a fixed heading or a `###` task; the anchor is the heading in lowercase, punctuation removed, spaces as hyphens.
-- Messages printed by `deploy/` refer to a page by its path in the package: `see docs/guides/consumers.md in shopsys/deployment`. Comments in `deploy/` write `see docs/guides/consumers.md`. Never `README.md, section ...` and never a GitHub URL, which may describe another version.
+- A message printed by `deploy/` links its page by full URL: `see https://github.com/shopsys/deployment/blob/HEAD/docs/guides/consumers.md`. The URL is the last thing on its line, with no punctuation after it (log viewers pull trailing punctuation into the link). A comment in `deploy/` refers to the page by path: `see docs/guides/consumers.md`. Never `README.md, section ...`.
+- Pages are never renamed or moved, because messages of released versions link to them. When it cannot be avoided, a short page stays at the old path and links to the new one.
 - `UPGRADE.md` links to pages as `docs/guides/<page>.md`.
 
 ## Truth
 
 - Check every statement against the code (`deploy/`, `kubernetes/`) or a test (`tests/scenarios/*/expected/`) before you write it. Copy names, defaults, limits and messages from there, never from memory or from older text. Keep the `file:line` you checked in your notes or in the collapsed part of the pull request description, never in the page.
 - Facts outside this repository (project-base files, Kubernetes, Prometheus Operator, ingress-nginx) are written only with a link to their source or when the maintainers confirmed them. What is not verified is not written.
+- The links of the messages lead to the documentation of the latest version, so a guide of a feature added after the documentation was introduced gets a row `**Since**` with the version (e.g. `5.9.0`) at the end of its at a glance table, and a variable, key or check added later to an existing feature ends its description with `Since 5.9.0.` The version is the one of the open section of `UPGRADE.md`. This is the only history allowed outside `UPGRADE.md`; existing rows and pages get nothing.
 - Links to project-base always go to the `shopsys/shopsys` repository on its default branch, `https://github.com/shopsys/shopsys/blob/HEAD/project-base/app/...`, never to a named branch, never to a commit hash and never to the `shopsys/project-base` mirror.
-- Describe what the code does now. No plans and no history (`new`, `now`, `no longer`) outside `UPGRADE.md`, except the page title "Resources that are no longer deployed" and quoted messages of the deployment.
+- Describe what the code does now. No plans and no history (`new`, `now`, `no longer`) outside `UPGRADE.md`, except the `Since` version above, the page title "Resources that are no longer deployed" and quoted messages of the deployment.
 - When old text contradicts the code, the code wins. When the code looks wrong, say so in the pull request instead of documenting it.
 
 ## UPGRADE.md
@@ -195,13 +197,13 @@ Touch every page that applies, in the same pull request:
 4. `README.md`: the index line of a new page, `What is deployed` for a new component.
 5. `UPGRADE.md`: the item under the next version.
 6. `CLAUDE.md` when the architecture changes (a part, a component, a kind of check).
-7. Messages in `deploy/`: the page path. After changing a message, run `./tests/run-tests.sh --update` (see `tests/README.md`), review the diff of the expected files and update the copied log examples.
+7. Messages in `deploy/`: the URL of the page. After changing a message, run `./tests/run-tests.sh --update` (see `tests/README.md`), review the diff of the expected files and update the copied log examples.
 
 ## Before you finish
 
-1. Run `.claude/skills/deployment-docs/scripts/check-docs.sh` from the repository root and fix every problem it prints. It looks at the files git tracks (or would track) in `docs/getting-started/`, `docs/guides/` and `docs/reference/`, `README.md`, `UPGRADE.md` and `deploy/`, and checks the breadcrumbs, the sections of guides, the at a glance rows, the `<details>` blocks, code fences, YAML lists, headings, callouts, table columns, sorting, the repeated rows against the reference, dashes, italics, links, project-base links and anchors, log lines against their source files and the references in `deploy/`.
+1. Run `.claude/skills/deployment-docs/scripts/check-docs.sh` from the repository root and fix every problem it prints. It looks at the files git tracks (or would track) in `docs/getting-started/`, `docs/guides/` and `docs/reference/`, `README.md`, `UPGRADE.md` and `deploy/`, and checks the breadcrumbs, the sections of guides, the at a glance rows, the `<details>` blocks, code fences, YAML lists, headings, callouts, table columns, sorting, the repeated rows against the reference, dashes, italics, links, project-base links and anchors, log lines against their source files, the `Since` row and the references in `deploy/` (printed ones by full URL of an existing page, comments by path).
 2. Preview each changed page as GitHub renders it: every `<details>` collapses and the lists and code inside it render.
 3. Read each page with every block collapsed: it is complete and starts with what the feature does.
 4. Compare the rows of each guide with the reference rows: variables with the same first three cells and the first sentence of the description, checks and resources identical, only those of its own group.
-5. Compare the page with the rules a script cannot check: the at a glance values, the lead-in under `## Setup`, `Cluster requirements` without anything every project needs, log examples only where a scenario shows the situation, no history words.
+5. Compare the page with the rules a script cannot check: the at a glance values, the `Since` version of a new feature or variable, the lead-in under `## Setup`, `Cluster requirements` without anything every project needs, log examples only where a scenario shows the situation, no history words.
 6. Confirm each statement against the code or a test, and that no customer, person or real hostname is named.

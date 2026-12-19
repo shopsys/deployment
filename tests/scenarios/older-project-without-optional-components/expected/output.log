@@ -34,7 +34,7 @@ Clean old redis keys [OK]
 Check if website is running (devel.oldshop.example) [OK]
 Check if website is running (devel.oldshop.example.sk) [OK]
 
-[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see docs/reference/leftover-resources.md in shopsys/deployment):
+[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy:
     deployment.apps/storefront
     service/storefront
     horizontalpodautoscaler.autoscaling/storefront
@@ -47,6 +47,7 @@ Check if website is running (devel.oldshop.example.sk) [OK]
 They are not deleted automatically. Delete them once they are not needed:
     kubectl delete --namespace=oldshop-devel deployment.apps/storefront service/storefront horizontalpodautoscaler.autoscaling/storefront statefulset.apps/rabbitmq service/rabbitmq ingress.networking.k8s.io/rabbitmq-domain persistentvolumeclaim/rabbitmq-data-rabbitmq-0 deployment.apps/gotenberg service/gotenberg
 The persistent volume claim holds the data of RabbitMQ, including the messages that were not consumed yet.
+See https://github.com/shopsys/deployment/blob/HEAD/docs/reference/leftover-resources.md
 exit status: 0
 
 === Simulated deployment: first-deploy ===

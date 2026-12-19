@@ -1012,18 +1012,18 @@ function validate_configuration() {
 
     # Without the part the consumers of consumers.yaml would not be deployed, while their autoscalers would be deleted as no longer deployed
     if [ -f "${BASE_PATH}/deploy/consumers.yaml" ] && [ "${CONSUMERS_YAML_PROCESSED:-0}" != "1" ]; then
-        ERRORS+=("deploy/consumers.yaml exists, but deploy/parts/consumers.sh was not sourced, so its consumers would not be deployed. Source it in deploy-project.sh before deploy/parts/environment-variables.sh, see docs/guides/consumers.md in shopsys/deployment.")
+        ERRORS+=("deploy/consumers.yaml exists, but deploy/parts/consumers.sh was not sourced, so its consumers would not be deployed. Source it in deploy-project.sh before deploy/parts/environment-variables.sh, see https://github.com/shopsys/deployment/blob/HEAD/docs/guides/consumers.md")
     fi
 
     # Without the part the probes would silently not be deployed, unless they are switched off
     if declare -p TTFB_PROBES > /dev/null 2>&1 && [ "${#TTFB_PROBES[@]}" -gt 0 ] && [ "${TTFB_PROBES_PROCESSED:-0}" != "1" ] && component_enabled "TTFB_PROBES"; then
-        ERRORS+=("TTFB_PROBES is set, but deploy/parts/probes.sh was not sourced, so the probes would not be deployed. Source it in deploy-project.sh right before deploy/parts/deploy.sh (or switch the probes off by TTFB_PROBES_ENABLED=0), see docs/guides/ttfb-monitoring.md in shopsys/deployment.")
+        ERRORS+=("TTFB_PROBES is set, but deploy/parts/probes.sh was not sourced, so the probes would not be deployed. Source it in deploy-project.sh right before deploy/parts/deploy.sh (or switch the probes off by TTFB_PROBES_ENABLED=0), see https://github.com/shopsys/deployment/blob/HEAD/docs/guides/ttfb-monitoring.md")
     fi
 
     # The part reads TTFB_PROBES when it is sourced: probes declared after it would not be deployed, and those deployed before would be deleted.
     # Switched off, the part does not read TTFB_PROBES at all.
     if [ "${TTFB_PROBES_PROCESSED:-0}" = "1" ] && [ "$(declare -p TTFB_PROBES 2> /dev/null || true)" != "${TTFB_PROBES_DECLARATION:-}" ] && component_enabled "TTFB_PROBES"; then
-        ERRORS+=("TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it. Declare TTFB_PROBES in deploy-project.sh before the part is sourced, see docs/guides/ttfb-monitoring.md in shopsys/deployment.")
+        ERRORS+=("TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it. Declare TTFB_PROBES in deploy-project.sh before the part is sourced, see https://github.com/shopsys/deployment/blob/HEAD/docs/guides/ttfb-monitoring.md")
     fi
 
     for MESSAGE in "${WARNINGS[@]}"; do
@@ -1057,7 +1057,7 @@ function report_leftover_resources() {
 
     if [ -n "${LEFTOVER_RESOURCES}" ]; then
         echo ""
-        echo -e "[${YELLOW}WARNING${NO_COLOR}] The namespace still contains resources of earlier deployments that this deployment does not deploy (see docs/reference/leftover-resources.md in shopsys/deployment):"
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] The namespace still contains resources of earlier deployments that this deployment does not deploy:"
         echo "${LEFTOVER_RESOURCES}" | sed 's/^/    /'
         echo "They are not deleted automatically. Delete them once they are not needed:"
         echo "    kubectl delete --namespace=${PROJECT_NAME} ${LEFTOVER_RESOURCES//$'\n'/ }"
@@ -1065,6 +1065,8 @@ function report_leftover_resources() {
         if grep -q '^persistentvolumeclaim/' <<< "${LEFTOVER_RESOURCES}"; then
             echo "The persistent volume claim holds the data of RabbitMQ, including the messages that were not consumed yet."
         fi
+
+        echo "See https://github.com/shopsys/deployment/blob/HEAD/docs/reference/leftover-resources.md"
     fi
 }
 

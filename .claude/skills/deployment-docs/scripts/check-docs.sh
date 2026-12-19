@@ -4,8 +4,9 @@
 #   .claude/skills/deployment-docs/scripts/check-docs.sh [<repository root>]
 #
 # README.md and the pages in docs/getting-started, docs/guides and docs/reference get every check (only files that git
-# tracks or would track, so ignored files are skipped), UPGRADE.md only the check of its links, deploy/ the references of
-# its messages and comments to the documentation. Other directories of docs/ are reported when git tracks files in them.
+# tracks or would track, so ignored files are skipped), UPGRADE.md only the check of its links (a note of an old version
+# may link the state of that version, so links into shopsys/shopsys and project-base are not checked there), deploy/ the
+# references of its messages (full URL of an existing page) and comments (path of an existing page) to the documentation. Other directories of docs/ are reported when git tracks files in them.
 # Every problem is printed as <file>:<line>: <problem>, the exit status is 1 when there is any. The rules that need
 # judgement (truth, wording, what goes where) are not checked.
 
@@ -207,6 +208,7 @@ scan() {
                                 tstage = stage_order[c[2]]; tprev = key
                             }
                             if (c[4] ~ /\[(ERROR|WARNING|SKIP|FAILED|OK)\]/) err("message in the log has to be without the status tag in square brackets")
+                            if (index(c[4], "https://github.com/shopsys/deployment/blob/")) err("message in the log has to be without the trailing reference, see <URL>")
                             if (group != "Reference") print "ROW" SEP NR SEP "Check" SEP line
                         }
                     } else if (tkind == "Resource") {
@@ -235,12 +237,13 @@ scan() {
                     glance_rows = glance_rows (glance_rows == "" ? "" : ",") label
                     value = line; sub(/^\|[^|]*\|[ ]*/, "", value); sub(/[ ]*\|[ ]*$/, "", value)
                     if (label == "**You set**" && value ~ /^Nothing in the project/) nothing_to_set = 1
+                    if (label == "**Since**" && value !~ /^[0-9]+\.[0-9]+\.[0-9]+$/) err("**Since** has to be a version like 5.9.0")
                     if (label == "**Where**") {
                         if (index(value, "`CI/CD variable`")) err("CI/CD variable is plain text in the at a glance table")
                         if (strip_code(value) ~ /[A-Za-z0-9_\/-]+\.(sh|ya?ml)/) err("file names in the at a glance table go in backticks")
                     }
                 } else {
-                    if (glance_rows != "**You set**,**Where**,**Default**,**Cluster**") err("at a glance rows have to be **You set**, **Where**, **Default**, **Cluster**")
+                    if (glance_rows != "**You set**,**Where**,**Default**,**Cluster**" && glance_rows != "**You set**,**Where**,**Default**,**Cluster**,**Since**") err("at a glance rows have to be **You set**, **Where**, **Default**, **Cluster** and, for a later feature, **Since**")
                     glance = 0; glance_seen = 1
                 }
             }
@@ -290,9 +293,11 @@ check_file() {
                 TARGET="${A}"
                 case "${TARGET}" in
                     *github.com/shopsys/project-base*)
+                        [ "${MODE}" = all ] || continue
                         problem "${FILE}:${LINE}: link to ${TARGET}, link to project-base in the shopsys/shopsys repository: https://github.com/shopsys/shopsys/blob/HEAD/project-base/app/..."
                         continue ;;
                     *github.com/shopsys/shopsys/blob/*|*github.com/shopsys/shopsys/tree/*)
+                        [ "${MODE}" = all ] || continue
                         case "${TARGET}" in
                             *github.com/shopsys/shopsys/blob/HEAD/*|*github.com/shopsys/shopsys/tree/HEAD/*) ;;
                             *) problem "${FILE}:${LINE}: link to ${TARGET}, a link into shopsys/shopsys goes to HEAD (the default branch), not to a branch or a commit" ;;
@@ -373,15 +378,38 @@ done < <(docs_elsewhere)
 
 [ -f UPGRADE.md ] && check_file UPGRADE.md links none
 
-# Messages and comments of deploy/ refer to the documentation by the path of a page
+# Messages of deploy/ link a page by its full URL, comments refer to it by its path
 if [ -d deploy ]; then
+    URL_BASE="https://github.com/shopsys/deployment/blob/HEAD/"
+
     while IFS= read -r MATCH; do
-        problem "${MATCH%%:*}:$(cut -d: -f2 <<< "${MATCH}"): refers to README.md, refer to the page in docs/ by its path"
+        problem "${MATCH%%:*}:$(cut -d: -f2 <<< "${MATCH}"): refers to README.md, refer to the page in docs/ by its path in a comment and by its URL in a message"
     done < <(grep -rn 'README' deploy/ 2> /dev/null)
 
-    while IFS=: read -r FILE LINE PAGE; do
-        [ -f "${PAGE}" ] || problem "${FILE}:${LINE}: refers to ${PAGE}, which does not exist"
-    done < <(grep -rnoE 'docs/[A-Za-z0-9/_-]+\.md' deploy/ 2> /dev/null)
+    while IFS= read -r MATCH; do
+        FILE="${MATCH%%:*}"
+        REST="${MATCH#*:}"
+        LINE="${REST%%:*}"
+        TEXT="${REST#*:}"
+        if [[ "${TEXT}" == *"https://github.com/shopsys/deployment/"* ]]; then
+            if [[ "${TEXT}" =~ https://github\.com/shopsys/deployment/blob/HEAD/(docs/[A-Za-z0-9/_-]+\.md)(.?) ]]; then
+                [ -f "${BASH_REMATCH[1]}" ] || problem "${FILE}:${LINE}: refers to ${BASH_REMATCH[1]}, which does not exist"
+                case "${BASH_REMATCH[2]}" in
+                    ""|'"'|"'") ;;
+                    *) problem "${FILE}:${LINE}: the URL of the page is followed by \"${BASH_REMATCH[2]}\", it has to be the last thing on its line, without punctuation" ;;
+                esac
+            else
+                problem "${FILE}:${LINE}: link to the documentation has to be ${URL_BASE}docs/<group>/<page>.md"
+            fi
+        elif [[ "${TEXT}" =~ ^[[:space:]]*# ]]; then
+            while [[ "${TEXT}" =~ (docs/[A-Za-z0-9/_-]+\.md) ]]; do
+                [ -f "${BASH_REMATCH[1]}" ] || problem "${FILE}:${LINE}: refers to ${BASH_REMATCH[1]}, which does not exist"
+                TEXT="${TEXT#*"${BASH_REMATCH[1]}"}"
+            done
+        else
+            problem "${FILE}:${LINE}: a printed message refers to a page by its path, link it by ${URL_BASE}docs/<group>/<page>.md"
+        fi
+    done < <(grep -rnE 'docs/[A-Za-z0-9/_-]+\.md|github\.com/shopsys/deployment/' deploy/ 2> /dev/null)
 fi
 
 if [ "${PROBLEMS}" -gt 0 ]; then

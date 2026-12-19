@@ -138,7 +138,7 @@ A switch that is not `1` or `0` stops the deployment while the parts prepare the
 | Environment variables point at a switched off Gotenberg | Validation | Warns | `GOTENBERG_ENABLED=0, but the environment variables <names> point at the Gotenberg of the project (the host gotenberg), which is not deployed.` |
 | Environment variables point at a switched off RabbitMQ | Validation | Warns | `RABBITMQ_ENABLED=0, but the environment variables <names> point at the RabbitMQ of the project (the host rabbitmq), which is not deployed.` |
 | The webserver kustomization refers to a switched off Storefront | Validation | Warns | `STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml).` |
-| The namespace holds resources of earlier deployments that this deployment does not apply | End | Warns | `The namespace still contains resources of earlier deployments that this deployment does not deploy (see docs/reference/leftover-resources.md in shopsys/deployment):` |
+| The namespace holds resources of earlier deployments that this deployment does not apply | End | Warns | `The namespace still contains resources of earlier deployments that this deployment does not deploy:` |
 
 The log of a deployment with a switch that is not `1` or `0`:
 
@@ -158,12 +158,13 @@ Prepare Kubernetes variables [OK]
 [WARNING] USING_STOREFRONT is not used anymore, remove it (STOREFRONT_ENABLED=0 switches the Storefront off).
     orchestration/kubernetes/patches/webserver/storefront-translations-init-container.yaml is not applied, it patches resources that are not deployed: Deployment/storefront
 ...
-[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see docs/reference/leftover-resources.md in shopsys/deployment):
+[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy:
     deployment.apps/storefront
     service/storefront
     horizontalpodautoscaler.autoscaling/storefront
 They are not deleted automatically. Delete them once they are not needed:
     kubectl delete --namespace=myproject-production deployment.apps/storefront service/storefront horizontalpodautoscaler.autoscaling/storefront
+See https://github.com/shopsys/deployment/blob/HEAD/docs/reference/leftover-resources.md
 ```
 
 The log of a deployment without RabbitMQ and Gotenberg, whose environment variables still point at Gotenberg:

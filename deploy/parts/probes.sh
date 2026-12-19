@@ -46,7 +46,7 @@ fi
 # An indexed array or a plain string (declare -A forgotten) would be read as a
 # single probe of the type "0", and the probes deployed before would be deleted.
 if declare -p TTFB_PROBES > /dev/null 2>&1 && [[ ! "$(declare -p TTFB_PROBES)" =~ ^declare\ -[a-zA-Z]*A ]]; then
-    echo -e "[${RED}ERROR${NO_COLOR}] TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...)), see docs/guides/ttfb-monitoring.md in shopsys/deployment"
+    echo -e "[${RED}ERROR${NO_COLOR}] TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...)), see https://github.com/shopsys/deployment/blob/HEAD/docs/guides/ttfb-monitoring.md"
     exit 1
 fi
 
