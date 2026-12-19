@@ -14,6 +14,10 @@ A project wants a patch for a few changed fields (an init container, a volume, r
 
 ## Setup
 
+Patch a manifest, add a resource or override a manifest.
+
+### Patch a manifest
+
 The manifests of the package are built by kustomizations.
 The directory of a patch or a resource is named after the kustomization (the target) the manifest belongs to:
 
@@ -27,8 +31,6 @@ The directory of a patch or a resource is named after the kustomization (the tar
 | `migrate-application` | all three `migrate-application` kustomizations | |
 
 Manifests in these directories are added to the kustomizations of the package, you do not override any `kustomization.yaml`.
-
-### Patch a manifest
 
 A patch is a [strategic merge patch](https://kubectl.docs.kubernetes.io/references/kustomize/kustomization/patches/).
 It contains only the fields it changes and names the patched resource by its `apiVersion`, `kind` and `metadata.name`.
@@ -103,7 +105,7 @@ spec:
 An additional resource is deployed together with the target.
 The kustomization sets the namespace of the environment, so the manifest does not name it.
 
-1. Create the manifest in the directory of its target.
+1. Create the manifest in the directory of its target, see the targets in [Patch a manifest](#patch-a-manifest).
    The example is the `ConfigMap` mounted by the patch above:
 
    ```yaml
@@ -149,13 +151,19 @@ The placeholders are replaced in them and the changed kustomizations are built r
 | A directory in `patches/` or `resources/` is not named after a kustomization | Preparation | Stops | `Directory orchestration/kubernetes/<patches-or-resources>/<directory> is not named after a kustomization, use one of: <kustomizations>` |
 | A file in `patches/` or `resources/` is not a `.yaml` or `.yml` manifest | Preparation | Stops | `File orchestration/kubernetes/<patches-or-resources>/<path> is not a .yaml or .yml manifest (files and directories starting with a dot are ignored)` |
 | A file in `patches/` or `resources/` is outside a directory | Preparation | Stops | `File orchestration/kubernetes/<patches-or-resources>/<file> has to be placed into a directory named after a kustomization: <kustomizations>` |
-| A kustomization that is deployed cannot be built | Validation | Stops | `The kustomization <kustomization> cannot be built:` |
 | A kustomization with patches or resources of the project cannot be built | Preparation | Stops | `The patches and resources of the project cannot be applied to the kustomization <kustomization>:` |
 | A patch changes the first container of the PHP-FPM or cron pod | Preparation | Stops | `The patches of the project make "<container>" the first container of the <deployment> deployment instead of "<container>", which the deployment runs its commands in.` |
+| A kustomization that is deployed cannot be built | Validation | Stops | `The kustomization <kustomization> cannot be built:` |
 
 All checks are listed in [Deployment checks](../reference/deployment-checks.md).
 
-The deployment never deletes a resource of a manifest you removed from `orchestration/kubernetes/`, it stays in the namespace, see [Resources that are no longer deployed](../reference/leftover-resources.md).
+The deployment never deletes a resource of a manifest you removed from `orchestration/kubernetes/`, it stays in the namespace:
+
+| Resource | Left behind when | What the deployment does |
+| --- | --- | --- |
+| `<resource>/<name>` of a manifest of the project | the manifest is removed from `orchestration/kubernetes/` or from its kustomization | Nothing |
+
+All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
 
 <details>
 <summary>Patch resources of a switched off component</summary>
@@ -170,6 +178,7 @@ Prepare Kubernetes variables [OK]
 ```
 
 A file that patches such a resource together with other resources stops the deployment, split it into a file for each.
+The checks of these patches are listed in the group [Configure the components](../reference/deployment-checks.md#configure-the-components) of [Deployment checks](../reference/deployment-checks.md).
 
 </details>
 

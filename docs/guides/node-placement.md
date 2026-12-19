@@ -7,7 +7,7 @@ A cluster that keeps the background jobs on their own nodes, away from the pods 
 
 | At a glance | |
 | --- | --- |
-| **You set** | Nothing in the project, the label and the taint of the nodes |
+| **You set** | Nothing in the project |
 | **Where** | Nodes of the cluster |
 | **Default** | The cron and consumer pods run on any node, nodes labelled `workload=background` are preferred |
 | **Cluster** | A label and a taint on the nodes, see Cluster requirements below |

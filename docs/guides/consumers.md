@@ -14,8 +14,7 @@ A project declares them in the `DEFAULT_CONSUMERS` array, in `deploy/consumers.y
 
 ## Setup
 
-Declare the consumers in the array, in the file, or in both.
-The file also declares the autoscaling of a consumer, which the array cannot.
+Declare consumers in `DEFAULT_CONSUMERS` or in `deploy/consumers.yaml`, the file also declares the autoscaling of a consumer, which the array cannot.
 
 ### Declare consumers in DEFAULT_CONSUMERS
 
@@ -90,14 +89,6 @@ The part reads `deploy/consumers.yaml` while it prepares the manifests and gener
 The whole file, including the `autoscaling` blocks, is validated on every deployment, also when `ENABLE_CONSUMER_AUTOSCALING` is not set, so a mistake stops the deployment on every environment.
 Unknown keys of a consumer and of its `autoscaling` block are refused too, so a misspelled key is not silently ignored.
 
-`kubectl apply` does not prune the `Deployment` of a renamed or removed consumer, delete `consumer-<old-name>` yourself, for `DEFAULT_CONSUMERS` as well.
-
-| Resource | Left behind when | What the deployment does |
-| --- | --- | --- |
-| `deployment.apps/consumer-<name>` | the consumer is renamed or removed, in `DEFAULT_CONSUMERS` as in `deploy/consumers.yaml` | Nothing |
-
-All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
-
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
 | A consumer has an invalid name | Preparation | Stops | `Consumer name must match ^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$ (lowercase, starting and ending with a letter or digit, at most 54 characters), got '<name>'` |
@@ -114,10 +105,10 @@ All resources are listed in [Resources that are no longer deployed](../reference
 | `deploy/consumers.yaml` cannot be read | Preparation | Stops | `deploy/consumers.yaml cannot be read:` |
 | `deploy/consumers.yaml` cannot be validated | Preparation | Stops | `deploy/consumers.yaml cannot be validated` |
 | `deploy/consumers.yaml` does not declare a non-empty list of consumers | Preparation | Stops | `deploy/consumers.yaml must declare a non-empty list of consumers (each with name, transports, replicas) under the consumers key` |
-| `deploy/consumers.yaml` exists, but `deploy/parts/consumers.sh` is not sourced | Validation | Stops | `deploy/consumers.yaml exists, but deploy/parts/consumers.sh was not sourced, so its consumers would not be deployed.` |
 | `deploy/parts/consumers.sh` is sourced after `deploy/parts/environment-variables.sh` | Preparation | Stops | `consumers.sh must be sourced before environment-variables.sh in deploy-project.sh` |
 | `replicas` is not a non-negative integer | Preparation | Stops | `Consumer '<name>': replicas must be a non-negative integer, got '<value>'` |
 | `transports` is not a non-empty list | Preparation | Stops | `Consumer '<name>': transports must be a non-empty list` |
+| `deploy/consumers.yaml` exists, but `deploy/parts/consumers.sh` is not sourced | Validation | Stops | `deploy/consumers.yaml exists, but deploy/parts/consumers.sh was not sourced, so its consumers would not be deployed.` |
 
 The log of a deployment that declares the consumer `email` twice in `deploy/consumers.yaml`:
 
@@ -130,6 +121,14 @@ email
 ```
 
 All checks are listed in [Deployment checks](../reference/deployment-checks.md).
+
+`kubectl apply` does not prune the `Deployment` of a renamed or removed consumer, delete `consumer-<old-name>` yourself, for `DEFAULT_CONSUMERS` as well:
+
+| Resource | Left behind when | What the deployment does |
+| --- | --- | --- |
+| `deployment.apps/consumer-<name>` | the consumer is renamed or removed, in `DEFAULT_CONSUMERS` as in `deploy/consumers.yaml` | Nothing |
+
+All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
 
 <details>
 <summary>Cluster requirements</summary>

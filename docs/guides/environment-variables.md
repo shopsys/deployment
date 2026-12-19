@@ -14,7 +14,7 @@ A project defines the variables of its own, e.g. the address of a service, and g
 
 ## Setup
 
-Each task below changes `deploy-project.sh`.
+Define custom variables or give the variables to a container of your own.
 
 ### Define custom variables
 

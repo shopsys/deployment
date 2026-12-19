@@ -14,7 +14,7 @@ The report of a production deployment with RabbitMQ and Gotenberg switched off:
 
 <!-- tests/scenarios/without-rabbitmq-and-gotenberg/expected/output.log -->
 ```text
-[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see README.md):
+[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see docs/reference/leftover-resources.md in shopsys/deployment):
     statefulset.apps/rabbitmq
     service/rabbitmq
     ingress.networking.k8s.io/rabbitmq-domain

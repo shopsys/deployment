@@ -18,15 +18,21 @@ installation.md
   ## Install the package             composer require
   ## Add the files of the project    deploy-project.sh, basicHttpAuth, nginx.yaml, each with its link to project-base
   ## Set up GitLab CI                the stage, the template and the jobs, as yaml blocks
-  ## Set the CI/CD variables         table | Variable | Default | Set in | Description | of the required variables
+  ## Set the CI/CD variables         table | Variable | Default | Set in | Description |, the rows of the group
+                                     Installation of docs/reference/variables.md (first sentence of the description)
   ## Deploy for the first time       FIRST_DEPLOY=1, then FIRST_DEPLOY=0
   <details> Cluster requirements     what every project needs on the cluster
 
 deploy-project.md
   ## Layout of the file              the paths, deploy(), merge() and the case, as an annotated bash skeleton
-  ## Declarations                    table | Variable | Default | Set in | Description | of what deploy() declares
+  ## Declarations                    table | Variable | Default | Set in | Description |, the rows of the group
+                                     Structure of deploy-project.sh of docs/reference/variables.md, the other
+                                     declarations are named with a link to their guides
   ## Parts and their order           table | Part | Required | Must be sourced | What it prepares |, in the order of the file
   ## The merge function              DEFAULT_CONSUMERS and the merge of the configuration
+
+Tables of variables repeat the rows of the reference group the same way a guide does (same first three cells, first
+sentence of the description, sorted by name) and are followed by the same "All variables are listed in ..." line.
 
 Every page ends with ## Related pages, its first item is the next page of getting started (deploy-project.md points
 to the guides).

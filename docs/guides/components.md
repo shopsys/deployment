@@ -9,12 +9,12 @@ A project switches off a component it does not use, publishes the RabbitMQ manag
 | --- | --- |
 | **You set** | `STOREFRONT_ENABLED`, `RABBITMQ_ENABLED`, `GOTENBERG_ENABLED`, `RABBITMQ_DOMAIN_HOSTNAME`, `RABBITMQ_IP_WHITELIST`, `NGINX_VERSION`, `REDIS_VERSION`, `REDIS_EXPORTER_VERSION`, `RABBITMQ_VERSION`, `GOTENBERG_VERSION`, the `source` of `deploy/parts/domain-rabbitmq-management.sh` |
 | **Where** | `deploy-project.sh`, CI/CD variable |
-| **Default** | All three components are deployed, the RabbitMQ management is not published, the images are those of the installed version of the package |
+| **Default** | All components are deployed, the RabbitMQ management is not published |
 | **Cluster** | Nothing extra |
 
 ## Setup
 
-Each task below changes how the components of the project are deployed.
+Switch off a component, publish the RabbitMQ management or set the versions of the images.
 
 ### Switch off a component
 
@@ -50,7 +50,7 @@ Nothing is deployed for a switched off component, and the deployment does not wa
 
 What the project has to change:
 
-- **`orchestration/kubernetes/configmap/nginx.yaml`**: without the Storefront it must not proxy to `storefront:3000`. nginx does not start when it cannot resolve the host of an upstream, and it runs in the pod of PHP-FPM, so the new pods would never become ready. It may seem to work while the `storefront` service of an earlier deployment still exists, change it before you delete the Storefront that stayed behind.
+- **`orchestration/kubernetes/configmap/nginx.yaml`**: without the Storefront it must not proxy to `storefront:3000`, as the upstream `storefront-upstream` of the [`nginx.yaml` of project-base](https://github.com/shopsys/shopsys/blob/HEAD/project-base/app/orchestration/kubernetes/configmap/nginx.yaml) does. nginx does not start when it cannot resolve the host of an upstream, and it runs in the pod of PHP-FPM, so the new pods would never become ready. It may seem to work while the `storefront` service of an earlier deployment still exists, change it before you delete the Storefront that stayed behind.
 - **`VARS` in `deploy-project.sh`**: every variable listed there has to be set, so remove the placeholders of a switched off component: `STOREFRONT_TAG` without the Storefront, `RABBITMQ_DEFAULT_USER`, `RABBITMQ_DEFAULT_PASS` and `RABBITMQ_IP_WHITELIST` without RabbitMQ. The CI/CD variables are not needed either.
 - **`ENVIRONMENT_VARIABLES`**: a variable must not point at the host `rabbitmq` or `gotenberg` of a switched off component. The deployment warns about it, but it does not stop, the host may be provided otherwise.
 - **Overridden `kustomization.yaml` files**: the manifests of a switched off component are removed from them when they are listed under the paths of the package, e.g. `../../deployments/storefront.yaml`. A kustomization that deploys a resource of the component in another way stops the deployment.
@@ -128,17 +128,17 @@ A switch that is not `1` or `0` stops the deployment while the parts prepare the
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
 | A component switch is not `1` or `0` | Preparation | Stops | `<COMPONENT>_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "<value>" given` |
-| A kustomization deploys a resource of a switched off component | Validation | Stops | `<COMPONENT>_ENABLED=0, but the <configuration> still deploys <resource> (e.g. an overridden kustomization.yaml listing it under another path, or a manifest of the project).` |
-| A kustomization deploys the RabbitMQ management `Ingress` without a hostname | Validation | Stops | `The <configuration> contains the RabbitMQ management Ingress (rabbitmq-domain) without a hostname, it would be a catch-all of the ingress class.` |
 | A patch patches only resources that are not deployed | Preparation | Skips the patch | `orchestration/kubernetes/patches/<directory>/<file> is not applied, it patches resources that are not deployed: <resources>` |
 | A patch patches resources that are not deployed together with other resources | Preparation | Stops | `orchestration/kubernetes/patches/<directory>/<file> patches resources that are not deployed (<resources>) together with other resources, it can be applied only as a whole.` |
-| Environment variables point at a switched off Gotenberg | Validation | Warns | `GOTENBERG_ENABLED=0, but the environment variables <names> point at the Gotenberg of the project (the host gotenberg), which is not deployed.` |
-| Environment variables point at a switched off RabbitMQ | Validation | Warns | `RABBITMQ_ENABLED=0, but the environment variables <names> point at the RabbitMQ of the project (the host rabbitmq), which is not deployed.` |
-| The namespace holds resources of earlier deployments that this deployment does not apply | End | Warns | `The namespace still contains resources of earlier deployments that this deployment does not deploy (see README.md):` |
 | The RabbitMQ management has no hostname | Preparation | Skips the management `Ingress` | `The RabbitMQ management is not published, its Ingress has no hostname: source deploy/parts/domain-rabbitmq-management.sh before deploy/parts/kubernetes-variables.sh to publish it` |
-| The webserver kustomization refers to a switched off Storefront | Validation | Warns | `STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml).` |
 | `USING_STOREFRONT` is set | Preparation | Warns | `USING_STOREFRONT is not used anymore, remove it (STOREFRONT_ENABLED=0 switches the Storefront off).` |
 | `USING_STOREFRONT=false` is set while the Storefront is switched on | Preparation | Warns | `USING_STOREFRONT is not used anymore, the Storefront is deployed.` |
+| A kustomization deploys a resource of a switched off component | Validation | Stops | `<COMPONENT>_ENABLED=0, but the <configuration> still deploys <resource> (e.g. an overridden kustomization.yaml listing it under another path, or a manifest of the project).` |
+| A kustomization deploys the RabbitMQ management `Ingress` without a hostname | Validation | Stops | `The <configuration> contains the RabbitMQ management Ingress (rabbitmq-domain) without a hostname, it would be a catch-all of the ingress class.` |
+| Environment variables point at a switched off Gotenberg | Validation | Warns | `GOTENBERG_ENABLED=0, but the environment variables <names> point at the Gotenberg of the project (the host gotenberg), which is not deployed.` |
+| Environment variables point at a switched off RabbitMQ | Validation | Warns | `RABBITMQ_ENABLED=0, but the environment variables <names> point at the RabbitMQ of the project (the host rabbitmq), which is not deployed.` |
+| The webserver kustomization refers to a switched off Storefront | Validation | Warns | `STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml).` |
+| The namespace holds resources of earlier deployments that this deployment does not apply | End | Warns | `The namespace still contains resources of earlier deployments that this deployment does not deploy (see docs/reference/leftover-resources.md in shopsys/deployment):` |
 
 The log of a deployment with a switch that is not `1` or `0`:
 
@@ -158,7 +158,7 @@ Prepare Kubernetes variables [OK]
 [WARNING] USING_STOREFRONT is not used anymore, remove it (STOREFRONT_ENABLED=0 switches the Storefront off).
     orchestration/kubernetes/patches/webserver/storefront-translations-init-container.yaml is not applied, it patches resources that are not deployed: Deployment/storefront
 ...
-[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see README.md):
+[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see docs/reference/leftover-resources.md in shopsys/deployment):
     deployment.apps/storefront
     service/storefront
     horizontalpodautoscaler.autoscaling/storefront
@@ -183,13 +183,27 @@ Prepare Kubernetes variables [OK]
     The RabbitMQ management is not published, its Ingress has no hostname: source deploy/parts/domain-rabbitmq-management.sh before deploy/parts/kubernetes-variables.sh to publish it
 ```
 
+All checks are listed in [Deployment checks](../reference/deployment-checks.md).
+
 Switching a component off on an existing environment does not delete what an earlier deployment deployed.
-The deployment reports the resources at its end with the command that deletes them, and never deletes them, see [Resources that are no longer deployed](../reference/leftover-resources.md).
+The deployment reports these resources at its end with the command that deletes them, and never deletes them:
+
+| Resource | Left behind when | What the deployment does |
+| --- | --- | --- |
+| `deployment.apps/gotenberg` | `GOTENBERG_ENABLED=0` | Reports it |
+| `deployment.apps/storefront` | `STOREFRONT_ENABLED=0` | Reports it |
+| `horizontalpodautoscaler.autoscaling/storefront` | `STOREFRONT_ENABLED=0` | Reports it |
+| `ingress.networking.k8s.io/rabbitmq-domain` | `RABBITMQ_ENABLED=0`, or RabbitMQ is switched on and `deploy/parts/domain-rabbitmq-management.sh` is not sourced | Reports it |
+| `persistentvolumeclaim/rabbitmq-data-rabbitmq-0` | `RABBITMQ_ENABLED=0`, the claim holds the messages that were not consumed yet | Reports it |
+| `service/gotenberg` | `GOTENBERG_ENABLED=0` | Reports it |
+| `service/rabbitmq` | `RABBITMQ_ENABLED=0` | Reports it |
+| `service/storefront` | `STOREFRONT_ENABLED=0` | Reports it |
+| `statefulset.apps/rabbitmq` | `RABBITMQ_ENABLED=0` | Reports it |
+
+All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
 
 > [!WARNING]
 > The persistent volume claim `rabbitmq-data-rabbitmq-0` holds the messages of RabbitMQ that were not consumed yet. Make sure the queues are empty before you delete it.
-
-All checks are listed in [Deployment checks](../reference/deployment-checks.md).
 
 ## Related pages
 

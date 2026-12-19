@@ -14,7 +14,7 @@ A project wants it to run more replicas of them under load.
 
 ## Setup
 
-Switch the autoscaling on, and change the bounds of the replicas when the defaults do not fit.
+Switch the autoscaling on, and change the number of replicas when the defaults do not fit.
 
 ### Switch the autoscaling on
 
@@ -75,13 +75,6 @@ A failure to delete the previous autoscaler is skipped, a failure to apply the n
 - **With `RUNNING_PRODUCTION=0`** both autoscalers keep 2 replicas whatever the variables say.
 - **The CPU request** of both containers is `500m` in the manifests. `PHP_FPM_CPU_REQUEST` and `STOREFRONT_CPU_REQUEST` change it, and `DOWNSCALE_RESOURCE=1` or `RUNNING_PRODUCTION=0` lowers it to `0.01`.
 
-| Resource | Left behind when | What the deployment does |
-| --- | --- | --- |
-| `horizontalpodautoscaler.autoscaling/storefront` | `ENABLE_AUTOSCALING` is not `true` while the Storefront is switched on | Nothing |
-| `horizontalpodautoscaler.autoscaling/webserver-php-fpm` | `ENABLE_AUTOSCALING` is not `true` | Nothing |
-
-All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
-
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
 | The autoscaler of PHP-FPM cannot be applied | Deployment | Stops | `Deploy Horizontal pod autoscaler for Backend` |
@@ -101,6 +94,15 @@ Deploy new Webserver and PHP-FPM container:
 ```
 
 All checks are listed in [Deployment checks](../reference/deployment-checks.md).
+
+An autoscaler deployed earlier stays in the namespace when `ENABLE_AUTOSCALING` is not `true`:
+
+| Resource | Left behind when | What the deployment does |
+| --- | --- | --- |
+| `horizontalpodautoscaler.autoscaling/storefront` | `ENABLE_AUTOSCALING` is not `true` while the Storefront is switched on | Nothing |
+| `horizontalpodautoscaler.autoscaling/webserver-php-fpm` | `ENABLE_AUTOSCALING` is not `true` | Nothing |
+
+All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
 
 <details>
 <summary>Cluster requirements</summary>

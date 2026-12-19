@@ -14,7 +14,7 @@ A project wants it to watch how fast its most important pages respond in the env
 
 ## Setup
 
-Add the probes first, the other tasks are optional.
+Add the probes first, the other tasks (probe another domain, probe a domain with HTTP auth, switch the probes off, remove all probes) are optional.
 
 ### Add probes
 
@@ -131,51 +131,43 @@ The job name of every probe is `ttfb`.
 
 The value of `RUNNING_PRODUCTION` does not affect whether the probes are generated, it only affects HTTP auth.
 The probes are applied together with the webserver.
-Before the crons are locked, the deployment lists the probes of the namespace and asks the cluster to validate the generated probes and the deletion of the probes that are no longer configured (dry runs).
+Before the crons are locked, the deployment lists the probes of the namespace and asks the cluster to validate the generated probes and the deletion of the probes that are not configured (dry runs).
 A cluster without the `Probe` CRD, a missing permission or a probe refused by the cluster stops the deployment there.
 A probe the cluster accepts may still measure nothing: Prometheus Operator leaves out a probe with an unknown scrape class or without the labels Prometheus selects by, and an unknown module fails every measurement.
 
 A probe that cannot be generated is skipped with a warning: an invalid type, a URL instead of a path, a `TTFB_PROBES_DOMAIN` that is not the name of a set variable, HTTP auth without `HTTP_AUTH_CREDENTIALS`, or a missing probe template.
 When no probe is generated, a cluster without the `Probe` CRD or a missing permission does not stop the deployment (`[SKIP]`).
 
-After the webserver is applied, the deployment deletes the probes with the labels above that are no longer configured, so a removed or renamed probe type is cleaned up automatically.
+After the webserver is applied, the deployment deletes the probes with the labels above that are not configured, so a removed or renamed probe type is cleaned up automatically.
 `Probe` objects without these labels (for example created by hand) are never deleted.
 When any configured probe is skipped with a warning, nothing is deleted in that deployment, so a configuration mistake does not remove the probes that are already deployed.
 
-| Resource | Left behind when | What the deployment does |
-| --- | --- | --- |
-| `probe.monitoring.coreos.com/<name>` | a probe created by other means is not configured in `TTFB_PROBES` | Nothing |
-| `probe.monitoring.coreos.com/ttfb-<lowercased-type>` | its type is removed from `TTFB_PROBES`, or `TTFB_PROBES` is emptied or removed, in the environment `prod` | Deletes it |
-| `probe.monitoring.coreos.com/ttfb-<lowercased-type>` | its type is removed while another configured probe is skipped with a warning, `TTFB_PROBES_ENABLED=0` is set or `deploy/parts/probes.sh` is not sourced | Nothing |
-
-All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
-
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
-| A configured probe was not generated | Deployment | Skips the deletion of the probes that are not configured | `Delete TTFB probes that are no longer configured [SKIP] some TTFB probes were not generated, see the warnings above` |
-| A probe created by other means measures the same series as a generated probe | Cluster check | Warns | `<probe> was not created by this package and measures the same series as <probe> (<series>), the page is measured twice until <probe> is deleted` |
-| A probe created by the package changes its series | Cluster check | Warns | `<probe> changes from "<series>" to "<series>", its metrics start as new series` |
 | A probe path is a URL | Preparation | Warns, skips the probe | `the value of the probe type "<type>" is a URL, a path on the domain of <name> is expected - skipped` |
-| A probe taken over loses a label of the object | Cluster check | Warns | `<probe> loses <labels> (set by its last kubectl apply, the generated probe does not have it).` |
-| A probe taken over would change its series | Cluster check | Stops | `<probe> would change from "<series>" to "<series>" and its metrics would start as new series.` |
-| A probe taken over would lose a label of its target or its relabelings | Cluster check | Stops | `<probe> would lose <fields> (set by its last kubectl apply, the generated probe does not have it) and its metrics would start as new series.` |
 | A probe type is invalid | Preparation | Warns, skips the probe | `invalid probe type "<type>" (only letters and digits optionally separated by single hyphens are allowed, at most 58 characters) - skipped` |
 | `deploy/parts/probes.sh` is sourced before `deploy/parts/kubernetes-variables.sh` | Preparation | Stops | `deploy/parts/probes.sh has to be sourced after deploy/parts/kubernetes-variables.sh (right before deploy/parts/deploy.sh)` |
-| The cluster refuses the listing or the deletion of the probes while no probe is generated | Cluster check | Skips the check | `Check TTFB probes [SKIP]` |
-| The cluster refuses the probes, their listing or their deletion | Cluster check | Stops | `Check TTFB probes` |
-| The environment is not `prod` | Preparation | Skips the probes | `Prepare TTFB probes [SKIP] the probes are deployed only to the environment prod, this one is <environment>` |
-| The last applied configuration of a probe taken over cannot be read | Cluster check | Warns | `the last applied configuration of <probe> cannot be read, what the probe loses by being taken over was not checked` |
+| The environment is not `prod` | Preparation | Skips the probes | `Prepare TTFB probes the probes are deployed only to the environment prod, this one is <environment>` |
 | The probe template is missing | Preparation | Warns, skips every probe | `probe template <path> not found - skipping all TTFB probes` |
 | The probed domain has HTTP auth, but `HTTP_AUTH_CREDENTIALS` is empty | Preparation | Warns, skips every probe | `HTTP auth is active for <name> but HTTP_AUTH_CREDENTIALS is not set - skipping all TTFB probes` |
-| The probes are switched off | Preparation | Skips the probes | `Prepare TTFB probes [SKIP] switched off by TTFB_PROBES_ENABLED=0` |
-| The probes that are not configured cannot be deleted | Deployment | Skips the deletion | `Delete TTFB probes that are no longer configured [SKIP]` |
+| The probes are switched off | Preparation | Skips the probes | `Prepare TTFB probes switched off by TTFB_PROBES_ENABLED=0` |
 | The variable named in `TTFB_PROBES_DOMAIN` is empty | Preparation | Warns, skips every probe | `domain variable <name> is not set - skipping all TTFB probes` |
-| `TTFB_PROBES` is changed after `deploy/parts/probes.sh` is sourced | Validation | Stops | `TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it.` |
-| `TTFB_PROBES` is not an associative array | Preparation | Stops | `TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...)), see README.md, section Enable TTFB monitoring` |
-| `TTFB_PROBES` is set, but `deploy/parts/probes.sh` is not sourced | Validation | Stops | `TTFB_PROBES is set, but deploy/parts/probes.sh was not sourced, so the probes would not be deployed.` |
+| `TTFB_PROBES` is not an associative array | Preparation | Stops | `TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...)), see docs/guides/ttfb-monitoring.md in shopsys/deployment` |
 | `TTFB_PROBES_DOMAIN` is not the name of a variable | Preparation | Warns, skips every probe | `TTFB_PROBES_DOMAIN has to be the name of the variable with the domain (e.g. DOMAIN_HOSTNAME_2), "<value>" is not a name of a variable - skipping all TTFB probes` |
 | `TTFB_PROBES_ENABLED` is not `1` or `0` | Preparation | Stops | `TTFB_PROBES_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "<value>" given` |
 | Two probe types differ only in letter case | Preparation | Stops | `probe types "<type>" and "<type>" differ only in letter case and would both create the probe ttfb-<lowercased-type> - rename or remove one of them` |
+| `TTFB_PROBES` is changed after `deploy/parts/probes.sh` is sourced | Validation | Stops | `TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it.` |
+| `TTFB_PROBES` is set, but `deploy/parts/probes.sh` is not sourced | Validation | Stops | `TTFB_PROBES is set, but deploy/parts/probes.sh was not sourced, so the probes would not be deployed.` |
+| A probe created by other means measures the same series as a generated probe | Cluster check | Warns | `<probe> was not created by this package and measures the same series as <probe> (<series>), the page is measured twice until <probe> is deleted` |
+| A probe created by the package changes its series | Cluster check | Warns | `<probe> changes from "<series>" to "<series>", its metrics start as new series` |
+| A probe taken over loses a label of the object | Cluster check | Warns | `<probe> loses <labels> (set by its last kubectl apply, the generated probe does not have it).` |
+| A probe taken over would change its series | Cluster check | Stops | `<probe> would change from "<series>" to "<series>" and its metrics would start as new series.` |
+| A probe taken over would lose a label of its target or its relabelings | Cluster check | Stops | `<probe> would lose <fields> (set by its last kubectl apply, the generated probe does not have it) and its metrics would start as new series.` |
+| The cluster refuses the listing or the deletion of the probes while no probe is generated | Cluster check | Skips the check | `Check TTFB probes` |
+| The cluster refuses the probes, their listing or their deletion | Cluster check | Stops | `Check TTFB probes` |
+| The last applied configuration of a probe taken over cannot be read | Cluster check | Warns | `the last applied configuration of <probe> cannot be read, what the probe loses by being taken over was not checked` |
+| A configured probe was not generated | Deployment | Skips the deletion of the probes that are not configured | `Delete TTFB probes that are no longer configured some TTFB probes were not generated, see the warnings above` |
+| The probes that are not configured cannot be deleted | Deployment | Skips the deletion | `Delete TTFB probes that are no longer configured` |
 
 The log of a deployment with probes:
 
@@ -197,6 +189,16 @@ Deploy new Webserver and PHP-FPM container:
 ```
 
 All checks are listed in [Deployment checks](../reference/deployment-checks.md).
+
+The deployment deletes a probe it created when its type is removed, and leaves the other probes:
+
+| Resource | Left behind when | What the deployment does |
+| --- | --- | --- |
+| `probe.monitoring.coreos.com/<name>` | a probe created by other means is not configured in `TTFB_PROBES` | Nothing |
+| `probe.monitoring.coreos.com/ttfb-<lowercased-type>` | its type is removed from `TTFB_PROBES`, or `TTFB_PROBES` is emptied or removed, in the environment `prod` | Deletes it |
+| `probe.monitoring.coreos.com/ttfb-<lowercased-type>` | its type is removed while another configured probe is skipped with a warning, `TTFB_PROBES_ENABLED=0` is set or `deploy/parts/probes.sh` is not sourced | Nothing |
+
+All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
 
 <details>
 <summary>Cluster requirements</summary>

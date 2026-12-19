@@ -37,7 +37,7 @@ The stages are the ones named in [Deployment checks](../reference/deployment-che
 5. **Deployment**: the deployment locks the crons and waits until the running cron jobs are done, then runs the migration job, which is applied with Redis, RabbitMQ, Gotenberg and the consumers. The site stays in the maintenance page until the new version is deployed.
 6. **Deployment**: when the migration job succeeds, the cron is deployed, then the webserver kustomization (PHP-FPM, nginx, the Storefront, the ingresses and the probes). The autoscalers of PHP-FPM and the Storefront are deleted before and applied again after the rollout, which the deployment waits for.
 7. **End**: the deployment turns the maintenance page off, cleans the old Redis keys and the cache of the Storefront and runs the Phing target `build-deploy-part-3-non-blocking` when the application has it.
-8. **End**: the deployment checks that every domain answers, reports the resources of earlier deployments that are no longer deployed (see [Resources that are no longer deployed](../reference/leftover-resources.md)) and sends the Slack end message.
+8. **End**: the deployment checks that every domain answers, reports the resources of earlier deployments that this deployment does not deploy (see [Resources that are no longer deployed](../reference/leftover-resources.md)) and sends the Slack end message.
 
 When the migration job fails, the deployment restarts the cron pod, turns the maintenance page off, prints the log of the job and stops.
 When the new pods do not become ready, the deployment stops before the maintenance page is turned off and the state of the application has to be checked by hand.

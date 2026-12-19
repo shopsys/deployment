@@ -9,7 +9,7 @@ A project adds an instance when part of its cron work has to run on its own sche
 | --- | --- |
 | **You set** | `CRON_INSTANCES`, a Phing target |
 | **Where** | `deploy-project.sh`, the Phing configuration of the application |
-| **Default** | No instance is declared |
+| **Default** | The cron pod runs no job |
 | **Cluster** | Nothing extra |
 
 ## Setup
@@ -52,11 +52,7 @@ The part `deploy/parts/cron.sh` writes a line to the crontab of the cron pod for
 - **Before the migration**: when a cron pod is ready, the deployment locks the crons by `phing cron-lock` so that no new iteration starts, and waits by `phing -S cron-watch` until the running cron jobs are done.
 - **After the migration**: the deployment applies the new cron pod. When the migration fails, it restarts the previous cron pod and turns the maintenance page off.
 
-| Check | Stage | Result | Message in the log |
-| --- | --- | --- | --- |
-| The cron cannot be applied | Deployment | Stops | `Deploy new cron container` |
-| The crons cannot be locked | Deployment | Stops | `Lock crons to prevent run next iteration` |
-| The running cron jobs cannot be waited for | Deployment | Stops | `Waiting until all cron instances are done` |
+The checks of locking the crons, waiting for the running jobs and applying the cron pod are made in every deployment, see the group [Overview](../reference/deployment-checks.md#overview) of [Deployment checks](../reference/deployment-checks.md).
 
 The log of a deployment of a project with a cron instance:
 
@@ -69,8 +65,6 @@ Waiting until all cron instances are done [OK]
 ...
 Deploy new cron container [OK]
 ```
-
-All checks are listed in [Deployment checks](../reference/deployment-checks.md).
 
 ## Related pages
 

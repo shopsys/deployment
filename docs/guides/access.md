@@ -8,17 +8,17 @@ A project changes the credentials, lets trusted addresses skip the HTTP auth, re
 | At a glance | |
 | --- | --- |
 | **You set** | `HTTP_AUTH_CREDENTIALS`, `WHITELIST_IPS`, `DEFAULT_WHITELIST_IPS`, `MCP_INGRESS_ENABLED`, `MCP_IP_WHITELIST` |
-| **Where** | the htpasswd file, `deploy-project.sh`, CI/CD variable |
+| **Where** | `deploy/basicHttpAuth`, `deploy-project.sh`, CI/CD variable |
 | **Default** | HTTP auth on every domain unless `RUNNING_PRODUCTION=1`, no address skips it, the MCP ingress is published for every address |
 | **Cluster** | Nothing extra |
 
 ## Setup
 
-Each task below changes who can reach the domains of an environment.
+Change the HTTP auth credentials, let IP addresses skip the HTTP auth, restrict the MCP ingress to IP addresses or switch it off.
 
 ### Change the HTTP auth credentials
 
-The htpasswd file `deploy/basicHttpAuth` of project-base holds the login `username` and the password `password`, see [basicHttpAuth](https://github.com/shopsys/project-base/blob/HEAD/app/deploy/basicHttpAuth).
+The htpasswd file `deploy/basicHttpAuth` of project-base holds the login `shopsys` and the password `shopsys`, see [basicHttpAuth](https://github.com/shopsys/shopsys/blob/HEAD/project-base/app/deploy/basicHttpAuth).
 
 1. Generate the line of a login:
 
@@ -132,9 +132,17 @@ Prepare namespace to run project:
     Create or update secret for http auth [OK]
 ```
 
-The ingress `eshop-mcp` and the secret `http-auth` stay in the namespace when the deployment stops applying them, and the deployment does not delete or report them, see [Resources that are no longer deployed](../reference/leftover-resources.md).
 The ingresses need the ingress controller every installation needs, see [Installation](../getting-started/installation.md).
 All checks are listed in [Deployment checks](../reference/deployment-checks.md).
+
+The ingress `eshop-mcp` and the secret `http-auth` stay in the namespace when the deployment stops applying them, and the deployment does not delete or report them:
+
+| Resource | Left behind when | What the deployment does |
+| --- | --- | --- |
+| `ingress.networking.k8s.io/eshop-mcp` | `MCP_INGRESS_ENABLED` is set to a value other than `1` | Nothing |
+| `secret/http-auth` | `RUNNING_PRODUCTION=1` and `FORCE_HTTP_AUTH_IN_PRODUCTION` lists no domain | Nothing |
+
+All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
 
 ## Related pages
 

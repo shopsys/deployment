@@ -14,7 +14,7 @@ A project wants it to run few pods while the queues are empty and many while the
 
 ## Setup
 
-The consumers have to be declared in `deploy/consumers.yaml`, see [Declare consumers](consumers.md#declare-consumers-in-consumersyaml).
+Autoscale a consumer or scale it to zero, the consumers have to be declared in `deploy/consumers.yaml`, see [Declare consumers](consumers.md#declare-consumers-in-consumersyaml).
 
 ### Autoscale a consumer
 
@@ -109,19 +109,12 @@ Keep the label `consumer-autoscaling: "true"` in an overridden template: the dep
 > The autoscalers are cleaned up only while `deploy/consumers.yaml` exists.
 > Before removing the file, deploy once with `ENABLE_CONSUMER_AUTOSCALING=false`, or delete the autoscalers yourself with `kubectl delete hpa --namespace=<namespace> -l consumer-autoscaling=true`, otherwise they keep overriding the static replicas.
 
-| Resource | Left behind when | What the deployment does |
-| --- | --- | --- |
-| `horizontalpodautoscaler.autoscaling/consumer-<name>` | `deploy/consumers.yaml` exists and the consumer loses its `autoscaling` block, is renamed or removed, or `ENABLE_CONSUMER_AUTOSCALING` is `false` | Deletes it |
-| `horizontalpodautoscaler.autoscaling/consumer-<name>` | `deploy/consumers.yaml` is removed | Nothing |
-
-All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
-
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
-| Consumers are autoscaled while RabbitMQ is switched off | Validation | Warns | `RABBITMQ_ENABLED=0, but consumers are autoscaled by the backlog of the queues of the RabbitMQ of the project, which is not deployed.` |
 | `ENABLE_CONSUMER_AUTOSCALING` is not `true` or `false` | Preparation | Stops | `ENABLE_CONSUMER_AUTOSCALING must be true or false, got '<value>'` |
-| The autoscalers of consumers that are not autoscaled any more cannot be deleted | Deployment | Stops | `Delete Horizontal pod autoscalers of consumers no longer autoscaled` |
+| Consumers are autoscaled while RabbitMQ is switched off | Validation | Warns | `RABBITMQ_ENABLED=0, but consumers are autoscaled by the backlog of the queues of the RabbitMQ of the project, which is not deployed.` |
 | The cluster refuses the autoscalers of consumers, their listing or their deletion | Cluster check | Stops | `Check Horizontal pod autoscalers of consumers` |
+| The autoscalers of consumers that are not autoscaled any more cannot be deleted | Deployment | Stops | `Delete Horizontal pod autoscalers of consumers no longer autoscaled` |
 
 The log of a deployment with autoscaled consumers:
 
@@ -140,6 +133,15 @@ Migrate Application (database migrations, elasticsearch migrations, ...):
 ```
 
 All checks are listed in [Deployment checks](../reference/deployment-checks.md).
+
+The deployment deletes the autoscaler of a consumer that is not autoscaled, and leaves it when `deploy/consumers.yaml` is removed:
+
+| Resource | Left behind when | What the deployment does |
+| --- | --- | --- |
+| `horizontalpodautoscaler.autoscaling/consumer-<name>` | `deploy/consumers.yaml` exists and the consumer loses its `autoscaling` block, is renamed or removed, or `ENABLE_CONSUMER_AUTOSCALING` is `false` | Deletes it |
+| `horizontalpodautoscaler.autoscaling/consumer-<name>` | `deploy/consumers.yaml` is removed | Nothing |
+
+All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
 
 <details>
 <summary>Cluster requirements</summary>

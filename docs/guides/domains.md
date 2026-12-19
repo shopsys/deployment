@@ -3,7 +3,7 @@
 # Add and remove domains
 
 The deployment publishes the project on every domain listed in `DOMAINS`, each with its own ingress and TLS certificate.
-A project adds a domain for another language or country, removes one it no longer serves, and can keep some domains behind HTTP auth while it launches the others.
+A project adds a domain for another language or country, removes one it stops serving, and can keep some domains behind HTTP auth while it launches the others.
 
 | At a glance | |
 | --- | --- |
@@ -14,7 +14,7 @@ A project adds a domain for another language or country, removes one it no longe
 
 ## Setup
 
-Each task below changes `DOMAINS` or the CI/CD variables of the domains.
+Add a domain, remove a domain or launch only some of the domains.
 
 ### Add a domain
 
@@ -60,7 +60,7 @@ The example adds a third domain to a project with two:
    ```
 
 The ingresses are numbered from `0` in the order of `DOMAINS`.
-The ingress with the highest number of the former list is no longer applied, the ingresses with lower numbers are applied for the domains that now have those positions.
+The ingress with the highest number of the former list is not applied by the deployment, the ingresses with lower numbers are applied for the domains at those positions.
 
 ### Launch only some domains
 
@@ -123,8 +123,15 @@ Prepare Domains [OK]
 Check if website is running (www.example.com) [OK]
 ```
 
-The deployment does not delete the ingress of a removed domain and does not report it, see [Resources that are no longer deployed](../reference/leftover-resources.md).
 All checks are listed in [Deployment checks](../reference/deployment-checks.md).
+
+The deployment does not delete the ingress of a removed domain and does not report it:
+
+| Resource | Left behind when | What the deployment does |
+| --- | --- | --- |
+| `ingress.networking.k8s.io/eshop-domain-<index>` | `DOMAINS` lists fewer domains than before, the ingresses are numbered from `0` in the order of `DOMAINS` | Nothing |
+
+All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
 
 ## Related pages
 

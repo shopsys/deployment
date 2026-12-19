@@ -21,17 +21,16 @@ See [Installation](../getting-started/installation.md).
 | `GCLOUD_CONTAINER_REGISTRY_ACCOUNT` | Not set | CI/CD variable | The JSON key of the service account of the secret `dockerregistry` with `GCLOUD_DEPLOY=true`. |
 | `GCLOUD_CONTAINER_REGISTRY_EMAIL` | Not set | CI/CD variable | The email of the secret `dockerregistry` with `GCLOUD_DEPLOY=true`. |
 | `GCLOUD_DEPLOY` | Not set | CI/CD variable | `true` creates the secret `dockerregistry` for `eu.gcr.io` from `GCLOUD_CONTAINER_REGISTRY_ACCOUNT` instead of `DEPLOY_REGISTER_USER`. |
-| `KUBE_CONFIG` | Required | CI/CD variable | The kubeconfig of the deployment account, written to `/root/.kube/config` by the deploy job of `.gitlab-ci.yml`. |
+| `KUBE_CONFIG` | Required | `.gitlab-ci.yml` | The kubeconfig of the deployment account, written to `/root/.kube/config` by the deploy job of `.gitlab-ci.yml`. |
 | `PROJECT_NAME` | Required | CI/CD variable | The namespace of the environment, `<project>-<environment>` (`myproject-prod`): the part before the first dash is the project, the second dash-separated part the environment. The TTFB probes are deployed only to the environment `prod`. |
 | `RUNNING_PRODUCTION` | Required | CI/CD variable | `1` for a production environment, whose domains have no HTTP auth unless listed in `FORCE_HTTP_AUTH_IN_PRODUCTION`. `0` adds HTTP auth to every domain, sets `MAILER_FORCE_WHITELIST=true`, lowers the resource requests and keeps the autoscalers at 2 replicas. |
 | `S3_ENDPOINT` | Required | CI/CD variable | The address of the S3 storage, written to the `{{S3_ENDPOINT}}` placeholders of the manifests. |
-| `STOREFRONT_TAG` | Required | CI/CD variable | The image of the Storefront, written to the `{{STOREFRONT_TAG}}` placeholder when it is listed in `VARS`. Not needed with `STOREFRONT_ENABLED=0`, remove it from `VARS` then. |
-| `TAG` | Required | CI/CD variable | The image of the application (PHP-FPM, cron, the consumers and the migration job), written to the `{{TAG}}` placeholders when it is listed in `VARS`. |
+| `STOREFRONT_TAG` | Required | `.gitlab-ci.yml` | The image of the Storefront, written to the `{{STOREFRONT_TAG}}` placeholder when it is listed in `VARS`. Not needed with `STOREFRONT_ENABLED=0`, remove it from `VARS` then. |
+| `TAG` | Required | `.gitlab-ci.yml` | The image of the application (PHP-FPM, cron, the consumers and the migration job), written to the `{{TAG}}` placeholders when it is listed in `VARS`. |
 
 ## Variables read by deploy-project.sh of the project
 
-See [Installation](../getting-started/installation.md).
-The package does not read these variables: the [`deploy-project.sh` of project-base](https://github.com/shopsys/shopsys/blob/96b0fe73d77a4ae1472592de15544043ae392d7b/project-base/app/deploy/deploy-project.sh) gives them to the containers in `ENVIRONMENT_VARIABLES`, and a project with its own file may read others.
+The package does not read these variables: the [`deploy-project.sh` of project-base](https://github.com/shopsys/shopsys/blob/HEAD/project-base/app/deploy/deploy-project.sh) gives them to the containers in `ENVIRONMENT_VARIABLES` and passes further variables of the integrations of the application, which are not listed here.
 
 | Variable | Default | Set in | Description |
 | --- | --- | --- | --- |
@@ -43,6 +42,7 @@ The package does not read these variables: the [`deploy-project.sh` of project-b
 | `POSTGRES_DATABASE_IP_ADDRESS` | Not set | CI/CD variable | Given to the containers as `DATABASE_HOST`. |
 | `POSTGRES_DATABASE_PASSWORD` | Not set | CI/CD variable | Given to the containers as `DATABASE_PASSWORD`. |
 | `POSTGRES_DATABASE_PORT` | Not set | CI/CD variable | Given to the containers as `DATABASE_PORT`. |
+| `S3_REGION` | `us-east-1` | CI/CD variable | Given to the containers as `S3_REGION`. |
 | `S3_SECRET` | Not set | CI/CD variable | Given to the containers as `S3_SECRET`. |
 
 ## Structure of deploy-project.sh
