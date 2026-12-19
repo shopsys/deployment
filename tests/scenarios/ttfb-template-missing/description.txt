@@ -1,0 +1,1 @@
+a missing probe template: a warning, no probe is generated and no probe is deleted

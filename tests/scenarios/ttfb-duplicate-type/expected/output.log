@@ -1,0 +1,11 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare Consumers [SKIP]
+Prepare environment variables [OK]
+Prepare Kubernetes variables [OK]
+Prepare Cron [OK]
+Prepare Autoscaling [OK]
+Prepare TTFB probes
+    [OK] ttfb-detail (Detail): www.example.com/sample-product
+    [ERROR] probe types "Detail" and "detail" differ only in letter case and would both create the probe ttfb-detail - rename or remove one of them
+exit status of deploy-project.sh: 1

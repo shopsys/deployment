@@ -4,7 +4,8 @@
 # environment:
 # - DEPLOY_SIMULATION_ENVIRONMENT=existing: the project is deployed already (its pods run, the
 #   namespace and the secrets exist, the resources listed in DEPLOY_SIMULATION_EXISTING_RESOURCES
-#   as "kubectl get -o name" prints them exist),
+#   as "kubectl get -o name" prints them exist, and so do the probes of
+#   DEPLOY_SIMULATION_EXISTING_PROBES),
 # - DEPLOY_SIMULATION_ENVIRONMENT=new: the namespace is empty, the pods of a deployment run once
 #   the deployment is applied.
 # A command matching a pattern of DEPLOY_SIMULATION_FAIL fails. A failing wait for the completion
@@ -37,11 +38,19 @@ simulation_record "kubectl $(simulation_quote_arguments "$@")"
 if simulation_fails "${COMMAND}"; then
     echo "    ! simulated failure" >> "${DEPLOY_SIMULATION_LOG}"
     echo "error: simulated failure of \"${COMMAND}\"" >&2
+    # kubectl quotes the object it could not apply ("error when applying patch: ..."), with everything that is in it
+    if [ -f "${MANIFESTS_FILE}" ] && grep -q '^kind: Probe$' "${MANIFESTS_FILE}"; then
+        echo "error when applying patch: {\"spec\":{\"targets\":{\"staticConfig\":{\"static\":[\"$(yq e '.spec.targets.staticConfig.static[0]' "${MANIFESTS_FILE}")\"]}}}}" >&2
+    fi
     exit 1
 fi
 
 # A dry run validates the manifests, nothing is applied
 if [ -n "${MANIFESTS_FILE}" ] && [[ " $* " == *" --dry-run=server "* ]]; then
+    # kubectl warns about an object it is going to take over, a warning does not fail the command
+    if [ -f "${MANIFESTS_FILE}" ] && grep -q '^kind: Probe$' "${MANIFESTS_FILE}"; then
+        echo "Warning: resource probes/$(yq e '.metadata.name' "${MANIFESTS_FILE}") is missing the kubectl.kubernetes.io/last-applied-configuration annotation which is required by kubectl apply." >&2
+    fi
     exit 0
 fi
 
@@ -67,6 +76,58 @@ case " $* " in
             echo "Error from server (AlreadyExists): namespaces \"${3}\" already exists" >&2
             exit 1
         fi
+        ;;
+    " get probes.monitoring.coreos.com "*" -o json "*)
+        # The probes of DEPLOY_SIMULATION_EXISTING_PROBES, "<name>|<owner>|<job>|<project>|<type>[|<extra>[|<url>]]" per line.
+        # <owner>: a probe created by the package ("package") carries its labels, a probe created by other means ("other") does not,
+        # "managed-by-only" and "component-only" carry one of them.
+        # <extra>: "<label>=<value>" is one more label of the object, "applied:<label>=<value>" a label set by kubectl apply (it is in
+        # the last applied configuration), "applied-target:<label>=<value>" a label of the target set by kubectl apply,
+        # "broken-annotation" a last applied configuration that cannot be read.
+        # <url>: the URL the probe measures, by default one with credentials.
+        PROBES=()
+        if [ "${DEPLOY_SIMULATION_ENVIRONMENT}" = "existing" ]; then
+            while IFS='|' read -r PROBE_NAME PROBE_OWNER PROBE_JOB PROBE_PROJECT PROBE_TYPE PROBE_EXTRA PROBE_URL; do
+                if [ -z "${PROBE_NAME}" ]; then
+                    continue
+                fi
+
+                PROBE_LABELS=""
+                PROBE_TARGET_LABELS=""
+                PROBE_ANNOTATIONS="{}"
+                case "${PROBE_OWNER}" in
+                    package) PROBE_LABELS='"app.kubernetes.io/managed-by": "shopsys-deployment", "app.kubernetes.io/component": "ttfb-probe", "app.kubernetes.io/name": "'"${PROBE_NAME}"'"' ;;
+                    managed-by-only) PROBE_LABELS='"app.kubernetes.io/managed-by": "shopsys-deployment"' ;;
+                    component-only) PROBE_LABELS='"app.kubernetes.io/component": "ttfb-probe"' ;;
+                esac
+
+                PROBE_LABEL="${PROBE_EXTRA#*:}"
+                PROBE_LABEL='\"'"${PROBE_LABEL%%=*}"'\":\"'"${PROBE_LABEL#*=}"'\"'
+                case "${PROBE_EXTRA}" in
+                    broken-annotation)
+                        PROBE_ANNOTATIONS='{"kubectl.kubernetes.io/last-applied-configuration": "{not json"}'
+                        ;;
+                    applied-target:*)
+                        PROBE_ANNOTATIONS='{"kubectl.kubernetes.io/last-applied-configuration": "{\"spec\":{\"targets\":{\"staticConfig\":{\"labels\":{'"${PROBE_LABEL}"'}}}}}"}'
+                        PROBE_TARGET_LABELS=", ${PROBE_LABEL//\\/}"
+                        ;;
+                    applied:*)
+                        PROBE_ANNOTATIONS='{"kubectl.kubernetes.io/last-applied-configuration": "{\"metadata\":{\"labels\":{'"${PROBE_LABEL}"'}}}"}'
+                        PROBE_LABELS+="${PROBE_LABELS:+, }${PROBE_LABEL//\\/}"
+                        ;;
+                    ?*)
+                        PROBE_LABELS+="${PROBE_LABELS:+, }${PROBE_LABEL//\\/}"
+                        ;;
+                esac
+
+                PROBES+=('{"apiVersion": "monitoring.coreos.com/v1", "kind": "Probe", "metadata": {"name": "'"${PROBE_NAME}"'", "labels": {'"${PROBE_LABELS}"'}, "annotations": '"${PROBE_ANNOTATIONS}"'}, "spec": {"jobName": "'"${PROBE_JOB}"'", "targets": {"staticConfig": {"static": ["'"${PROBE_URL:-https://user:s@cret@www.example.com/}"'"], "labels": {"project": "'"${PROBE_PROJECT}"'", "type": "'"${PROBE_TYPE}"'"'"${PROBE_TARGET_LABELS}"'}}}}}')
+            done <<< "${DEPLOY_SIMULATION_EXISTING_PROBES:-}"
+        fi
+
+        printf '{"apiVersion": "v1", "kind": "List", "items": [%s]}\n' "$(IFS=,; echo "${PROBES[*]}")"
+        ;;
+    " delete probes.monitoring.coreos.com "*)
+        # a delete by a selector succeeds also when nothing matches
         ;;
     " delete "*)
         if [ "${DEPLOY_SIMULATION_ENVIRONMENT}" != "existing" ]; then

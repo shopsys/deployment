@@ -1,0 +1,1 @@
+TTFB_PROBES_DOMAIN with a domain instead of the name of a variable: a warning, no probe is generated and no probe is deleted

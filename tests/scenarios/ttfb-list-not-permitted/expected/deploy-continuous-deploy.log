@@ -1,0 +1,7 @@
+kubectl create namespace myproject-prod
+kubectl delete secret dockerregistry -n myproject-prod
+kubectl create secret docker-registry dockerregistry --docker-server=registry.example.com --docker-username=deploy-user --docker-password=deploy-password -n myproject-prod
+kubectl -n myproject-prod describe secrets/fe-api-keys
+kubectl get probes.monitoring.coreos.com --namespace=myproject-prod -o json
+    ! simulated failure
+exit status: 1

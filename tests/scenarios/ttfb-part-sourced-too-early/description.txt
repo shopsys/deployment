@@ -1,0 +1,1 @@
+deploy/parts/probes.sh sourced before deploy/parts/kubernetes-variables.sh stops the generation with an explanation
