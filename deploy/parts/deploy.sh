@@ -100,6 +100,31 @@ if [ -f "${BASE_PATH}/deploy/consumers.yaml" ]; then
     runCommand "ERROR" "check_consumer_hpas"
 fi
 
+# The TTFB probes are checked in the environment they are deployed to (see parts/probes.sh). When probes are deployed, a cluster that would
+# refuse them or a probe that would not keep its series when taken over stops the deployment here, before the crons are locked. When
+# none is generated, the check only reports the probes that are going to be deleted, and a cluster without the Probe CRD or an account
+# without the permissions does not stop the deployment.
+if [ "${TTFB_PROBES_MANAGED:-0}" = "1" ]; then
+    echo -n "Check TTFB probes "
+    if TTFB_PROBES_REPORT=$(check_ttfb_probes 2>&1); then
+        echo -e "[${GREEN}OK${NO_COLOR}]"
+        if [ -n "${TTFB_PROBES_REPORT}" ]; then
+            echo "${TTFB_PROBES_REPORT}"
+        fi
+    elif [ "${#TTFB_PROBE_NAMES[@]}" -gt 0 ]; then
+        echo -e "[${RED}ERROR${NO_COLOR}]"
+        echo ""
+        echo "${TTFB_PROBES_REPORT}"
+        slack_notification "error"
+        exit 1
+    else
+        # no probe is deployed, so a cluster that does not know the probes is not a reason to stop
+        echo -e "[${YELLOW}SKIP${NO_COLOR}]"
+        echo "${TTFB_PROBES_REPORT}"
+    fi
+    unset TTFB_PROBES_REPORT
+fi
+
 DEPLOYED_CRON_POD=$(ready_pod_name "cron") || true
 
 if [[ -n ${DEPLOYED_CRON_POD} ]]; then
@@ -217,6 +242,19 @@ else
     echo -n "    Deploy Webserver and PHP-FPM container "
 fi
 runCommand "ERROR" "kustomize build --load-restrictor LoadRestrictionsNone  \"${CONFIGURATION_TARGET_PATH}/kustomize/webserver\" | kubectl apply -f -"
+
+# The TTFB probes (see parts/probes.sh) were applied together with the webserver. The probes created by the package that are no longer
+# configured are deleted, the probes created by other means do not have its labels and are left untouched.
+if [ "${TTFB_PROBES_MANAGED:-0}" = "1" ]; then
+    if [ "${TTFB_PROBES_INCOMPLETE:-0}" = "1" ]; then
+        # Some configured probe was skipped with a warning (see parts/probes.sh). Deleting now would remove a probe that is still wanted,
+        # so nothing is deleted until the configuration is fixed.
+        echo -e "    Delete TTFB probes that are no longer configured [${YELLOW}SKIP${NO_COLOR}] some TTFB probes were not generated, see the warnings above"
+    else
+        echo -n "    Delete TTFB probes that are no longer configured "
+        runCommand "SKIP" "kubectl delete probes.monitoring.coreos.com --namespace=${PROJECT_NAME} --selector='$(ttfb_stale_probes_selector)'"
+    fi
+fi
 
 if component_enabled "STOREFRONT"; then
     echo -n "    Waiting for start new PHP-FPM and Storefront container (In case of fail you need to manually check what is state of application)"
