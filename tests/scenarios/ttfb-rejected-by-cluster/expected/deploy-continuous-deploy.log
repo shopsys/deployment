@@ -1,0 +1,12 @@
+kubectl create namespace myproject-prod
+kubectl delete secret dockerregistry -n myproject-prod
+kubectl create secret docker-registry dockerregistry --docker-server=registry.example.com --docker-username=deploy-user --docker-password=deploy-password -n myproject-prod
+kubectl create secret generic http-auth --from-file=auth=<BASE_PATH>/deploy/basicHttpAuth -n myproject-prod --dry-run -o yaml
+kubectl apply -f -
+    > Secret/http-auth
+kubectl -n myproject-prod describe secrets/fe-api-keys
+kubectl get probes.monitoring.coreos.com --namespace=myproject-prod -o json
+kubectl delete probes.monitoring.coreos.com --namespace=myproject-prod '--selector=app.kubernetes.io/managed-by=shopsys-deployment,app.kubernetes.io/component=ttfb-probe,app.kubernetes.io/name notin (ttfb-detail,ttfb-homepage)' --dry-run=server
+kubectl apply --dry-run=server --namespace=myproject-prod -f <BASE_PATH>/var/deployment/kubernetes/probes/probe-detail.yaml -f <BASE_PATH>/var/deployment/kubernetes/probes/probe-homepage.yaml
+    ! simulated failure
+exit status: 1

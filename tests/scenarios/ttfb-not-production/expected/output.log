@@ -1,0 +1,34 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare Consumers [SKIP]
+Prepare environment variables [OK]
+Prepare Kubernetes variables [OK]
+Prepare Cron [OK]
+Prepare Autoscaling [OK]
+Prepare TTFB probes [SKIP] the probes are deployed only to the environment prod, this one is devel
+
+=== Simulated deployment: continuous-deploy ===
+[WARNING] STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml). nginx does not start when it cannot resolve the host of an upstream, remove the Storefront from the nginx configuration of your project.
+Prepare namespace to run project:
+    Create namespace [SKIP]
+    Delete secret for docker registry [OK]
+    Create new secret for docker registry [OK]
+Lock crons to prevent run next iteration [OK]
+Waiting until all cron instances are done [OK]
+Migrate Application (database migrations, elasticsearch migrations, ...):
+    Delete previous migration pod [OK]
+    Apply configuration [OK]
+    Waiting for migrate application [OK]
+
+section_start:1234567890:migrate_application_logs_sectionLogs from migration application
+section_end:1234567890:migrate_application_logs_section
+
+Deploy new cron container [OK]
+Deploy new Webserver and PHP-FPM container:
+    Deploy Webserver and PHP-FPM container [OK]
+    Waiting for start new PHP-FPM container (In case of fail you need to manually check what is state of application) [OK]
+Disable maintenance page [OK]
+Clean old redis keys [OK]
+Check if website is running (www.example.com) [OK]
+exit status: 0
+exit status of deploy-project.sh: 0

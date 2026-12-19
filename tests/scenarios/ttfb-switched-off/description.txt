@@ -1,0 +1,1 @@
+TTFB_PROBES_ENABLED=0: TTFB_PROBES is not read (declared even after the part), no probe is generated and the deployment does not touch the probes of the cluster

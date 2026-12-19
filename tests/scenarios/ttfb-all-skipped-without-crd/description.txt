@@ -1,0 +1,1 @@
+every configured probe is skipped with a warning on a cluster without the Probe CRD: nothing is deployed, so the deployment goes on

@@ -1,0 +1,9 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare Consumers [SKIP]
+Prepare environment variables [OK]
+Prepare Kubernetes variables [OK]
+Prepare Cron [OK]
+Prepare Autoscaling [OK]
+[ERROR] TTFB_PROBES_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "false" given
+exit status of deploy-project.sh: 1

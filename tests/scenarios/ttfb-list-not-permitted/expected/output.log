@@ -1,0 +1,22 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare Consumers [SKIP]
+Prepare environment variables [OK]
+Prepare Kubernetes variables [OK]
+Prepare Cron [OK]
+Prepare Autoscaling [OK]
+Prepare TTFB probes
+    [OK] ttfb-homepage (Homepage): www.example.com
+    [WARNING] invalid probe type "Pre list" (only letters and digits optionally separated by single hyphens are allowed, at most 58 characters) - skipped
+
+=== Simulated deployment: continuous-deploy ===
+[WARNING] STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml). nginx does not start when it cannot resolve the host of an upstream, remove the Storefront from the nginx configuration of your project.
+Prepare namespace to run project:
+    Create namespace [SKIP]
+    Delete secret for docker registry [OK]
+    Create new secret for docker registry [OK]
+Check TTFB probes [ERROR]
+
+error: simulated failure of "kubectl get probes.monitoring.coreos.com --namespace=myproject-prod -o json"
+exit status: 1
+exit status of deploy-project.sh: 0

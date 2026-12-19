@@ -43,6 +43,16 @@ function ready_pod_name() {
         | head -n 1
 }
 
+# Percent-encodes a value so it can be safely used inside a URL (e.g. in the
+# userinfo part). Everything except unreserved characters is encoded.
+function urlEncode() {
+    local encoded
+    encoded=$(VALUE_TO_ENCODE="$1" yq -n 'strenv(VALUE_TO_ENCODE) | @uri')
+    # yq encodes a space as "+", which is taken literally outside of a query string
+    # (printf, because echo would take a value like "-n" as its option)
+    printf '%s\n' "${encoded//+/%20}"
+}
+
 function slack_notification() {
     if [ -n "${SLACK_CHANNEL}" ]; then
         python ${DEPLOY_TARGET_PATH}/slack-notification.py "$1"
@@ -228,6 +238,157 @@ function delete_stale_consumer_hpas() {
     for STALE_HPA in ${STALE_HPAS}; do
         kubectl delete "${STALE_HPA}" --namespace="${PROJECT_NAME}" || return 1
     done
+}
+
+# TTFB probes (see parts/probes.sh)
+
+# ttfb_stale_probes_selector
+# Prints the label selector of the TTFB probes created by the package that parts/probes.sh did not generate in this run
+function ttfb_stale_probes_selector() {
+    local SELECTOR="app.kubernetes.io/managed-by=shopsys-deployment,app.kubernetes.io/component=ttfb-probe"
+
+    if [ "${#TTFB_PROBE_NAMES[@]}" -gt 0 ]; then
+        SELECTOR+=",app.kubernetes.io/name notin ($(IFS=,; echo "${TTFB_PROBE_NAMES[*]}"))"
+    fi
+
+    echo "${SELECTOR}"
+}
+
+# A yq expression printing a Probe as tab separated fields: <name>, <created by the package: true|false>, <what identifies the measured
+# series>, url:<its targets without credentials> (the prefix keeps the field non-empty, read would skip an empty one)
+TTFB_PROBE_SUMMARY='[
+    .metadata.name,
+    (.metadata.labels."app.kubernetes.io/managed-by" == "shopsys-deployment" and .metadata.labels."app.kubernetes.io/component" == "ttfb-probe"),
+    "job " + (.spec.jobName // "-") + ", project " + (.spec.targets.staticConfig.labels.project // "-") + ", type " + (.spec.targets.staticConfig.labels.type // "-"),
+    "url:" + ([(.spec.targets.staticConfig.static // [])[] | sub("://[^/?#]*@"; "://***@")] | join(" "))
+] | map(tostring | sub("[\t\n\r\"]"; " ")) | @tsv'
+
+# A yq expression printing, one per line, the fields of a Probe that kubectl apply removes from a probe it takes over when they were set
+# by the last kubectl apply of the probe and the generated probe does not have them. The fields the package sets itself are left out.
+TTFB_PROBE_FIELDS='[
+    ((.metadata.labels // {}) | keys | .[] | select(test("^app\\.kubernetes\\.io/(managed-by|component|name)$") | not) | "metadata.labels." + .),
+    ((.spec.targets.staticConfig.labels // {}) | keys | .[] | select(. != "project" and . != "type") | "spec.targets.staticConfig.labels." + .),
+    (select(.spec.targets.staticConfig.relabelingConfigs) | "spec.targets.staticConfig.relabelingConfigs"),
+    (select(.spec.metricRelabelings) | "spec.metricRelabelings")
+] | .[]'
+
+# ttfb_probes_redact
+# Leaves the credentials out of the URLs in the text on its input (an error of kubectl may quote the probe it refused)
+function ttfb_probes_redact() {
+    sed -E 's|://[^/?#[:space:]"\\]*@|://***@|g'
+}
+
+# check_ttfb_probes
+# Fails before the crons are locked and anything is applied when the TTFB probes cannot be deployed (a cluster without the Probe CRD, a
+# missing permission, a probe refused by the API server): the probes are applied together with the webserver and kubectl apply is not
+# atomic. A dry run is authorized and validated as the real request.
+# Prints what the deployment does with the probes that are in the namespace already, so taking over the probes created by other means
+# can be followed in the log of the deployment, and fails when a probe taken over would not keep its series. The credentials of a URL
+# are never printed.
+function check_ttfb_probes() {
+    local DEPLOYED_JSON DEPLOYED_PROBES OUTPUT MANIFEST NAME CREATED_BY_PACKAGE IDENTITY URL FIELD FIELDS LOST_LABELS LOST_FIELDS
+    local WANTED_JOB="" REFUSED=0
+    local -a FILES=()
+    local -A WANTED_PROBES=() WANTED_FIELDS=() WANTED_URLS=() WANTED_BY_IDENTITY=()
+
+    for MANIFEST in "${TTFB_PROBE_FILES[@]}"; do
+        IFS=$'\t' read -r NAME CREATED_BY_PACKAGE IDENTITY URL < <(yq e -N "${TTFB_PROBE_SUMMARY}" "${MANIFEST}") || return 1
+        WANTED_PROBES["${NAME}"]="${IDENTITY}"
+        WANTED_FIELDS["${NAME}"]=$'\n'"$(yq e -N "${TTFB_PROBE_FIELDS}" "${MANIFEST}")"$'\n'
+        WANTED_URLS["${NAME}"]="${URL#url:}"
+        WANTED_BY_IDENTITY["${IDENTITY}"]="${NAME}"
+        WANTED_JOB="${IDENTITY%%,*}"
+        FILES+=(-f "${MANIFEST}")
+    done
+
+    DEPLOYED_JSON=$(kubectl get probes.monitoring.coreos.com --namespace="${PROJECT_NAME}" -o json) || return 1
+    DEPLOYED_PROBES=$(yq e -N -p json -o yaml ".items[] | ${TTFB_PROBE_SUMMARY}" - <<< "${DEPLOYED_JSON}") || return 1
+
+    while IFS=$'\t' read -r NAME CREATED_BY_PACKAGE IDENTITY URL; do
+        if [ -z "${NAME}" ]; then
+            continue
+        fi
+
+        if [ -n "${WANTED_PROBES[${NAME}]+set}" ] && [ "${CREATED_BY_PACKAGE}" = "true" ]; then
+            if [ "${IDENTITY}" != "${WANTED_PROBES[${NAME}]}" ]; then
+                echo -e "    [${YELLOW}WARNING${NO_COLOR}] ${NAME} changes from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\", its metrics start as new series"
+            fi
+        elif [ -n "${WANTED_PROBES[${NAME}]+set}" ]; then
+            # Taking a probe over is meant to keep its series, so what would end them silently stops the deployment
+            if [ "${IDENTITY}" != "${WANTED_PROBES[${NAME}]}" ]; then
+                if [ "${IDENTITY,,}" = "${WANTED_PROBES[${NAME}],,}" ]; then
+                    echo -e "    [${RED}ERROR${NO_COLOR}] ${NAME} would change from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\" and its metrics would start as new series. Write its type in TTFB_PROBES as the existing probe has it to keep its series, or delete ${NAME} from the cluster to start new ones"
+                else
+                    echo -e "    [${RED}ERROR${NO_COLOR}] ${NAME} would change from \"${IDENTITY}\" to \"${WANTED_PROBES[${NAME}]}\" and its metrics would start as new series. The package cannot generate the probe as it is, delete ${NAME} from the cluster to start new series"
+                fi
+                REFUSED=1
+                continue
+            fi
+
+            # kubectl apply removes what the last kubectl apply of the object set and the generated probe does not have
+            LOST_LABELS=""
+            LOST_FIELDS=""
+            if FIELDS=$(NAME="${NAME}" yq e -N -p json -o yaml '.items[] | select(.metadata.name == strenv(NAME)) | .metadata.annotations."kubectl.kubernetes.io/last-applied-configuration" // ""' - <<< "${DEPLOYED_JSON}" 2> /dev/null) \
+                && { [ -z "${FIELDS}" ] || FIELDS=$(yq e -N -p json -o yaml "${TTFB_PROBE_FIELDS}" - <<< "${FIELDS}" 2> /dev/null); }; then
+                while IFS= read -r FIELD; do
+                    if [ -z "${FIELD}" ] || [[ "${WANTED_FIELDS[${NAME}]}" == *$'\n'"${FIELD}"$'\n'* ]]; then
+                        continue
+                    elif [[ "${FIELD}" == metadata.labels.* ]]; then
+                        LOST_LABELS+="${LOST_LABELS:+, }${FIELD}"
+                    else
+                        LOST_FIELDS+="${LOST_FIELDS:+, }${FIELD}"
+                    fi
+                done <<< "${FIELDS}"
+            else
+                echo -e "    [${YELLOW}WARNING${NO_COLOR}] the last applied configuration of ${NAME} cannot be read, what the probe loses by being taken over was not checked"
+            fi
+
+            if [ -n "${LOST_FIELDS}" ]; then
+                echo -e "    [${RED}ERROR${NO_COLOR}] ${NAME} would lose ${LOST_FIELDS} (set by its last kubectl apply, the generated probe does not have it) and its metrics would start as new series. Add it to the probe template to keep its series, or delete ${NAME} from the cluster to start new ones"
+                REFUSED=1
+                continue
+            fi
+
+            echo "    ${NAME} is in the namespace already and was not created by this package, it is taken over"
+
+            if [ -n "${LOST_LABELS}" ]; then
+                echo -e "    [${YELLOW}WARNING${NO_COLOR}] ${NAME} loses ${LOST_LABELS} (set by its last kubectl apply, the generated probe does not have it). If Prometheus selects the probes by it, the page is no longer measured: add it to the probe template"
+            fi
+        elif [ "${CREATED_BY_PACKAGE}" = "true" ]; then
+            if [ "${TTFB_PROBES_INCOMPLETE:-0}" = "1" ]; then
+                echo "    ${NAME} was not generated, it is kept, because some probes were skipped"
+            else
+                echo "    ${NAME} is no longer configured, it is deleted"
+            fi
+        elif [ -n "${WANTED_BY_IDENTITY[${IDENTITY}]+set}" ]; then
+            echo -e "    [${YELLOW}WARNING${NO_COLOR}] ${NAME} was not created by this package and measures the same series as ${WANTED_BY_IDENTITY[${IDENTITY}]} (${IDENTITY}), the page is measured twice until ${NAME} is deleted"
+        elif [ -n "${WANTED_JOB}" ] && [ "${IDENTITY%%,*}" = "${WANTED_JOB}" ]; then
+            echo "    ${NAME} was not created by this package and is not configured in TTFB_PROBES, it is left untouched (add its type to TTFB_PROBES to take it over)"
+        fi
+
+        if [ -n "${WANTED_PROBES[${NAME}]+set}" ] && [ -n "${URL#url:}" ] && [ "${URL#url:}" != "${WANTED_URLS[${NAME}]}" ]; then
+            echo "    ${NAME} probes ${WANTED_URLS[${NAME}]} instead of ${URL#url:}"
+        fi
+    done <<< "${DEPLOYED_PROBES}"
+
+    if [ "${REFUSED}" = "1" ]; then
+        return 1
+    fi
+
+    if [ "${TTFB_PROBES_INCOMPLETE:-0}" != "1" ]; then
+        if ! OUTPUT=$(kubectl delete probes.monitoring.coreos.com --namespace="${PROJECT_NAME}" --selector="$(ttfb_stale_probes_selector)" --dry-run=server 2>&1 > /dev/null); then
+            ttfb_probes_redact <<< "${OUTPUT}"
+            return 1
+        fi
+    fi
+
+    if [ "${#FILES[@]}" -gt 0 ]; then
+        # the warnings of a successful dry run are left out (kubectl warns about every probe it takes over)
+        if ! OUTPUT=$(kubectl apply --dry-run=server --namespace="${PROJECT_NAME}" "${FILES[@]}" 2>&1 > /dev/null); then
+            ttfb_probes_redact <<< "${OUTPUT}"
+            return 1
+        fi
+    fi
 }
 
 # kustomization_insert_resource <kustomization-filepath> <resource>
@@ -852,6 +1013,17 @@ function validate_configuration() {
     # Without the part the consumers of consumers.yaml would not be deployed, while their autoscalers would be deleted as no longer deployed
     if [ -f "${BASE_PATH}/deploy/consumers.yaml" ] && [ "${CONSUMERS_YAML_PROCESSED:-0}" != "1" ]; then
         ERRORS+=("deploy/consumers.yaml exists, but deploy/parts/consumers.sh was not sourced, so its consumers would not be deployed. Source it in deploy-project.sh before deploy/parts/environment-variables.sh, see README.md, section Consumers.")
+    fi
+
+    # Without the part the probes would silently not be deployed, unless they are switched off
+    if declare -p TTFB_PROBES > /dev/null 2>&1 && [ "${#TTFB_PROBES[@]}" -gt 0 ] && [ "${TTFB_PROBES_PROCESSED:-0}" != "1" ] && component_enabled "TTFB_PROBES"; then
+        ERRORS+=("TTFB_PROBES is set, but deploy/parts/probes.sh was not sourced, so the probes would not be deployed. Source it in deploy-project.sh right before deploy/parts/deploy.sh (or switch the probes off by TTFB_PROBES_ENABLED=0), see README.md, section Enable TTFB monitoring.")
+    fi
+
+    # The part reads TTFB_PROBES when it is sourced: probes declared after it would not be deployed, and those deployed before would be deleted.
+    # Switched off, the part does not read TTFB_PROBES at all.
+    if [ "${TTFB_PROBES_PROCESSED:-0}" = "1" ] && [ "$(declare -p TTFB_PROBES 2> /dev/null || true)" != "${TTFB_PROBES_DECLARATION:-}" ] && component_enabled "TTFB_PROBES"; then
+        ERRORS+=("TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it. Declare TTFB_PROBES in deploy-project.sh before the part is sourced, see README.md, section Enable TTFB monitoring.")
     fi
 
     for MESSAGE in "${WARNINGS[@]}"; do

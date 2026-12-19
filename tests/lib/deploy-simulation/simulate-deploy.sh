@@ -18,7 +18,11 @@
 #   deployed already, as "kubectl get -o name" prints them (e.g. deployment.apps/storefront); the
 #   autoscalers whose names start with "consumer" are the autoscalers of the consumers
 #   (horizontalpodautoscaler.autoscaling/consumer-order)
-# Both are arrays (or strings with an item per line).
+# - DEPLOY_SIMULATION_EXISTING_PROBES: Probe objects existing in the namespace of a project that is
+#   deployed already, "<name>|<owner>|<job>|<project>|<type>[|<extra>[|<url>]]": created by the
+#   package (with its labels) or by other means, with the job name and the project and type labels
+#   of the target (e.g. "ttfb-homepage|other|ttfb|myproject|Homepage"), see bin/kubectl
+# All are arrays (or strings with an item per line).
 
 DEPLOY_SIMULATION_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -56,7 +60,8 @@ function simulate_deploy() {
             # The stand-ins get the lists separated by line breaks (an array cannot be exported)
             FAIL_PATTERNS="$(printf '%s\n' "${DEPLOY_SIMULATION_FAIL[@]}")"
             EXISTING_RESOURCES="$(printf '%s\n' "${DEPLOY_SIMULATION_EXISTING_RESOURCES[@]}")"
-            unset DEPLOY_SIMULATION_FAIL DEPLOY_SIMULATION_EXISTING_RESOURCES
+            EXISTING_PROBES="$(printf '%s\n' "${DEPLOY_SIMULATION_EXISTING_PROBES[@]}")"
+            unset DEPLOY_SIMULATION_FAIL DEPLOY_SIMULATION_EXISTING_RESOURCES DEPLOY_SIMULATION_EXISTING_PROBES
 
             export PATH="${DEPLOY_SIMULATION_PATH}/bin:${PATH}"
             export DEPLOY_SIMULATION_DIR="${SIMULATION_DIR}"
@@ -65,7 +70,8 @@ function simulate_deploy() {
             export DEPLOY_SIMULATION_CONFIGURATION_PATH="${SIMULATION_DIR}/kubernetes"
             export DEPLOY_SIMULATION_FAIL="${FAIL_PATTERNS}"
             export DEPLOY_SIMULATION_EXISTING_RESOURCES="${EXISTING_RESOURCES}"
-            unset FAIL_PATTERNS EXISTING_RESOURCES
+            export DEPLOY_SIMULATION_EXISTING_PROBES="${EXISTING_PROBES}"
+            unset FAIL_PATTERNS EXISTING_RESOURCES EXISTING_PROBES
 
             CONFIGURATION_TARGET_PATH="${SIMULATION_DIR}/kubernetes"
 
