@@ -5,5 +5,5 @@ Prepare environment variables [OK]
 Prepare Kubernetes variables [OK]
 Prepare Cron [OK]
 Prepare Autoscaling [OK]
-[ERROR] TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...)), see README.md, section Enable TTFB monitoring
+[ERROR] TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...)), see https://github.com/shopsys/deployment/blob/HEAD/docs/guides/ttfb-monitoring.md
 exit status of deploy-project.sh: 1

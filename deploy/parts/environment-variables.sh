@@ -12,7 +12,7 @@ fi
 # PHP-FPM, cron and the migration jobs get ENVIRONMENT_VARIABLES, the Storefront (unless it is
 # switched off) gets STOREFRONT_ENVIRONMENT_VARIABLES. The containers of the project listed in
 # ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS and STOREFRONT_ENVIRONMENT_VARIABLES_EXTRA_CONTAINERS
-# (e.g. an init container added by a patch, see README.md) follow, also when the Storefront is
+# (e.g. an init container added by a patch, see docs/guides/environment-variables.md) follow, also when the Storefront is
 # switched off (a manifest that is not deployed is not affected by it).
 ENVIRONMENT_VARIABLES_CONTAINERS=()
 

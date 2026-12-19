@@ -35,7 +35,7 @@ USING_CLOUDFLARE=${USING_CLOUDFLARE:-0}
 # Refuses the requests that did not come through a trusted proxy (Cloudflare), added to the
 # configuration-snippet of every ingress rendered by render_ingress for a domain behind
 # Cloudflare. An ingress of the project that is not rendered by render_ingress and publishes
-# other paths of such a domain has to contain it too, see README.md.
+# other paths of such a domain has to contain it too, see docs/guides/cloudflare.md.
 #
 # $proxy_protocol_addr_trusted is defined by the nginx.conf template of ingress-nginx (1.13.0
 # and newer, with use-proxy-protocol and use-forwarded-headers enabled): it is 1 when the

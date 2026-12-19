@@ -33,7 +33,7 @@ Clean old redis keys [OK]
 Clean storefront cache (queries and translations) [OK]
 Check if website is running (www.example.com) [OK]
 
-[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see README.md):
+[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy:
     statefulset.apps/rabbitmq
     service/rabbitmq
     ingress.networking.k8s.io/rabbitmq-domain
@@ -43,6 +43,7 @@ Check if website is running (www.example.com) [OK]
 They are not deleted automatically. Delete them once they are not needed:
     kubectl delete --namespace=myproject-production statefulset.apps/rabbitmq service/rabbitmq ingress.networking.k8s.io/rabbitmq-domain persistentvolumeclaim/rabbitmq-data-rabbitmq-0 deployment.apps/gotenberg service/gotenberg
 The persistent volume claim holds the data of RabbitMQ, including the messages that were not consumed yet.
+See https://github.com/shopsys/deployment/blob/HEAD/docs/reference/leftover-resources.md
 exit status: 0
 
 === Simulated deployment: first-deploy ===

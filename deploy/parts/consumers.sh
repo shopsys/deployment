@@ -1,6 +1,6 @@
 #!/bin/bash -e
 
-# Generates consumer deployments and their Horizontal pod autoscalers from ${BASE_PATH}/deploy/consumers.yaml, see README.md, section "Consumers".
+# Generates consumer deployments and their Horizontal pod autoscalers from ${BASE_PATH}/deploy/consumers.yaml, see docs/guides/consumers.md.
 # Must be sourced before environment-variables.sh and kubernetes-variables.sh, which fill in the generated deployments
 
 echo -n "Prepare Consumers "

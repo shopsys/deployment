@@ -23,7 +23,7 @@ done
 unset EXTRA_CONTAINERS_ARRAY
 
 # Images of the services deployed by the package (<variable>=<default image>). A project sets the
-# variable in deploy-project.sh or as a CI/CD variable to deploy another version (see README.md).
+# variable in deploy-project.sh or as a CI/CD variable to deploy another version (see docs/guides/components.md).
 for IMAGE_DEFAULT in \
     "NGINX_VERSION=nginx:1.31-alpine" \
     "REDIS_VERSION=redis:7.4-alpine" \
@@ -128,7 +128,7 @@ then
     KUBERNETES_VARIABLES_MESSAGES+=("    The RabbitMQ management is not published, its Ingress has no hostname: source deploy/parts/domain-rabbitmq-management.sh before deploy/parts/kubernetes-variables.sh to publish it")
 fi
 
-# Patches and additional resources of the project (see README.md): every manifest placed into
+# Patches and additional resources of the project (see docs/guides/customizing-manifests.md): every manifest placed into
 # orchestration/kubernetes/patches/<directory>/ is added to the patches (strategic merge patches)
 # and every manifest placed into orchestration/kubernetes/resources/<directory>/ to the resources
 # of the kustomization the directory is named after, in alphabetical order with the manifests of

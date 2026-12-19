@@ -7,13 +7,13 @@ Prepare Autoscaling [OK]
 
 === Simulated deployment: continuous-deploy ===
 [WARNING] STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml). nginx does not start when it cannot resolve the host of an upstream, remove the Storefront from the nginx configuration of your project.
-[ERROR] deploy/consumers.yaml exists, but deploy/parts/consumers.sh was not sourced, so its consumers would not be deployed. Source it in deploy-project.sh before deploy/parts/environment-variables.sh, see README.md, section Consumers.
+[ERROR] deploy/consumers.yaml exists, but deploy/parts/consumers.sh was not sourced, so its consumers would not be deployed. Source it in deploy-project.sh before deploy/parts/environment-variables.sh, see https://github.com/shopsys/deployment/blob/HEAD/docs/guides/consumers.md
 The configuration cannot be deployed, nothing was deployed.
 exit status: 1
 
 === Simulated deployment: first-deploy ===
 [WARNING] STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml). nginx does not start when it cannot resolve the host of an upstream, remove the Storefront from the nginx configuration of your project.
-[ERROR] deploy/consumers.yaml exists, but deploy/parts/consumers.sh was not sourced, so its consumers would not be deployed. Source it in deploy-project.sh before deploy/parts/environment-variables.sh, see README.md, section Consumers.
+[ERROR] deploy/consumers.yaml exists, but deploy/parts/consumers.sh was not sourced, so its consumers would not be deployed. Source it in deploy-project.sh before deploy/parts/environment-variables.sh, see https://github.com/shopsys/deployment/blob/HEAD/docs/guides/consumers.md
 The configuration cannot be deployed, nothing was deployed.
 exit status: 1
 exit status of deploy-project.sh: 0

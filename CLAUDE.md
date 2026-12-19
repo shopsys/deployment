@@ -8,39 +8,28 @@ This is the Shopsys Platform deployment package - a library that simplifies Kube
 
 ## Common Commands
 
-### Deployment Commands
-
-Deploy to production:
-```bash
-./deploy/deploy-project.sh deploy
-```
-
-Merge configurations (prepare Kubernetes manifests):
-```bash
-./deploy/deploy-project.sh merge
-```
-
-### Development Workflow
-
-1. **Before deployment**: Ensure all required environment variables are set in GitLab CI/CD
-2. **First deployment**: Set `FIRST_DEPLOY=1` environment variable
-3. **Continuous deployment**: Use `FIRST_DEPLOY=0` for subsequent deployments
-
-### Testing & Validation
+### In this repository
 
 Run the test scenarios (manifest generation and a simulated deployment with stubbed `kubectl`, see `tests/README.md`):
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" -v "$(pwd)":/workspace -w /workspace shopsys/kubernetes-buildpack:2.0 ./tests/run-tests.sh
 ```
 
-Check if deployment configuration is valid:
+Check the documentation and a branch before a pull request:
 ```bash
-kubectl apply --dry-run=client -f kubernetes/namespace.yaml
+.claude/skills/deployment-docs/scripts/check-docs.sh
+.claude/skills/deployment-pull-request/scripts/check-pr.sh
 ```
 
-View generated Kubernetes configurations:
+Subagents cannot run `kubectl` or `helm` in this repository: a `PreToolUse` hook (`.claude/hooks/block-kube-for-subagents.sh`, registered in `.claude/settings.json`) denies such a Bash call, because the kubeconfig of a developer's machine may point at a production cluster. The tests use a stand-in `kubectl`, so they are the way to run the deployment from a subagent. The one exception is `deployment-k8s-researcher`, which may run the read-only `kubectl` commands the hook lists (`get`, `describe`, `top` and a few more, never the resource kind Secret; `helm` stays blocked). A second hook (`.claude/hooks/limit-grafana-api-for-subagents.sh`) limits `grafana_api_request` for subagents to reading. The hooks do not restrict the main conversation; take care that `kubectl` there uses the cluster of the current context.
+
+### In a project that uses the package
+
+These run in the CI of a project, with its own `deploy/deploy-project.sh` (see `docs/getting-started/deploy-project.md`), never in this repository:
 ```bash
-DISPLAY_FINAL_CONFIGURATION=1 ./deploy/deploy-project.sh deploy
+./deploy/deploy-project.sh merge    # prepare the Kubernetes manifests, in the application image
+./deploy/deploy-project.sh deploy   # deploy; FIRST_DEPLOY=1 for the first deployment of an environment
+DISPLAY_FINAL_CONFIGURATION=1 ./deploy/deploy-project.sh deploy   # print the generated configuration
 ```
 
 ## High-Level Architecture
@@ -105,3 +94,21 @@ orchestration/kubernetes/
 ```
 
 The deployment system will automatically use your custom manifests instead of the defaults. Strategic merge patches in `orchestration/kubernetes/patches/<kustomization>/` and additional manifests in `orchestration/kubernetes/resources/<kustomization>/` are added to the kustomizations without overriding them.
+
+## Skills
+
+The project skills are in `.claude/skills/`; read the one that fits before you start.
+
+- `deployment-docs`: `README.md` (the index), the pages in `docs/getting-started`, `docs/guides` and `docs/reference`, and the references to them from `deploy/`. Messages printed by `deploy/` link the pages by URL (`https://github.com/shopsys/deployment/blob/HEAD/docs/guides/consumers.md`), comments in it refer to them by path, never to README sections. A change of a feature, a variable, a check or a message is finished only with its pages updated. `scripts/check-docs.sh` checks the pages.
+- `deployment-upgrade-notes`: the notes in `UPGRADE.md`, whether a change needs one and what it holds.
+- `deployment-pull-request`: branches, commits, titles, descriptions, opening a pull request, its CI check and its review threads. `scripts/check-pr.sh` checks the branch, the upgrade notes and the description before opening.
+
+## Agents
+
+The project subagents are in `.claude/agents/`. The main conversation designs a change with the user, delegates to these agents and opens the pull request. No agent talks to the user.
+
+- `deployment-developer`: implements one specified feature or fix in `deploy/` and `kubernetes/` with its test scenarios, and reports what the pages need.
+- `deployment-docs-writer`: writes the pages, the README index and the upgrade note of an implemented change, and checks them against the code.
+- `deployment-reviewer`: reviews a commit range it did not write, for defects that break deployments or existing projects. It changes nothing.
+- `deployment-test-auditor`: mutation testing of a committed change in a worktree of its own, reporting the mutations no scenario catches.
+- `deployment-k8s-researcher`: answers one question about a component the package relies on (Kubernetes, kubectl, kustomize, yq, Prometheus Operator, ...) from three read-only sources, upstream documentation and source on the web, the clusters (Grafana and read-only `kubectl`) and the checkouts of projects that use the package, with versions and a source per claim.
