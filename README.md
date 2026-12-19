@@ -116,6 +116,7 @@ If you want to define your custom variables see [Define custom variables](#defin
 | STOREFRONT_ENABLED           | _1_ OR _0_                       | Set to 0 when the project has no Storefront, see [Deploy without the Storefront, RabbitMQ or Gotenberg](#deploy-without-the-storefront-rabbitmq-or-gotenberg) (default: 1) | All |
 | RABBITMQ_ENABLED             | _1_ OR _0_                       | Set to 0 when the project does not use RabbitMQ, see [Deploy without the Storefront, RabbitMQ or Gotenberg](#deploy-without-the-storefront-rabbitmq-or-gotenberg) (default: 1) | All |
 | GOTENBERG_ENABLED            | _1_ OR _0_                       | Set to 0 when the project does not use Gotenberg, see [Deploy without the Storefront, RabbitMQ or Gotenberg](#deploy-without-the-storefront-rabbitmq-or-gotenberg) (default: 1) | All |
+| TTFB_PROBES_ENABLED          | _1_ OR _0_                       | Set to 0 to switch the TTFB probes off, see [Enable TTFB monitoring](#enable-ttfb-monitoring-prometheus-probe) (default: 1) | All |
 | CONFIG_DIRECTORY             | app/config                       | Directory of the configuration of the application relative to it, where `domains_urls.yaml.dist` (or `.yml.dist`) is; the generated `domains_urls.yaml` is mounted to the same path in the containers (default: config) | All |
 
 *1) Credentials can be generated in Gitlab (Settings -> Repository -> Deploy Tokens) with `read_registry` scope only 
@@ -130,9 +131,10 @@ Cron and the webserver are deployed only after the application is migrated, whil
 - a placeholder that was not replaced (`{{NAME}}`, usually a variable missing in `VARS`) in an image stops the deployment, a placeholder anywhere else is reported as a warning
 - the RabbitMQ management `Ingress` without a hostname stops the deployment, see [Publish the RabbitMQ management](#publish-the-rabbitmq-management)
 - `deploy/consumers.yaml` without `deploy/parts/consumers.sh` sourced in `deploy-project.sh` stops the deployment, see [Consumers](#consumers)
+- `TTFB_PROBES` without `deploy/parts/probes.sh` sourced in `deploy-project.sh` stops the deployment (unless `TTFB_PROBES_ENABLED=0`), and so do a TTFB probe the cluster refuses in a dry run and an existing probe that would not keep its series when taken over (the result is printed as `Check TTFB probes`), see [Enable TTFB monitoring](#enable-ttfb-monitoring-prometheus-probe)
 - a resource of a [switched off component](#deploy-without-the-storefront-rabbitmq-or-gotenberg) stops the deployment, and the configuration still relying on the component is reported as a warning: an nginx upstream of the Storefront, environment variables pointing at the RabbitMQ or Gotenberg of the project
 
-Nothing is printed when everything is fine.
+Nothing is printed when everything is fine, except the line `Check TTFB probes [OK]` of a project with TTFB probes.
 
 ## Resources that are no longer deployed
 
@@ -145,8 +147,9 @@ They are not deleted automatically. Delete them once they are not needed:
     kubectl delete --namespace=my-project-production ingress.networking.k8s.io/rabbitmq-domain
 ```
 
-The Horizontal pod autoscalers of the consumers of a project with `deploy/consumers.yaml` are the only exception: those no longer deployed are deleted by the deployment,
+There are two exceptions. The Horizontal pod autoscalers of the consumers of a project with `deploy/consumers.yaml` that are no longer deployed are deleted by the deployment,
 because an autoscaler left behind would keep scaling a consumer that has static replicas again, see [Enable consumer autoscaling](#enable-consumer-autoscaling).
+The TTFB probes created by the package that are no longer configured are deleted as well, because a probe left behind would keep measuring a page nobody asked for, see [Enable TTFB monitoring](#enable-ttfb-monitoring-prometheus-probe).
 
 These resources are looked for:
 
@@ -598,6 +601,121 @@ Add new variables to `deploy-project.sh` to enable pod autoscaling:
   +   HTTP_AUTH_CREDENTIALS="username:password"
   ...
   ```
+
+### Enable TTFB monitoring (Prometheus Probe)
+
+The deployment can generate [Prometheus Operator](https://prometheus-operator.dev/) `Probe` objects that measure the time to first byte of selected pages.
+
+The cluster has to meet these prerequisites (the values are fixed in `kubernetes/manifest-templates/probe.template.yaml`, override the template in `orchestration/kubernetes/manifest-templates/` if your cluster differs):
+
+- Prometheus Operator with the `Probe` CRD (`monitoring.coreos.com/v1`) supporting the `spec.scrapeClass` field (v0.72.0 or newer; the relabelings of a scrape class are applied to probes since v0.73.0, its metric relabelings since v0.75.0)
+- Prometheus selecting the `Probe` objects of the project namespace; when it selects them by labels (`probeSelector`), add the labels to the template
+- blackbox exporter reachable at `prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115`, or at the address set by `TTFB_PROBES_PROBER_URL`
+- module `http_ttfb` defined in the blackbox exporter configuration
+- scrape class `ttfb` defined in the `Prometheus` resource
+- the account used for the deployment allowed to `get`, `list`, `create`, `patch` and `delete` `probes.monitoring.coreos.com` in the project namespace
+
+The probes are applied together with the webserver. Before the crons are locked (see [Checks before the deployment](#checks-before-the-deployment)) the deployment therefore lists the probes of the namespace and asks the cluster to validate the generated probes and the deletion of the probes no longer configured as a dry run.
+A cluster without the `Probe` CRD, a missing permission or a probe refused by the cluster stops the deployment there.
+A probe the cluster accepts may still measure nothing: Prometheus Operator leaves out a probe with an unknown scrape class or without the labels Prometheus selects by, and an unknown module fails every measurement.
+
+Declare the associative array `TTFB_PROBES` in the `deploy()` function of `deploy-project.sh` (e.g. right after `DOMAINS`) and add `source "${DEPLOY_TARGET_PATH}/parts/probes.sh"` right before the `source` of `deploy.sh` (it has to be after `kubernetes-variables.sh`). The keys of the array are the probe types, its values the URL paths:
+
+```diff
+  function deploy() {
+      DOMAINS=(
+          DOMAIN_HOSTNAME_1
+          DOMAIN_HOSTNAME_2
+      )
+
++     declare -A TTFB_PROBES=(
++         ["Homepage"]="/"
++         ["Detail"]="/some/product-path"
++         ["Pre-list"]="/some/category-path"
++     )
++
+      ...
++     source "${DEPLOY_TARGET_PATH}/parts/probes.sh"
+      source "${DEPLOY_TARGET_PATH}/parts/deploy.sh"
+  }
+```
+
+The array has to be declared in the function that sources the parts and before `probes.sh` is sourced, `TTFB_PROBES` changed after it stops the deployment (unless `TTFB_PROBES_ENABLED=0`). Optional variables, set them next to the array:
+
+- `TTFB_PROBES_DOMAIN=DOMAIN_HOSTNAME_2` - the name of the variable with the probed domain (default `DOMAIN_HOSTNAME_1`)
+- `TTFB_PROBES_PROBER_URL=blackbox-exporter.observability.svc.cluster.local:9115` - the address of the blackbox exporter (`spec.prober.url` of every probe), when it differs from the one in the probe template
+- `TTFB_PROBES_ENABLED=0` - switches the probes off (also as a CI/CD variable): `TTFB_PROBES` is not read, no probe is generated and the deployment neither checks nor deletes any probe in the cluster, the probes deployed before stay. A switch is `1` (the default) or `0`, anything else stops the deployment
+
+The probed URL is `https://<domain><path>`. The path is appended as it is written, only a missing leading slash is added: an empty path probes `https://<domain>`, `/` probes `https://<domain>/`.
+For a domain without a path both are the same HTTP request, so either works and `"/"` is the recommended way to write the homepage.
+They differ only when the value of the domain variable contains a path (e.g. `www.example.com/cs`): then `""` probes `https://www.example.com/cs` and `"/"` probes `https://www.example.com/cs/`.
+Write the paths exactly as the pages are served, including the trailing slash: a probe that is redirected (e.g. to the path with a trailing slash) measures the redirect as well, or fails, depending on the configuration of the blackbox exporter module.
+When you take over an existing probe, write the path as it is in its URL instead, see [Take over probes that already exist](#take-over-probes-that-already-exist).
+
+The probe type may contain only letters and digits, optionally separated by single hyphens (e.g. `Homepage`, `Pre-list`), and may be at most 58 characters long.
+Types must be unique regardless of letter case (`Detail` and `detail` would both create `ttfb-detail`), and `TTFB_PROBES` has to be declared by `declare -A`, otherwise the deployment stops while the probes are being prepared.
+The type is used unchanged as the `type` label of the metrics. The `Probe` object is named `ttfb-<lowercased type>` (e.g. `ttfb-pre-list`), its job name is `ttfb` and its `project` label is the part of `PROJECT_NAME` before the first dash.
+
+Probes are generated only when the environment of the project (the second dash-separated part of `PROJECT_NAME`) is `prod`, e.g. `myproject-prod`.
+The value of `RUNNING_PRODUCTION` does not affect whether the probes are generated, it only affects HTTP auth.
+In other environments no probes are generated and the deployment neither checks nor deletes any probe in the cluster.
+When `TTFB_PROBES` is set and `deploy/parts/probes.sh` is not sourced, the deployment stops before anything is deployed, unless the probes are switched off by `TTFB_PROBES_ENABLED=0`.
+
+If the domain is behind HTTP auth (`RUNNING_PRODUCTION` is not `1` or the domain is listed in `FORCE_HTTP_AUTH_IN_PRODUCTION`), `HTTP_AUTH_CREDENTIALS` (in the `username:password` format) is automatically URL-encoded and embedded into the probe URL.
+Note that the credentials are then readable in plain text by anyone who can read the `Probe` objects of the namespace, the configuration and the targets of Prometheus, or the logs and the web interface of the blackbox exporter. Prometheus Operator also copies the probe URL into the `instance` label of the measured series, so the credentials are readable to whoever can query Prometheus, unless the scrape class `ttfb` rewrites that label. They are also printed to the job log with `DISPLAY_FINAL_CONFIGURATION=1`.
+They are in the URL because the `basicAuth` and `authorization` fields of a `Probe` authenticate the request of Prometheus to the blackbox exporter, not the request of the exporter to the page; the only other way would be a blackbox exporter module per project, which is configuration of the cluster.
+
+A probe that cannot be generated is skipped with a warning: an invalid type, a URL instead of a path, a `TTFB_PROBES_DOMAIN` that is not the name of a set variable, HTTP auth without `HTTP_AUTH_CREDENTIALS`, or a missing probe template.
+
+Generated `Probe` objects are labeled with `app.kubernetes.io/managed-by: shopsys-deployment`, `app.kubernetes.io/component: ttfb-probe` and `app.kubernetes.io/name: ttfb-<lowercased type>`.
+Every deployment deletes the probes with these labels that are no longer configured (after the webserver is applied), so a removed or renamed probe type (or emptying or removing `TTFB_PROBES`) is cleaned up from the cluster automatically.
+`Probe` objects without these labels (e.g. created manually) are never deleted.
+When any configured probe is skipped with a warning, nothing is deleted in that deployment, so a configuration mistake does not remove probes that are already deployed.
+When no probe is generated, a cluster without the `Probe` CRD or a missing permission does not stop the deployment (`[SKIP]`).
+Once the `source` of `deploy/parts/probes.sh` is removed from `deploy-project.sh`, the deployment does not touch the probes at all, delete them yourself:
+
+```sh
+kubectl delete probes.monitoring.coreos.com --namespace=<namespace> --selector=app.kubernetes.io/managed-by=shopsys-deployment,app.kubernetes.io/component=ttfb-probe
+```
+
+Only the template can be customized: the deployment sets the name, the labels above, the URL and the `project` and `type` labels of each probe, and `spec.prober.url` when `TTFB_PROBES_PROBER_URL` is set, everything else comes from the template. The patches of `orchestration/kubernetes/patches/webserver/` cannot change the generated probes, a patch of a probe stops the deployment.
+
+#### Take over probes that already exist
+
+When the pages are already measured by `Probe` objects created by other means (by hand, from a repository of the infrastructure), the deployment takes them over, so the metrics continue in the same series and no page is measured twice.
+
+An existing probe is taken over when it is in the namespace of the project and its name equals the name of a generated probe (`ttfb-<lowercased type>`). The generated probe is applied over it by `kubectl apply`: the fields of the template and the labels of the package are set, the fields the template does not have stay. The exception is a probe that was itself created by `kubectl apply`, it loses what its last `kubectl apply` set and the generated probe does not have. The check reports it: a lost label of the object is a warning (Prometheus may select the probes by it), a lost label of the target or lost relabelings would change the series and stop the deployment. Add such fields to the probe template.
+A probe named otherwise cannot be taken over. It is left untouched, as is every existing probe created by other means that is not configured in `TTFB_PROBES`.
+
+1. Read the existing probes: `kubectl get probes.monitoring.coreos.com --namespace=<namespace> -o yaml`.
+2. Configure `TTFB_PROBES` after them, so the series keep their labels: the types as they are in the `type` label of the existing probes including the letter case (`Pre-list` for `ttfb-pre-list` with `type: Pre-list`), the domain they probe and the paths as they are in their URLs (an empty path for `https://<domain>`, `/` for `https://<domain>/`). The job name (`ttfb`) and the `project` label have to match what the package generates. Where Prometheus keeps the URL in the `instance` label, a changed URL starts new series as well.
+3. If the probes are managed by another tool (Helm, Argo CD, Flux), make it give them up without deleting them first (`helm.sh/resource-policy: keep`, `Prune=false`, `prune: disabled`), otherwise it deletes or reverts them. Probes created by hand need nothing.
+4. Deploy. The check before the crons are locked prints what happens to the probes of the namespace:
+
+    ```
+    Check TTFB probes [OK]
+        ttfb-homepage is in the namespace already and was not created by this package, it is taken over
+        [WARNING] ttfb-homepage loses metadata.labels.release (set by its last kubectl apply, the generated probe does not have it). If Prometheus selects the probes by it, the page is no longer measured: add it to the probe template
+        ttfb-detail is in the namespace already and was not created by this package, it is taken over
+        ttfb-detail probes https://www.example.com/sample-product instead of https://***@www.example.com/
+        ttfb-category was not created by this package and is not configured in TTFB_PROBES, it is left untouched (add its type to TTFB_PROBES to take it over)
+        [WARNING] myproject-pre-list was not created by this package and measures the same series as ttfb-pre-list (job ttfb, project myproject, type Pre-list), the page is measured twice until myproject-pre-list is deleted
+        ttfb-old is no longer configured, it is deleted
+    ```
+
+    A probe that would not keep its series when taken over (another job name, `project` or `type` label, typically another letter case of the type, or a lost label of its target) stops the deployment there, nothing is taken over:
+
+    ```
+    Check TTFB probes [ERROR]
+
+        ttfb-homepage is in the namespace already and was not created by this package, it is taken over
+        [ERROR] ttfb-detail would change from "job ttfb, project myproject, type detail" to "job ttfb, project myproject, type Detail" and its metrics would start as new series. Write its type in TTFB_PROBES as the existing probe has it to keep its series, or delete ttfb-detail from the cluster to start new ones
+    ```
+
+    A warning does not stop the deployment, an error does. The other lines are informational, nothing is printed about a probe that stays as it is. The check does not print the credentials of a URL.
+5. Check the result: `kubectl get probes.monitoring.coreos.com --namespace=<namespace> --show-labels`, and that the series continue in Prometheus (`probe_success{job="ttfb"}`).
+
+A probe that was taken over belongs to the package from then on: the deployment deletes it once its type is removed from `TTFB_PROBES`.
 
 ### Whitelist IP addresses
 
