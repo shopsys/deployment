@@ -35,7 +35,7 @@ Clean old redis keys [OK]
 Check if website is running (www.example.com) [OK]
 Check if website is running (www.example.sk) [OK]
 
-[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see README.md):
+[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see docs/reference/leftover-resources.md in shopsys/deployment):
     deployment.apps/storefront
     service/storefront
     horizontalpodautoscaler.autoscaling/storefront

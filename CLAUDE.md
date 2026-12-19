@@ -105,3 +105,9 @@ orchestration/kubernetes/
 ```
 
 The deployment system will automatically use your custom manifests instead of the defaults. Strategic merge patches in `orchestration/kubernetes/patches/<kustomization>/` and additional manifests in `orchestration/kubernetes/resources/<kustomization>/` are added to the kustomizations without overriding them.
+## Documentation
+
+- `README.md` is the index; the pages live in `docs/getting-started`, `docs/guides` and `docs/reference`. Upgrade notes are in `UPGRADE.md`.
+- The documentation is written by the rules of the `deployment-docs` skill in `.claude/skills/deployment-docs/` (read it before editing any page; `scripts/check-docs.sh` checks the pages).
+- Messages printed by `deploy/` and comments in it refer to the pages by path (`docs/guides/consumers.md`), never to README sections.
+- A change of a feature, a variable, a check or a message is finished only with its pages updated.

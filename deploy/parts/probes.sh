@@ -1,7 +1,7 @@
 #!/bin/bash -e
 
 # Generates Prometheus Probe manifests for TTFB measurement via blackbox exporter.
-# See README for configuration format.
+# See docs/guides/ttfb-monitoring.md for the configuration format.
 
 assertVariable "PROJECT_NAME"
 assertVariable "CONFIGURATION_TARGET_PATH"
@@ -46,7 +46,7 @@ fi
 # An indexed array or a plain string (declare -A forgotten) would be read as a
 # single probe of the type "0", and the probes deployed before would be deleted.
 if declare -p TTFB_PROBES > /dev/null 2>&1 && [[ ! "$(declare -p TTFB_PROBES)" =~ ^declare\ -[a-zA-Z]*A ]]; then
-    echo -e "[${RED}ERROR${NO_COLOR}] TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...)), see README.md, section Enable TTFB monitoring"
+    echo -e "[${RED}ERROR${NO_COLOR}] TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...)), see docs/guides/ttfb-monitoring.md in shopsys/deployment"
     exit 1
 fi
 

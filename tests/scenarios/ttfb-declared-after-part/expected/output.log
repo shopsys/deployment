@@ -8,7 +8,7 @@ Prepare Autoscaling [OK]
 
 === Simulated deployment: continuous-deploy ===
 [WARNING] STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml). nginx does not start when it cannot resolve the host of an upstream, remove the Storefront from the nginx configuration of your project.
-[ERROR] TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it. Declare TTFB_PROBES in deploy-project.sh before the part is sourced, see README.md, section Enable TTFB monitoring.
+[ERROR] TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it. Declare TTFB_PROBES in deploy-project.sh before the part is sourced, see docs/guides/ttfb-monitoring.md in shopsys/deployment.
 The configuration cannot be deployed, nothing was deployed.
 exit status: 1
 exit status of deploy-project.sh: 0

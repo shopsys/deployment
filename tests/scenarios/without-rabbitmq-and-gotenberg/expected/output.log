@@ -33,7 +33,7 @@ Clean old redis keys [OK]
 Clean storefront cache (queries and translations) [OK]
 Check if website is running (www.example.com) [OK]
 
-[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see README.md):
+[WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy (see docs/reference/leftover-resources.md in shopsys/deployment):
     statefulset.apps/rabbitmq
     service/rabbitmq
     ingress.networking.k8s.io/rabbitmq-domain
