@@ -28,10 +28,8 @@ section_end:1234567890:migrate_application_logs_section
 
 Deploy new cron container [OK]
 Deploy new Webserver and PHP-FPM container:
-    Delete previous Horizontal pod autoscaler for Backend [OK]
     Deploy Webserver and PHP-FPM container [OK]
     Waiting for start new PHP-FPM container (In case of fail you need to manually check what is state of application) [OK]
-    Deploy Horizontal pod autoscaler for Backend [OK]
 Disable maintenance page [OK]
 Clean old redis keys [OK]
 Check if website is running (www.example.com) [OK]

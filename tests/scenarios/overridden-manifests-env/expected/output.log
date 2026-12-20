@@ -23,12 +23,8 @@ section_end:1234567890:migrate_application_logs_section
 
 Deploy new cron container [OK]
 Deploy new Webserver and PHP-FPM container:
-    Delete previous Horizontal pod autoscaler for Backend [OK]
-    Delete previous Horizontal pod autoscaler for Storefront [OK]
     Deploy Webserver and PHP-FPM container with Storefront[OK]
     Waiting for start new PHP-FPM and Storefront container (In case of fail you need to manually check what is state of application)[OK]
-    Deploy Horizontal pod autoscaler for Backend [OK]
-    Deploy Horizontal pod autoscaler for Storefront [OK]
 Disable maintenance page [OK]
 Clean old redis keys [OK]
 Clean storefront cache (queries and translations) [OK]
@@ -54,12 +50,8 @@ section_end:1234567890:migrate_application_logs_section
 
 Deploy new cron container [OK]
 Deploy new Webserver and PHP-FPM container:
-    Delete previous Horizontal pod autoscaler for Backend [SKIP]
-    Delete previous Horizontal pod autoscaler for Storefront [SKIP]
     Deploy Webserver and PHP-FPM container with Storefront[OK]
     Waiting for start new PHP-FPM and Storefront container (In case of fail you need to manually check what is state of application)[OK]
-    Deploy Horizontal pod autoscaler for Backend [OK]
-    Deploy Horizontal pod autoscaler for Storefront [OK]
 Disable maintenance page [OK]
 Clean old redis keys [OK]
 Clean storefront cache (queries and translations) [OK]

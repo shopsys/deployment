@@ -28,7 +28,6 @@ kubectl apply -f -
     > ConfigMap/cron-list
     > ConfigMap/domains-urls-78g4c65h5b
     > Deployment/cron
-kubectl delete hpa webserver-php-fpm --namespace=oldshop-devel
 kubectl apply -f -
     > Namespace/oldshop-devel
     > ConfigMap/domains-urls-78g4c65h5b
@@ -37,11 +36,10 @@ kubectl apply -f -
     > ConfigMap/production-php-opcache
     > Service/webserver-php-fpm
     > Deployment/webserver-php-fpm
+    > HorizontalPodAutoscaler/webserver-php-fpm
     > Ingress/eshop-domain-0
     > Ingress/eshop-domain-1
 kubectl rollout status --namespace=oldshop-devel deployment/webserver-php-fpm --watch
-kubectl apply -f <CONFIGURATION_TARGET_PATH>/horizontalPodAutoscaler.yaml
-    > HorizontalPodAutoscaler/webserver-php-fpm
 kubectl get pods --namespace=oldshop-devel -l app=webserver-php-fpm -o json
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=oldshop-devel -- ./phing maintenance-off
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=oldshop-devel -- ./phing clean-redis-old
