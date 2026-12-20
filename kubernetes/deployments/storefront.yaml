@@ -52,14 +52,14 @@ spec:
                         httpGet:
                             path: /api/health
                             port: 3000
-                        initialDelaySeconds: 30
-                        periodSeconds: 5
+                        periodSeconds: 10
                         timeoutSeconds: 5
+                        failureThreshold: 6
+                        terminationGracePeriodSeconds: 15
                     readinessProbe:
                         httpGet:
                             path: /api/health
                             port: 3000
-                        initialDelaySeconds: 5
                         periodSeconds: 5
                         timeoutSeconds: 5
             terminationGracePeriodSeconds: 60
