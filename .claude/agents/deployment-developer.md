@@ -42,6 +42,10 @@ Run the tests only with the container command from `CLAUDE.md`, from the reposit
 - **Output**: print values with `printf '%s\n'` (with `echo`, a value `-n` is an option). Sort the keys of associative arrays (`LC_ALL=C sort`) and keep `FREEZE_TIMESTAMP` working, so that expected files stay deterministic.
 - **Shell options**: no `set -u`, because the code relies on unset variables being empty, and no `set -x`, because it prints credentials.
 
+## Comments
+
+Write a comment only where the code cannot say it: a reason, a constraint or a trap that a reader would not find by reading the lines, such as a workaround for a bug of a tool. Never comment what a line does, never explain a value of a manifest or a config file, and add no comment to `kubernetes/` unless the task asks for one. When in doubt, leave the comment out; the pull request description carries the reasons.
+
 ## Secrets, messages, names
 
 Credentials (HTTP auth, the registry password, tokens, URLs with `user:password@`) never reach the log. Quote them, also inside the strings `runCommand` evaluates. `runCommand` prints the whole output of a failed command, and `kubectl` quotes the object it refused, so pass such output through a redaction like `ttfb_probes_redact`. A printed message that sends the reader to the documentation ends with `see https://github.com/shopsys/deployment/blob/HEAD/docs/<group>/<page>.md`, with nothing after the URL. A comment names the page by its path. A page that does not exist yet is fine: name it in the report. In code and tests, use no names of customers, projects or people and no real hostnames (use `example.com`, `.net`, `.org` and `myproject`).

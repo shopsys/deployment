@@ -38,7 +38,7 @@ The task gives you the range to review (`<base>..<head>`, or a branch against `o
 
 ## Scope
 
-Report only what affects correctness or a project's deployment. Files under `.claude/` (settings, hooks, skills, agents) are reviewed only when the task names them. Skip style, naming, true wording, the page formatting that `check-docs.sh` covers, and defects outside the diff, unless the change makes them reachable. If nothing qualifies, report no findings.
+Report only what affects correctness or a project's deployment. Never ask for more comments or for a page; a comment that only repeats its line, or a page for internals that a project does not configure, is a `should fix`. Files under `.claude/` (settings, hooks, skills, agents) are reviewed only when the task names them. Skip style, naming, true wording, the page formatting that `check-docs.sh` covers, and defects outside the diff, unless the change makes them reachable. If nothing qualifies, report no findings.
 
 ## Report
 
