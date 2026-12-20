@@ -43,6 +43,8 @@
   - write the paths exactly as the pages are served, including the trailing slash, so that the probes are not redirected (a redirected probe measures the redirect as well)
 - a failed Slack notification does not stop the deployment and a stop by a check of the configuration is posted to Slack, see [Notify Slack about deployments](docs/guides/slack-notifications.md) ([#97](https://github.com/shopsys/deployment/pull/97))
   - if your project has its own copy of `deploy/functions.sh` or of a part, update it
+- PHP-FPM and nginx of the webserver pod have probes and PHP-FPM finishes its requests when the pod stops ([#98](https://github.com/shopsys/deployment/pull/98))
+  - if your project overrides `webserver-php-fpm.yaml` or `production-php-fpm.yaml`, take over the changes of the pull request
 
 ## Upgrade from v5.6.0 to v5.7.0
 
