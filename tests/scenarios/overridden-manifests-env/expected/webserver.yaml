@@ -330,6 +330,8 @@ data:
 
     log_level = warning
 
+    process_control_timeout = 60s
+
     [www]
 
     listen = 127.0.0.1:9000
