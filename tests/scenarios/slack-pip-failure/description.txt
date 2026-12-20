@@ -1,0 +1,1 @@
+A failed installation of requests does not stop the deployment

@@ -1,0 +1,1 @@
+Slack notification of a deployment stopped by an invalid component switch while the parts prepare the manifests

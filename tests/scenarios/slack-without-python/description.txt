@@ -1,0 +1,1 @@
+Slack notifications without python and pip in the image do not stop the deployment

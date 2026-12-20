@@ -19,6 +19,8 @@ source "${SCRIPT_DIR}/lib/test-helpers.sh"
 
 # Configuration
 SCENARIOS_DIR="${SCRIPT_DIR}/scenarios"
+# Tests of a script of the package that is not a deployment, scripts/<name>/test.sh (see README.md)
+SCRIPTS_DIR="${SCRIPT_DIR}/scripts"
 TMP_DIR="${SCRIPT_DIR}/tmp"
 
 # Options (can also be set via environment variables for backwards compatibility)
@@ -85,6 +87,14 @@ if [ $LIST_ONLY -eq 1 ]; then
                 description=" - $(cat "${scenario_dir}/description.txt")"
             fi
             echo "  ${scenario_name}${description}"
+        fi
+    done
+    echo ""
+    echo "Available script tests:"
+    echo ""
+    for script_test in "${SCRIPTS_DIR}"/*/test.sh; do
+        if [ -f "$script_test" ]; then
+            echo "  $(basename "$(dirname "$script_test")")"
         fi
     done
     exit 0
@@ -364,6 +374,27 @@ run_scenario() {
     cleanup_test_env "$test_tmp"
 }
 
+# Run the test of a script (scripts/<name>/test.sh), it passes with the exit status 0. It has no expected files, so
+# --update only runs it.
+run_script_test() {
+    local name="$1"
+    local output
+    local status=0
+
+    print_scenario_header "Script: $name"
+
+    output=$("${SCRIPTS_DIR}/${name}/test.sh" 2>&1) || status=$?
+    printf '%s\n' "$output" | sed 's/^/    /'
+
+    if [ "$status" -eq 0 ]; then
+        print_success "${name}: test.sh"
+        TESTS_PASSED=$((TESTS_PASSED + 1))
+    else
+        print_error "${name}: test.sh (exit status ${status})"
+        TESTS_FAILED=$((TESTS_FAILED + 1))
+    fi
+}
+
 # Main execution
 main() {
     print_header "Deployment Manifest Tests"
@@ -377,7 +408,10 @@ main() {
 
     reset_counters
 
-    if [ -n "$SPECIFIC_SCENARIO" ]; then
+    if [ -n "$SPECIFIC_SCENARIO" ] && [ ! -d "${SCENARIOS_DIR}/${SPECIFIC_SCENARIO}" ] && [ -f "${SCRIPTS_DIR}/${SPECIFIC_SCENARIO}/test.sh" ]; then
+        # Run specific script test
+        run_script_test "$SPECIFIC_SCENARIO"
+    elif [ -n "$SPECIFIC_SCENARIO" ]; then
         # Run specific scenario
         run_scenario "$SPECIFIC_SCENARIO" || true
     else
@@ -386,6 +420,12 @@ main() {
             if [ -d "$scenario_dir" ] && [ -f "${scenario_dir}/deploy-project.sh" ]; then
                 scenario_name=$(basename "$scenario_dir")
                 run_scenario "$scenario_name" || true
+            fi
+        done
+
+        for script_test in "${SCRIPTS_DIR}"/*/test.sh; do
+            if [ -f "$script_test" ]; then
+                run_script_test "$(basename "$(dirname "$script_test")")"
             fi
         done
     fi

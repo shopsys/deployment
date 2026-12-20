@@ -8,8 +8,7 @@ assertVariable "CONFIGURATION_TARGET_PATH"
 assertVariable "RUNNING_PRODUCTION"
 
 if [ -z "${NAME_OF_PROJECT}" ] || [ -z "${PROJECT_ENVIRONMENT}" ]; then
-    echo -e "[${RED}ERROR${NO_COLOR}] deploy/parts/probes.sh has to be sourced after deploy/parts/kubernetes-variables.sh (right before deploy/parts/deploy.sh)"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}] deploy/parts/probes.sh has to be sourced after deploy/parts/kubernetes-variables.sh (right before deploy/parts/deploy.sh)"
 fi
 
 # The part was sourced: deploy.sh stops the deployment when TTFB_PROBES is set
@@ -46,8 +45,7 @@ fi
 # An indexed array or a plain string (declare -A forgotten) would be read as a
 # single probe of the type "0", and the probes deployed before would be deleted.
 if declare -p TTFB_PROBES > /dev/null 2>&1 && [[ ! "$(declare -p TTFB_PROBES)" =~ ^declare\ -[a-zA-Z]*A ]]; then
-    echo -e "[${RED}ERROR${NO_COLOR}] TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...)), see https://github.com/shopsys/deployment/blob/HEAD/docs/guides/ttfb-monitoring.md"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}] TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...)), see https://github.com/shopsys/deployment/blob/HEAD/docs/guides/ttfb-monitoring.md"
 fi
 
 if [ "${PROJECT_ENVIRONMENT}" != "prod" ]; then
@@ -163,8 +161,7 @@ for PROBE_TYPE in "${SORTED_PROBE_TYPES[@]}"; do
     # Types differing only in letter case would produce the same resource name
     # and one probe would silently overwrite the other.
     if [ -n "${TTFB_PROBE_SLUGS[${PROBE_SLUG}]}" ]; then
-        echo -e "    [${RED}ERROR${NO_COLOR}] probe types \"${TTFB_PROBE_SLUGS[${PROBE_SLUG}]}\" and \"${PROBE_TYPE}\" differ only in letter case and would both create the probe ttfb-${PROBE_SLUG} - rename or remove one of them"
-        exit 1
+        configuration_error "    [${RED}ERROR${NO_COLOR}] probe types \"${TTFB_PROBE_SLUGS[${PROBE_SLUG}]}\" and \"${PROBE_TYPE}\" differ only in letter case and would both create the probe ttfb-${PROBE_SLUG} - rename or remove one of them"
     fi
     TTFB_PROBE_SLUGS[${PROBE_SLUG}]="${PROBE_TYPE}"
 

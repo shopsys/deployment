@@ -225,13 +225,21 @@ See [Notify Slack about deployments](../guides/slack-notifications.md).
 
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
-| A request to Slack or to the GitLab API times out | Cluster check | Stops | `Traceback (most recent call last):` |
-| Slack refuses the start message | Cluster check | Stops | `Error: <error of Slack>` |
+| `pip install requests` fails | Preparation | Warns | `pip install requests for the Slack notifications failed, the result of the deployment is not affected` |
+| `pip` is not available | Preparation | Warns | `pip is not available, requests for the Slack notifications was not installed` |
+| A request to Slack fails | Cluster check | Warns | `Error: the request to Slack failed (<ExceptionType>)` |
+| `python` is not available | Cluster check | Warns | `python is not available, the Slack notification was not sent` |
+| Slack answers without JSON | Cluster check | Warns | `Error: Slack answered with the HTTP status <code> and not with JSON` |
+| Slack refuses the start message | Cluster check | Warns | `Error: <error of Slack>` |
 | `SLACK_CHANNEL` is set, but `SLACK_TOKEN` is not | Cluster check | Warns, posts nothing | `Error: Missing env variables SLACK_TOKEN or SLACK_CHANNEL` |
-| The GitLab API answers with an error, for example because `API_TOKEN` is missing or invalid | Cluster check | Stops | `KeyError: 0` |
-| The GitLab API returns no successful deployment of the environment `production` | Cluster check | Stops | `IndexError: list index out of range` |
-| A request to Slack times out | End | Stops | `Traceback (most recent call last):` |
-| Slack refuses the end message | End | Stops | `Error: <error of Slack>` |
+| The GitLab API does not tell the commit of the last deployment of the environment `production` | Cluster check | Skips the list of changes | `The list of changes is left out of the Slack message: <reason>` |
+| The notification fails, for example `python` cannot run the script | Cluster check | Warns | `Slack notification failed, the result of the deployment is not affected` |
+| The Python module `requests` is not installed | Cluster check | Warns, posts nothing | `Error: The Python module requests is not installed (pip install requests)` |
+| The script of the notification raises an exception | Cluster check | Warns | `Error: The Slack notification failed: <ExceptionType>: <message>` |
+| A request to Slack fails | End | Warns | `Error: the request to Slack failed (<ExceptionType>)` |
+| `python` is not available | End | Warns | `python is not available, the Slack notification was not sent` |
+| Slack refuses the end message | End | Warns | `Error: <error of Slack>` |
+| The notification fails, for example `python` cannot run the script | End | Warns | `Slack notification failed, the result of the deployment is not affected` |
 
 ## Related pages
 

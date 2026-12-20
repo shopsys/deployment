@@ -1,0 +1,2 @@
+python slack-notification.py configuration-error 'deploy/consumers.yaml exists, but deploy/parts/consumers.sh was not sourced, so its consumers would not be deployed. Source it in deploy-project.sh before deploy/parts/environment-variables.sh, see https://github.com/shopsys/deployment/blob/HEAD/docs/guides/consumers.md'
+exit status: 1

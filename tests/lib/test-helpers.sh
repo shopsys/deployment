@@ -149,7 +149,8 @@ check_consumer_invariants() {
     if [ -f "${test_tmp}/deploy/consumers.yaml" ] && grep -q "deploy/parts/consumers.sh was not sourced" "${test_tmp}/output.raw"; then
         local deploy_log not_refused=""
         for deploy_log in "${output_dir}"/deploy-*.log; do
-            if [ ! -f "$deploy_log" ] || [ "$(cat "$deploy_log")" != "exit status: 1" ]; then
+            # the Slack notification of the stop (python stand-in, see lib/deploy-simulation/bin/python) does not touch the cluster
+            if [ ! -f "$deploy_log" ] || [ "$(grep -v '^python slack-notification.py configuration-error ' "$deploy_log")" != "exit status: 1" ]; then
                 not_refused+=" $(basename "$deploy_log")"
             fi
         done

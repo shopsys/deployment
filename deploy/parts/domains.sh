@@ -10,15 +10,13 @@ assertVariable "RUNNING_PRODUCTION"
 # The path is a part of the manifests (the mount of domains_urls.yaml), it has to be relative
 CONFIG_DIRECTORY="${CONFIG_DIRECTORY%/}"
 if [[ -z "${CONFIG_DIRECTORY}" || "${CONFIG_DIRECTORY}" == /* || "/${CONFIG_DIRECTORY}/" == */../* ]]; then
-    echo -e "[${RED}ERROR${NO_COLOR}] CONFIG_DIRECTORY has to be a directory relative to the application (e.g. app/config), \"${CONFIG_DIRECTORY}\" given"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}] CONFIG_DIRECTORY has to be a directory relative to the application (e.g. app/config), \"${CONFIG_DIRECTORY}\" given"
 fi
 
 DOMAINS_URLS_DIST_FILEPATH="$(find_file "${BASE_PATH}/${CONFIG_DIRECTORY}" "domains_urls" 1)"
 
 if [ -z "${DOMAINS_URLS_DIST_FILEPATH}" ]; then
-    echo -e "[${RED}ERROR${NO_COLOR}] ${CONFIG_DIRECTORY}/domains_urls.yaml.dist (or .yml.dist) of the application does not exist, set CONFIG_DIRECTORY to the directory of the configuration of the application"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}] ${CONFIG_DIRECTORY}/domains_urls.yaml.dist (or .yml.dist) of the application does not exist, set CONFIG_DIRECTORY to the directory of the configuration of the application"
 fi
 
 DOMAINS_URLS_FILEPATH="$(remove_dist "${DOMAINS_URLS_DIST_FILEPATH}")"
@@ -181,8 +179,7 @@ function add_cloudflare_origin_guard() {
     local TARGET_FILEPATH="${1}"
 
     if [ -z "${2}" ] || ! declare -p "DOMAIN_DATA_${2}" &> /dev/null; then
-        echo -e "[${RED}ERROR${NO_COLOR}] add_cloudflare_origin_guard: \"${2}\" is not an index of a domain in DOMAINS"
-        exit 1
+        configuration_error "[${RED}ERROR${NO_COLOR}] add_cloudflare_origin_guard: \"${2}\" is not an index of a domain in DOMAINS"
     fi
 
     local -n GUARDED_DOMAIN_DATA="DOMAIN_DATA_${2}"

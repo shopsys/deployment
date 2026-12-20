@@ -1,0 +1,1 @@
+A failed Slack notification of a stopped check of the configuration keeps the exit status of the deployment

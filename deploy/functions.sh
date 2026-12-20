@@ -5,12 +5,16 @@ GREEN='\e[32m'
 YELLOW='\e[33m'
 NO_COLOR='\e[39m'
 
+# assertVariable <name>
+# Fails (2) when the variable is empty, the deployment stops by errexit. It notifies Slack as configuration_error does, but
+# returns instead of exiting, as it always did.
 function assertVariable() {
     var="$1"
     if [ -n "${!var}" ]; then
         return
     else
         echo "Variable $1 is not set"
+        slack_notification "configuration-error" "Variable $1 is not set"
         return 2
     fi
 }
@@ -53,10 +57,82 @@ function urlEncode() {
     printf '%s\n' "${encoded//+/%20}"
 }
 
+# slack_notification <start|end|error|configuration-error> [<reason>]
+# Posts a message about the deployment to Slack when SLACK_CHANNEL is set (see docs/guides/slack-notifications.md). A
+# notification never stops the deployment nor changes its exit status: whatever fails (the script, a request, a missing
+# python), a warning is printed and the deployment goes on. python is called as a command, so that a function of that
+# name defined by deploy-project.sh (a wrapper of python3, for example) is used; a missing python is found by type before
+# the call, so that bash does not report it with a line number of this file. The reason (of configuration-error) is
+# passed as an argument, so it reaches the script as it is, quotes, $ or -n included.
 function slack_notification() {
-    if [ -n "${SLACK_CHANNEL}" ]; then
-        python ${DEPLOY_TARGET_PATH}/slack-notification.py "$1"
+    if [ -z "${SLACK_CHANNEL}" ]; then
+        return 0
     fi
+
+    if ! type python > /dev/null 2>&1; then
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] python is not available, the Slack notification was not sent"
+    elif ! python "${DEPLOY_TARGET_PATH}/slack-notification.py" "$@"; then
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] Slack notification failed, the result of the deployment is not affected"
+    fi
+
+    return 0
+}
+
+# configuration_error_reason <text>
+# Prints the first line of the text that is not empty, without the colours and the [ERROR] mark, cut to 300 characters
+function configuration_error_reason() {
+    local LINE COLOR
+
+    while IFS= read -r LINE; do
+        for COLOR in "${RED}" "${GREEN}" "${YELLOW}" "${NO_COLOR}"; do
+            LINE="${LINE//"${COLOR}"/}"
+        done
+
+        LINE="${LINE#"${LINE%%[![:space:]]*}"}"
+        LINE="${LINE#\[ERROR\]}"
+        LINE="${LINE#"${LINE%%[![:space:]]*}"}"
+        LINE="${LINE%"${LINE##*[![:space:]]}"}"
+
+        if [ -n "${LINE}" ]; then
+            if [ "${#LINE}" -gt 300 ]; then
+                LINE="${LINE:0:297}..."
+            fi
+
+            printf '%s\n' "${LINE}"
+            return 0
+        fi
+    done <<< "${1}"
+}
+
+# configuration_error [--reason <reason>] <message> [<detail>...]
+# Stops the deployment on a mistake of the configuration found before the deployment changed anything on the cluster
+# (the parts and validate_configuration, before the namespace is created): prints the message (by echo -e, it carries the
+# colours of the caller) and the details as they are, notifies Slack that a check of the configuration stopped the
+# deployment (slack_notification configuration-error) and exits with 1. Slack gets only the reason, by default the first
+# line of the message, or of the first detail when the message is the [ERROR] mark only. The details may quote the output
+# of kustomize or yq, which can contain the values of ENVIRONMENT_VARIABLES, so such a detail follows a message of its own:
+# it stays in the log of the job and never reaches Slack. A stop after the namespace is created notifies the error (see
+# runCommand), there something may have changed already.
+function configuration_error() {
+    local REASON="" DETAIL
+
+    if [ "${1}" = "--reason" ]; then
+        REASON="${2}"
+        shift 2
+    fi
+
+    echo -e "${1}"
+
+    for DETAIL in "${@:2}"; do
+        printf '%s\n' "${DETAIL}"
+    done
+
+    if [ -z "${REASON}" ]; then
+        REASON="${1}"$'\n'"${2:-}"
+    fi
+
+    slack_notification "configuration-error" "$(configuration_error_reason "${REASON}")"
+    exit 1
 }
 
 function runCommand() {
@@ -453,8 +529,7 @@ function component_enabled() {
         0) return 1 ;;
     esac
 
-    echo -e "[${RED}ERROR${NO_COLOR}] ${SWITCH} has to be 1 (the component is deployed) or 0 (it is not), \"${!SWITCH}\" given"
-    exit 1
+    configuration_error "[${RED}ERROR${NO_COLOR}] ${SWITCH} has to be 1 (the component is deployed) or 0 (it is not), \"${!SWITCH}\" given"
 }
 
 # component_manifests <component>
@@ -615,8 +690,7 @@ function environment_variables_to_containers() {
         MANIFEST_FILEPATH="${CONFIGURATION_TARGET_PATH}/${MANIFEST}"
 
         if [ -z "${MANIFEST}" ] || [ ! -f "${MANIFEST_FILEPATH}" ]; then
-            echo -e "[${RED}ERROR${NO_COLOR}] ${3} contains \"${TARGET}\", but the manifest \"${MANIFEST}\" does not exist (the path is relative to orchestration/kubernetes/)"
-            exit 1
+            configuration_error "[${RED}ERROR${NO_COLOR}] ${3} contains \"${TARGET}\", but the manifest \"${MANIFEST}\" does not exist (the path is relative to orchestration/kubernetes/)"
         fi
 
         if [[ "${CONTAINER}" =~ ^containers\[[0-9]+\]$ ]]; then
@@ -626,14 +700,12 @@ function environment_variables_to_containers() {
 
             # yq would read an unquoted placeholder ({{TAG}}) as a mapping and rewrite it
             if grep -qE '(:|-)[[:space:]]+\{\{' "${MANIFEST_FILEPATH}"; then
-                echo -e "[${RED}ERROR${NO_COLOR}] ${3} contains \"${TARGET}\", but the manifest \"${MANIFEST}\" contains an unquoted placeholder, quote it (e.g. image: \"{{TAG}}\")"
-                exit 1
+                configuration_error "[${RED}ERROR${NO_COLOR}] ${3} contains \"${TARGET}\", but the manifest \"${MANIFEST}\" contains an unquoted placeholder, quote it (e.g. image: \"{{TAG}}\")"
             fi
 
             # yq gives "," a lower precedence than "|"
             if [ "$(CONTAINER_NAME="${CONTAINER}" yq ea '[((select(.spec.template.spec.initContainers | tag == "!!seq") | .spec.template.spec.initContainers[]), (select(.spec.template.spec.containers | tag == "!!seq") | .spec.template.spec.containers[])) | select(.name == strenv(CONTAINER_NAME))] | length' "${MANIFEST_FILEPATH}")" = "0" ]; then
-                echo -e "[${RED}ERROR${NO_COLOR}] ${3} contains \"${TARGET}\", but the manifest \"${MANIFEST}\" has no container or init container named \"${CONTAINER}\" in spec.template.spec"
-                exit 1
+                configuration_error "[${RED}ERROR${NO_COLOR}] ${3} contains \"${TARGET}\", but the manifest \"${MANIFEST}\" has no container or init container named \"${CONTAINER}\" in spec.template.spec"
             fi
         fi
 
@@ -644,8 +716,7 @@ function environment_variables_to_containers() {
 
             for NAME in "${NAMES[@]}"; do
                 if [ -z "${TO_CONTAINERS_VARIABLES[${NAME}]+set}" ]; then
-                    echo -e "[${RED}ERROR${NO_COLOR}] ${3} contains \"${TARGET}\", but the variable \"${NAME}\" is not defined in ${1}"
-                    exit 1
+                    configuration_error "[${RED}ERROR${NO_COLOR}] ${3} contains \"${TARGET}\", but the variable \"${NAME}\" is not defined in ${1}"
                 fi
 
                 # A variable with an empty value is not set (see environment_variables_names)
@@ -717,15 +788,12 @@ function assert_project_kustomize_files() {
 
         if [ -d "${FILEPATH}" ]; then
             if ! containsElement "${RELATIVE_PATH}" "${DIRECTORIES[@]}"; then
-                echo -e "[${RED}ERROR${NO_COLOR}] Directory orchestration/kubernetes/${1}/${RELATIVE_PATH} is not named after a kustomization, use one of: ${DIRECTORIES_LIST}"
-                exit 1
+                configuration_error "[${RED}ERROR${NO_COLOR}] Directory orchestration/kubernetes/${1}/${RELATIVE_PATH} is not named after a kustomization, use one of: ${DIRECTORIES_LIST}"
             fi
         elif [[ "${RELATIVE_PATH}" != */* ]]; then
-            echo -e "[${RED}ERROR${NO_COLOR}] File orchestration/kubernetes/${1}/${RELATIVE_PATH} has to be placed into a directory named after a kustomization: ${DIRECTORIES_LIST}"
-            exit 1
+            configuration_error "[${RED}ERROR${NO_COLOR}] File orchestration/kubernetes/${1}/${RELATIVE_PATH} has to be placed into a directory named after a kustomization: ${DIRECTORIES_LIST}"
         elif [[ "${RELATIVE_PATH}" != *.yaml && "${RELATIVE_PATH}" != *.yml ]]; then
-            echo -e "[${RED}ERROR${NO_COLOR}] File orchestration/kubernetes/${1}/${RELATIVE_PATH} is not a .yaml or .yml manifest (files and directories starting with a dot are ignored)"
-            exit 1
+            configuration_error "[${RED}ERROR${NO_COLOR}] File orchestration/kubernetes/${1}/${RELATIVE_PATH} is not a .yaml or .yml manifest (files and directories starting with a dot are ignored)"
         fi
     done < <(find "${DIRECTORY_PATH}" -mindepth 1 -name '.*' -prune -o -print0)
 }
@@ -768,8 +836,7 @@ function project_patch_not_deployed() {
     fi
 
     if [ "${#NOT_DEPLOYED_TARGETS[@]}" -ne "${#TARGETS[@]}" ]; then
-        echo -e "[${RED}ERROR${NO_COLOR}] orchestration/kubernetes/${PATCH_FILEPATH#"${CONFIGURATION_TARGET_PATH}/"} patches resources that are not deployed (${PROJECT_PATCH_TARGETS// /, }) together with other resources, it can be applied only as a whole. Move the patches of the resources that are not deployed into a file of their own."
-        exit 1
+        configuration_error "[${RED}ERROR${NO_COLOR}] orchestration/kubernetes/${PATCH_FILEPATH#"${CONFIGURATION_TARGET_PATH}/"} patches resources that are not deployed (${PROJECT_PATCH_TARGETS// /, }) together with other resources, it can be applied only as a whole. Move the patches of the resources that are not deployed into a file of their own."
     fi
 }
 
@@ -841,9 +908,8 @@ function assert_kustomization_builds() {
     local KUSTOMIZE_ERROR
 
     if ! KUSTOMIZE_ERROR=$(kustomize build --load-restrictor LoadRestrictionsNone "${CONFIGURATION_TARGET_PATH}/kustomize/${1}" 2>&1 > /dev/null); then
-        echo -e "[${RED}ERROR${NO_COLOR}] The patches and resources of the project cannot be applied to the kustomization ${1}:"
-        echo "${KUSTOMIZE_ERROR}"
-        exit 1
+        # the error of kustomize may quote a manifest with the values of the environment variables, it stays in the log
+        configuration_error "[${RED}ERROR${NO_COLOR}] The patches and resources of the project cannot be applied to the kustomization ${1}:" "${KUSTOMIZE_ERROR}"
     fi
 }
 
@@ -860,8 +926,7 @@ function assert_first_container_kept() {
         | DEPLOYMENT_NAME="${2}" yq e 'select(.kind == "Deployment" and .metadata.name == strenv(DEPLOYMENT_NAME)) | .spec.template.spec.containers[0].name' -)
 
     if [ -n "${CONTAINER_NAME}" ] && [ "${CONTAINER_NAME}" != "${EXPECTED_CONTAINER_NAME}" ]; then
-        echo -e "[${RED}ERROR${NO_COLOR}] The patches of the project make \"${CONTAINER_NAME}\" the first container of the ${2} deployment instead of \"${EXPECTED_CONTAINER_NAME}\", which the deployment runs its commands in. A strategic merge patch moves the containers it lists to the beginning of the list, list \"- name: ${EXPECTED_CONTAINER_NAME}\" as the first container in the patch."
-        exit 1
+        configuration_error "[${RED}ERROR${NO_COLOR}] The patches of the project make \"${CONTAINER_NAME}\" the first container of the ${2} deployment instead of \"${EXPECTED_CONTAINER_NAME}\", which the deployment runs its commands in. A strategic merge patch moves the containers it lists to the beginning of the list, list \"- name: ${EXPECTED_CONTAINER_NAME}\" as the first container in the patch."
     fi
 }
 
@@ -1034,10 +1099,12 @@ function validate_configuration() {
         echo -e "[${RED}ERROR${NO_COLOR}] ${MESSAGE}"
     done
 
-    if [ "${#ERRORS[@]}" -gt 0 ]; then
-        echo "The configuration cannot be deployed, nothing was deployed."
-        slack_notification "error"
-        exit 1
+    # Slack gets the first line of the first error only, an error of kustomize may quote a manifest with the values of the
+    # environment variables
+    if [ "${#ERRORS[@]}" -eq 1 ]; then
+        configuration_error --reason "${ERRORS[0]}" "The configuration cannot be deployed, nothing was deployed."
+    elif [ "${#ERRORS[@]}" -gt 1 ]; then
+        configuration_error --reason "${#ERRORS[@]} errors, the first: $(configuration_error_reason "${ERRORS[0]}")" "The configuration cannot be deployed, nothing was deployed."
     fi
 }
 
@@ -1070,7 +1137,12 @@ function report_leftover_resources() {
     fi
 }
 
-# Install package for slack notification
+# Install the package of the Slack notifications, without it the notifications are not sent and the deployment goes on
+# (see slack_notification, pip is called as a command and checked by type before the call for the same reasons)
 if [ -n "${SLACK_CHANNEL}" ]; then
-    pip install requests
+    if ! type pip > /dev/null 2>&1; then
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] pip is not available, requests for the Slack notifications was not installed"
+    elif ! pip install requests; then
+        echo -e "[${YELLOW}WARNING${NO_COLOR}] pip install requests for the Slack notifications failed, the result of the deployment is not affected"
+    fi
 fi

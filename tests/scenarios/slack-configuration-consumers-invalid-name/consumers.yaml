@@ -1,0 +1,8 @@
+consumers:
+    # Quotes, a semicolon and a dollar in the name reach Slack as they are
+    -   name: "it's;$HOME"
+        transports: [email_transport]
+        replicas: 1
+    -   name: Uppercase
+        transports: [email_transport]
+        replicas: 1

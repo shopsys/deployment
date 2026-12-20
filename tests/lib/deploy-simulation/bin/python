@@ -1,0 +1,19 @@
+#!/bin/bash
+# python stand-in of the deploy simulation (see ../simulate-deploy.sh): the Slack notifications of the deployment
+# (python <path>/slack-notification.py <type> [<reason>]) are only recorded, the script would call Slack and GitLab.
+# A notification matching a pattern of DEPLOY_SIMULATION_FAIL ("python <type> [<reason>]", e.g. "python start") fails
+# with the exit status 1. Any other call fails, the deployment runs no other Python.
+
+source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../stub-functions.sh"
+
+if [ "${1##*/}" != "slack-notification.py" ]; then
+    echo "python stand-in of the deploy simulation: unexpected call: python $*" >&2
+    exit 1
+fi
+
+simulation_note "python slack-notification.py $(simulation_quote_arguments "${@:2}")"
+
+if simulation_fails "python ${*:2}"; then
+    simulation_note "    ! simulated failure"
+    exit 1
+fi
