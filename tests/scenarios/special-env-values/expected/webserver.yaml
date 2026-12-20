@@ -453,11 +453,12 @@ spec:
               - sleep
               - "10"
         livenessProbe:
+          failureThreshold: 6
           httpGet:
             path: /api/health
             port: 3000
-          initialDelaySeconds: 30
-          periodSeconds: 5
+          periodSeconds: 10
+          terminationGracePeriodSeconds: 15
           timeoutSeconds: 5
         name: storefront
         ports:
@@ -468,7 +469,6 @@ spec:
           httpGet:
             path: /api/health
             port: 3000
-          initialDelaySeconds: 5
           periodSeconds: 5
           timeoutSeconds: 5
         resources:

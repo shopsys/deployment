@@ -45,6 +45,8 @@
   - if your project has its own copy of `deploy/functions.sh` or of a part, update it
 - PHP-FPM and nginx of the webserver pod have probes and PHP-FPM finishes its requests when the pod stops ([#98](https://github.com/shopsys/deployment/pull/98))
   - if your project overrides `webserver-php-fpm.yaml` or `production-php-fpm.yaml`, take over the changes of the pull request
+- the liveness probe of the Storefront restarts it after 1 minute of failures instead of 15 seconds ([#100](https://github.com/shopsys/deployment/pull/100))
+  - if your project overrides `storefront.yaml`, take over the changes of the pull request
 
 ## Upgrade from v5.6.0 to v5.7.0
 
