@@ -4,7 +4,8 @@ source "$(dirname "$0")/../../lib/scenario-base.sh"
 
 # Project overriding the manifests the package writes the environment variables to
 # (see orchestration/kubernetes/deployments/ of the scenario):
-# - webserver-php-fpm.yaml defines an env of its own in the PHP-FPM container,
+# - webserver-php-fpm.yaml defines an env of its own in the PHP-FPM container, and keeps its own
+#   probes (those of an earlier version of the package): the probes of the package are not added,
 # - cron.yaml renames the cron container,
 # - storefront.yaml defines more variables in the Storefront container than the project has
 #   Storefront variables.

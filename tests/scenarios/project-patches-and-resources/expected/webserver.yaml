@@ -328,6 +328,8 @@ data:
 
     log_level = warning
 
+    process_control_timeout = 60s
+
     [www]
 
     listen = 127.0.0.1:9000
@@ -599,7 +601,18 @@ spec:
               command:
               - sh
               - -c
-              - sleep 10 && kill -SIGQUIT 1
+              - sleep 10 && kill -QUIT 1
+        livenessProbe:
+          exec:
+            command:
+            - php
+            - -n
+            - -r
+            - exit(@stream_socket_client('tcp://127.0.0.1:9000',$e,$s,2)?0:1);
+          failureThreshold: 12
+          periodSeconds: 10
+          terminationGracePeriodSeconds: 15
+          timeoutSeconds: 3
         name: php-fpm
         resources:
           limits:
@@ -632,11 +645,12 @@ spec:
               - -c
               - sleep 5 && /usr/sbin/nginx -s quit
         livenessProbe:
+          failureThreshold: 30
           httpGet:
             path: /health
             port: 80
-          initialDelaySeconds: 30
-          periodSeconds: 5
+          periodSeconds: 10
+          terminationGracePeriodSeconds: 30
           timeoutSeconds: 5
         name: webserver
         ports:
@@ -646,7 +660,6 @@ spec:
           httpGet:
             path: /health
             port: 80
-          initialDelaySeconds: 5
           periodSeconds: 5
           timeoutSeconds: 5
         resources:
