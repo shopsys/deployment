@@ -24,6 +24,7 @@ A note exists only when a project has to do something or may want to do somethin
 | A variable the project may want to set, with a default that keeps the behavior | Yes, one line and the link |
 | A removed or renamed variable, part or file, or a behavior a project has to react to | Yes, marked breaking |
 | A fix in a file projects usually copy (`deploy/functions.sh`), where a copy stays broken | Yes, only `if your project has its own copy of <file>, update it` |
+| A change of a manifest or a config file of the package that projects override (`kubernetes/`) | Yes, only `if your project overrides <file>, take over the changes of the pull request` |
 | A bug fix, a version bump of an image or a tool, a security fix that changes nothing in the project | No |
 | Refactoring, tests, documentation, wording of a message, a change of the internals of a part | No |
 | A new requirement of an optional feature on the cluster or the deployment account | No, it is in the `Cluster requirements` of the guide |
@@ -54,6 +55,9 @@ A note exists only when a project has to do something or may want to do somethin
 2. What it may fill in to use the feature, as one short example.
 3. At most one practical warning about something easy to get wrong, not a check, not an error state.
 4. `if your project has its own copy of <file>, update it`, when the change is in a file projects copy.
+5. `if your project overrides <file>, take over the changes of the pull request`, when the change is in a manifest or a config file projects override. Do not list the changes: the pull request shows them.
+
+Never write what is obvious for a project built on the package, such as a requirement every such project already meets (`php` in the application image, the port PHP-FPM listens on). Every project starts from the package and changes only pieces of its configuration.
 
 Everything else is in the page behind the link: permissions of the deployment account and other requirements of the cluster, restrictions to an environment, optional variables and switches, checks and error states, edge cases, how it works inside, reasons, benefits, and sentences such as "nothing changes for projects that ...".
 

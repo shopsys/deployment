@@ -5,7 +5,8 @@ description: >-
   and the pages in docs/ (getting started, guides, reference). Use this skill whenever you create or edit README.md or
   anything under docs/, and whenever a change adds or changes a feature, a variable, a part in deploy/parts/, a check,
   a message printed by the deployment or a resource it deletes, even when the request does not mention documentation:
-  such a change is finished only when its pages follow these rules. Upgrade notes in UPGRADE.md: see
+  such a change is finished only when its pages follow these rules; a change of the internals of the package that
+  a project does not configure gets no page. Upgrade notes in UPGRADE.md: see
   `deployment-upgrade-notes`. Commits and pull requests: see `deployment-pull-request`.
 ---
 
@@ -46,6 +47,8 @@ This file holds the rules, `templates/` holds the skeletons to copy and `scripts
 - Titles of guides say what the reader achieves (imperative), titles of the other pages are nouns. The title is also the link text everywhere.
 
 ## Where new content goes
+
+A page exists for what a project sets up, decides or has to react to in the log. A change of how the package works inside (probes, timeouts, how a pod stops, defaults of the manifests, the order of the steps) gets no page and no section; its upgrade note is all it needs. Do not write a page for every part of the deployment. When it is unclear whether a change deserves a page, ask before writing one.
 
 1. A new option or behavior of a feature that has a guide goes into that guide.
 2. A new feature gets a new guide when it has its own setup (a variable, an array, a part or a file) and its own checks or cluster requirements. Otherwise it becomes a `###` task under `## Setup` of the closest guide.
@@ -176,7 +179,7 @@ The upgrade notes are written by the `deployment-upgrade-notes` skill: whether a
 
 ## When a feature changes
 
-Touch every page that applies, in the same pull request:
+Touch every page that applies, in the same pull request. A change that has no page by "Where new content goes" touches none: do not create one for it.
 
 1. The guide: setup, options rows, checks rows, a log example from the scenario that tests it, the cluster requirements.
 2. `docs/reference/variables.md`, `docs/reference/deployment-checks.md`, `docs/reference/leftover-resources.md`.
