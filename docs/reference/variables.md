@@ -151,7 +151,7 @@ See [Autoscale PHP-FPM and the Storefront](../guides/autoscaling.md).
 | Variable | Default | Set in | Description |
 | --- | --- | --- | --- |
 | `DOWNSCALE_RESOURCE` | `0` | Either | `1` lowers the resource requests as `RUNNING_PRODUCTION=0` does: the CPU of PHP-FPM, nginx, Redis, RabbitMQ and the Storefront to `0.01` and the memory of PHP-FPM and Redis to `100Mi`. |
-| `ENABLE_AUTOSCALING` | `false` | Either | `true` deploys the autoscalers of PHP-FPM and the Storefront. The deployment needs it set when `deploy/parts/autoscaling.sh` is not sourced. |
+| `ENABLE_AUTOSCALING` | `false` | Either | `true` deploys the autoscalers of PHP-FPM and the Storefront, when `deploy/parts/autoscaling.sh` is sourced. The deployment needs it set when the part is not sourced. |
 | `MAX_PHP_FPM_REPLICAS` | `3` | Either | The most replicas the autoscaler of PHP-FPM runs. With `RUNNING_PRODUCTION=0` the autoscaler keeps 2 replicas. |
 | `MAX_STOREFRONT_REPLICAS` | `3` | Either | The most replicas the autoscaler of the Storefront runs. With `RUNNING_PRODUCTION=0` the autoscaler keeps 2 replicas. |
 | `MIN_PHP_FPM_REPLICAS` | `2` | Either | The fewest replicas the autoscaler of PHP-FPM runs. With `RUNNING_PRODUCTION=0` the autoscaler keeps 2 replicas. |

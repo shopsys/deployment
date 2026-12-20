@@ -35,7 +35,7 @@ The stages are the ones named in [Deployment checks](../reference/deployment-che
 3. **Validation**: `deploy/parts/deploy.sh` checks the required variables, that every kustomization builds, that no image keeps a placeholder that was not replaced (a placeholder elsewhere is reported as a warning) and that no resource of a switched off component is deployed. A stop leaves nothing deployed.
 4. **Cluster check**: the deployment sends the Slack start message when `SLACK_CHANNEL` is set, creates the namespace and recreates the secret of the registry and, on a project with HTTP auth, the secret of the HTTP auth. It generates the keys of the FE API once, lowers the resource requests when `RUNNING_PRODUCTION=0` or `DOWNSCALE_RESOURCE=1` and dry-runs the autoscalers of consumers and the TTFB probes.
 5. **Deployment**: when a cron pod is running (not in a first deployment), the deployment locks the crons and waits until the running cron jobs are done. Then it runs the migration job, which is applied with Redis, RabbitMQ, Gotenberg and the consumers. The migration job of a continuous deployment turns the maintenance page on when there are migrations to run, the first deployment does not.
-6. **Deployment**: when the migration job succeeds, the cron is deployed, then the webserver kustomization (PHP-FPM, nginx, the Storefront, the ingresses and the probes). With `ENABLE_AUTOSCALING=true` the autoscalers of PHP-FPM and the Storefront are deleted before and applied again after the rollout, which the deployment waits for. The TTFB probes that are no longer configured are deleted right after the webserver is applied.
+6. **Deployment**: when the migration job succeeds, the cron is deployed, then the webserver kustomization (PHP-FPM, nginx, the Storefront, the ingresses and the probes). With `ENABLE_AUTOSCALING=true` the webserver kustomization holds the autoscalers of PHP-FPM and the Storefront as well, and the deployment waits for the rollout. The TTFB probes that are no longer configured are deleted right after the webserver is applied.
 7. **End**: the deployment always turns the maintenance page off, cleans the old Redis keys and the cache of the Storefront and runs the Phing target `build-deploy-part-3-non-blocking` when the application has it.
 8. **End**: the deployment checks that every domain answers, reports the resources of earlier deployments that this deployment does not deploy (see [Resources that are no longer deployed](../reference/leftover-resources.md)) and sends the Slack end message.
 
@@ -67,12 +67,8 @@ Migrate Application (database migrations, elasticsearch migrations, ...):
 ...
 Deploy new cron container [OK]
 Deploy new Webserver and PHP-FPM container:
-    Delete previous Horizontal pod autoscaler for Backend [OK]
-    Delete previous Horizontal pod autoscaler for Storefront [OK]
     Deploy Webserver and PHP-FPM container with Storefront[OK]
     Waiting for start new PHP-FPM and Storefront container (In case of fail you need to manually check what is state of application)[OK]
-    Deploy Horizontal pod autoscaler for Backend [OK]
-    Deploy Horizontal pod autoscaler for Storefront [OK]
 Disable maintenance page [OK]
 Clean old redis keys [OK]
 Clean storefront cache (queries and translations) [OK]

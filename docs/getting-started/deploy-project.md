@@ -127,7 +127,7 @@ For example, a part sourced after `deploy.sh` runs when everything is deployed a
 | `parts/environment-variables.sh` | Yes | After `consumers.sh`, before `kubernetes-variables.sh` | `ENVIRONMENT_VARIABLES` and `STOREFRONT_ENVIRONMENT_VARIABLES` written to the containers and the cron environment. |
 | `parts/kubernetes-variables.sh` | Yes | After the parts above | The placeholders listed in `VARS`, the components switched off, the patches and resources of the project. |
 | `parts/cron.sh` | Yes | Before `deploy.sh` | The crontab lines from `CRON_INSTANCES`. Without it the cron runs no job. |
-| `parts/autoscaling.sh` | No | Before `deploy.sh` | The replicas of the autoscalers of PHP-FPM and the Storefront. Without it set `ENABLE_AUTOSCALING` yourself. |
+| `parts/autoscaling.sh` | No | Before `deploy.sh` | The autoscalers of PHP-FPM and the Storefront and their replicas. Without it no autoscaler is deployed, and `ENABLE_AUTOSCALING` has to be set anyway. |
 | `parts/probes.sh` | No | After `kubernetes-variables.sh`, right before `deploy.sh` | The TTFB probes from `TTFB_PROBES`, only for a project with that array. |
 | `parts/deploy.sh` | Yes | Last | Nothing: it validates the configuration and deploys, see [Overview](overview.md#how-a-deployment-runs). |
 

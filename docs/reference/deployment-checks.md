@@ -156,17 +156,6 @@ See [Autoscale consumers by queue backlog](../guides/consumer-autoscaling.md).
 | The cluster refuses the autoscalers of consumers, their listing or their deletion | Cluster check | Stops | `Check Horizontal pod autoscalers of consumers` |
 | The autoscalers of consumers that are not autoscaled any more cannot be deleted | Deployment | Stops | `Delete Horizontal pod autoscalers of consumers no longer autoscaled` |
 
-## Autoscale PHP-FPM and the Storefront
-
-See [Autoscale PHP-FPM and the Storefront](../guides/autoscaling.md).
-
-| Check | Stage | Result | Message in the log |
-| --- | --- | --- | --- |
-| The autoscaler of PHP-FPM cannot be applied | Deployment | Stops | `Deploy Horizontal pod autoscaler for Backend` |
-| The autoscaler of the Storefront cannot be applied | Deployment | Stops | `Deploy Horizontal pod autoscaler for Storefront` |
-| The previous autoscaler of PHP-FPM cannot be deleted | Deployment | Skips the deletion | `Delete previous Horizontal pod autoscaler for Backend` |
-| The previous autoscaler of the Storefront cannot be deleted | Deployment | Skips the deletion | `Delete previous Horizontal pod autoscaler for Storefront` |
-
 ## Customize the manifests
 
 See [Customize the manifests](../guides/customizing-manifests.md).
