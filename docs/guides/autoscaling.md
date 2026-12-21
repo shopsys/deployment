@@ -70,11 +70,12 @@ The part writes the bounds into the manifests of the autoscalers, removes `repli
 The autoscalers are applied together with the deployments, so a deployment does not change the number of pods, and an autoscaler the cluster refuses stops the step `Deploy Webserver and PHP-FPM container`.
 
 - **PHP-FPM** is scaled by the CPU utilization of its `php-fpm` container, the target is 120 % of its CPU request.
-- **The Storefront** is scaled by the CPU utilization of its pods, the target is 120 % of its CPU request.
+- **The Storefront** is scaled by the CPU use of its pods, the target is an average of `600m` per pod whatever `STOREFRONT_CPU_REQUEST` is, because a Storefront pod is one process and uses about one core.
+- **Scaling up** adds a pod only when the load lasts, for 30 seconds (Storefront) or 60 seconds (PHP-FPM).
 - **With `RUNNING_PRODUCTION=0`** both autoscalers keep 2 replicas whatever the variables say.
 - **Scaling down** waits for a stabilization window of 600 seconds and removes at most 30 % of the pods per minute.
 - **A rollout** replaces the pods at their full number, a quarter at a time, so a rollout of many pods takes several steps.
-- **The CPU request** of both containers is `500m` in the manifests. `PHP_FPM_CPU_REQUEST` and `STOREFRONT_CPU_REQUEST` change it, and `DOWNSCALE_RESOURCE=1` or `RUNNING_PRODUCTION=0` lowers it to `0.01`. With either of them the two variables are ignored.
+- **The CPU request** of both containers is `500m` in the manifests. `PHP_FPM_CPU_REQUEST` and `STOREFRONT_CPU_REQUEST` change it (only `PHP_FPM_CPU_REQUEST` moves the threshold of an autoscaler), and `DOWNSCALE_RESOURCE=1` or `RUNNING_PRODUCTION=0` lowers it to `0.01`. With either of them the two variables are ignored.
 
 An autoscaler deployed earlier stays in the namespace when `ENABLE_AUTOSCALING` is not `true`:
 
