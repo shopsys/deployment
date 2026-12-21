@@ -58,6 +58,7 @@
   - if your project overrides `kustomize/webserver/kustomization.yaml`, take over the changes of the pull request
 - a stuck rollout of the webserver fails after 10 minutes, the memory limit of PHP-FPM is 3Gi ([#104](https://github.com/shopsys/deployment/pull/104))
   - if your project overrides `webserver-php-fpm.yaml`, take over the changes of the pull request
+- the check of the websites at the end of the deployment is repeated up to three times before it fails ([#105](https://github.com/shopsys/deployment/pull/105))
 
 ## Upgrade from v5.6.0 to v5.7.0
 
