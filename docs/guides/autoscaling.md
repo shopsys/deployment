@@ -77,12 +77,12 @@ The autoscalers are applied together with the deployments, so a deployment does 
 - **A rollout** replaces the pods at their full number, a quarter at a time, so a rollout of many pods takes several steps.
 - **The CPU request** of both containers is `500m` in the manifests. `PHP_FPM_CPU_REQUEST` and `STOREFRONT_CPU_REQUEST` change it (only `PHP_FPM_CPU_REQUEST` moves the threshold of an autoscaler), and `DOWNSCALE_RESOURCE=1` or `RUNNING_PRODUCTION=0` lowers it to `0.01`. With either of them the two variables are ignored.
 
-An autoscaler deployed earlier stays in the namespace when `ENABLE_AUTOSCALING` is not `true`:
+An autoscaler deployed earlier stays in the namespace when `ENABLE_AUTOSCALING` is not `true`, the deployment reports it at its end and does not delete it:
 
 | Resource | Left behind when | What the deployment does |
 | --- | --- | --- |
-| `horizontalpodautoscaler.autoscaling/storefront` | `ENABLE_AUTOSCALING` is not `true` while the Storefront is switched on | Nothing |
-| `horizontalpodautoscaler.autoscaling/webserver-php-fpm` | `ENABLE_AUTOSCALING` is not `true` | Nothing |
+| `horizontalpodautoscaler.autoscaling/storefront` | `ENABLE_AUTOSCALING` is not `true` while the Storefront is switched on | Reports it |
+| `horizontalpodautoscaler.autoscaling/webserver-php-fpm` | `ENABLE_AUTOSCALING` is not `true` | Reports it |
 
 All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
 

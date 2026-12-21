@@ -44,7 +44,7 @@ Nothing is deployed for a switched off component, and the deployment does not wa
 
 | Switch | Not deployed | Also |
 | --- | --- | --- |
-| `STOREFRONT_ENABLED=0` | the Storefront `Deployment`, `Service` and autoscaler | The deployment waits only for PHP-FPM and does not clean the cache of the Storefront (`clean-redis-storefront`). `STOREFRONT_ENVIRONMENT_VARIABLES`, `STOREFRONT_CPU_REQUEST`, `MIN_STOREFRONT_REPLICAS` and `MAX_STOREFRONT_REPLICAS` are not used. |
+| `STOREFRONT_ENABLED=0` | the Storefront `Deployment`, `Service`, `PodDisruptionBudget` and autoscaler | The deployment waits only for PHP-FPM and does not clean the cache of the Storefront (`clean-redis-storefront`). `STOREFRONT_ENVIRONMENT_VARIABLES`, `STOREFRONT_CPU_REQUEST`, `MIN_STOREFRONT_REPLICAS` and `MAX_STOREFRONT_REPLICAS` are not used. |
 | `RABBITMQ_ENABLED=0` | the RabbitMQ `StatefulSet`, `Service` and the management `Ingress` | `deploy/parts/domain-rabbitmq-management.sh` does nothing. The consumers are deployed, their transports have to use another broker, e.g. `doctrine://default`. |
 | `GOTENBERG_ENABLED=0` | the Gotenberg `Deployment` and `Service` | Nothing. |
 
@@ -162,9 +162,10 @@ Prepare Kubernetes variables [OK]
 [WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy:
     deployment.apps/storefront
     service/storefront
+    poddisruptionbudget.policy/storefront
     horizontalpodautoscaler.autoscaling/storefront
 They are not deleted automatically. Delete them once they are not needed:
-    kubectl delete --namespace=myproject-production deployment.apps/storefront service/storefront horizontalpodautoscaler.autoscaling/storefront
+    kubectl delete --namespace=myproject-production deployment.apps/storefront service/storefront poddisruptionbudget.policy/storefront horizontalpodautoscaler.autoscaling/storefront
 See https://github.com/shopsys/deployment/blob/HEAD/docs/reference/leftover-resources.md
 ```
 
@@ -197,6 +198,7 @@ The deployment reports these resources at its end with the command that deletes 
 | `horizontalpodautoscaler.autoscaling/storefront` | `STOREFRONT_ENABLED=0` | Reports it |
 | `ingress.networking.k8s.io/rabbitmq-domain` | `RABBITMQ_ENABLED=0`, or RabbitMQ is switched on and `deploy/parts/domain-rabbitmq-management.sh` is not sourced | Reports it |
 | `persistentvolumeclaim/rabbitmq-data-rabbitmq-0` | `RABBITMQ_ENABLED=0`, the claim holds the messages that were not consumed yet | Reports it |
+| `poddisruptionbudget.policy/storefront` | `STOREFRONT_ENABLED=0` | Reports it |
 | `service/gotenberg` | `GOTENBERG_ENABLED=0` | Reports it |
 | `service/rabbitmq` | `RABBITMQ_ENABLED=0` | Reports it |
 | `service/storefront` | `STOREFRONT_ENABLED=0` | Reports it |

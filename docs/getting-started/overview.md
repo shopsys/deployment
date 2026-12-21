@@ -12,8 +12,8 @@ The components that can be switched off are described in [Configure the componen
 
 | Component | Kubernetes resources | Can be switched off |
 | --- | --- | --- |
-| PHP-FPM and nginx | `Deployment` `webserver-php-fpm` (containers `php-fpm` and `webserver`), `Service` `webserver-php-fpm`, one `Ingress` per domain (`eshop-domain-<index>`), `Ingress` `eshop-mcp`, `ConfigMap`s of nginx and PHP | No |
-| Storefront | `Deployment` and `Service` `storefront` | Yes, `STOREFRONT_ENABLED=0` |
+| PHP-FPM and nginx | `Deployment` `webserver-php-fpm` (containers `php-fpm` and `webserver`), `Service` and `PodDisruptionBudget` `webserver-php-fpm`, one `Ingress` per domain (`eshop-domain-<index>`), `Ingress` `eshop-mcp`, `ConfigMap`s of nginx and PHP | No |
+| Storefront | `Deployment`, `Service` and `PodDisruptionBudget` `storefront` | Yes, `STOREFRONT_ENABLED=0` |
 | Redis | `Deployment` `redis` (containers `redis` and `redis-exporter`), `Service` `redis`, `ConfigMap`s `redis` and `redis-health` | No |
 | RabbitMQ | `StatefulSet` and `Service` `rabbitmq`, `Ingress` `rabbitmq-domain` of its management | Yes, `RABBITMQ_ENABLED=0` |
 | Gotenberg | `Deployment` and `Service` `gotenberg` | Yes, `GOTENBERG_ENABLED=0` |

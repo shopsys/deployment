@@ -54,6 +54,10 @@
 - PHP-FPM runs the application from its image and the volume of the pod holds the application without `vendor`, `var` and `node_modules` ([#103](https://github.com/shopsys/deployment/pull/103))
   - a patch whose container mounts `source-codes` at `/var/www/html` gets the application without `vendor` there: run it from its image and give what it writes for PHP a volume mounted in `php-fpm` too, see [Customize the manifests](docs/guides/customizing-manifests.md)
   - if your project overrides `webserver-php-fpm.yaml`, take over the changes of the pull request, all of them together
+- the webserver and the Storefront have a PodDisruptionBudget ([#104](https://github.com/shopsys/deployment/pull/104))
+  - if your project overrides `kustomize/webserver/kustomization.yaml`, take over the changes of the pull request
+- a stuck rollout of the webserver fails after 10 minutes, the memory limit of PHP-FPM is 3Gi ([#104](https://github.com/shopsys/deployment/pull/104))
+  - if your project overrides `webserver-php-fpm.yaml`, take over the changes of the pull request
 
 ## Upgrade from v5.6.0 to v5.7.0
 
