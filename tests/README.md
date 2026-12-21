@@ -124,6 +124,7 @@ A scenario generating its manifests by a function of its own has to call `simula
 A script of the package that is not a deployment is tested by `scripts/<name>/test.sh`, which the runner runs after the scenarios (or alone by its name, `./tests/run-tests.sh slack-notification`). It checks its cases itself, prints a line per case and passes with the exit status 0; it has no expected files, so `--update` only runs it.
 
 - `slack-notification`: runs `deploy/slack-notification.py` with a stand-in of the module `requests` (`stand-in/requests.py`, nothing is sent) against the answers of Slack and of the GitLab API that used to stop the deployment, and checks that the script exits with 0, what it prints, what it sends and that it prints no token.
+- `boolean-switches`: calls `normalize_boolean` of `deploy/functions.sh` with every accepted value, the defaults and values that are refused, sources the parts with invalid switches and checks that they stop before anything is deployed, and compares the expected files of `switches-in-other-notation` with those of `development-with-cloudflare`.
 
 ## Expected files are not a proof
 

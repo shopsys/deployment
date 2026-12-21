@@ -2,10 +2,10 @@
 SCENARIO_NAME="invalid-component-switch"
 source "$(dirname "$0")/../../lib/scenario-base.sh"
 
-# A switch is 1 or 0, a habitual "false" is refused before it is interpreted one way or the other
+# A value that means neither on nor off is refused before it is interpreted one way or the other
 DOMAINS=(DOMAIN_HOSTNAME_1)
 export RUNNING_PRODUCTION=1
-export STOREFRONT_ENABLED=false
+export STOREFRONT_ENABLED=off
 ENABLE_AUTOSCALING=true
 
 declare -A CRON_INSTANCES=(

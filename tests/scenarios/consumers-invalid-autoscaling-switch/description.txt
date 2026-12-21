@@ -1,1 +1,1 @@
-Deploy fails on a value of ENABLE_CONSUMER_AUTOSCALING other than true and false
+Deploy fails on ENABLE_CONSUMER_AUTOSCALING=on, a switch is 1, true or yes, or 0, false or no

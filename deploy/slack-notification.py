@@ -104,7 +104,7 @@ def start_deploy() -> None:
 
     message_id = call_slack(text)
 
-    if os.environ.get('SLACK_DISABLE_CHANGES') is not None:
+    if os.environ.get('SLACK_DISABLE_CHANGES', '').strip().lower() not in ('', '0', 'false', 'no'):
         return
 
     # The changes are a reply in the thread of the start message

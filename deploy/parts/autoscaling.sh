@@ -5,11 +5,10 @@ echo -n "Prepare Autoscaling "
 assertVariable "BASE_PATH"
 assertVariable "CONFIGURATION_TARGET_PATH"
 
-if [ -z ${ENABLE_AUTOSCALING} ]; then
-    ENABLE_AUTOSCALING=false
-fi
+normalize_boolean "ENABLE_AUTOSCALING" false
 
 if [ ${ENABLE_AUTOSCALING} = true ]; then
+    normalize_boolean "RUNNING_PRODUCTION"
     assertVariable "RUNNING_PRODUCTION"
 
     if [ -z ${MIN_PHP_FPM_REPLICAS} ]; then

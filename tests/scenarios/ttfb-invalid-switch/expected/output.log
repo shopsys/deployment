@@ -5,5 +5,5 @@ Prepare environment variables [OK]
 Prepare Kubernetes variables [OK]
 Prepare Cron [OK]
 Prepare Autoscaling [OK]
-[ERROR] TTFB_PROBES_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "false" given
+[ERROR] TTFB_PROBES_ENABLED has to be 1, true or yes, or 0, false or no, "off" given
 exit status of deploy-project.sh: 1

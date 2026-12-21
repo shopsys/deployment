@@ -1,0 +1,8 @@
+consumers:
+    -   name: order
+        transports: [placed_order_transport]
+        replicas: 1
+        autoscaling:
+            minReplicas: 1
+            maxReplicas: 3
+            threshold: 60

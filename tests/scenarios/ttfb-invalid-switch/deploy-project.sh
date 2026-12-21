@@ -2,7 +2,7 @@
 SCENARIO_NAME="ttfb-invalid-switch"
 source "$(dirname "$0")/../../lib/scenario-base.sh"
 
-# A switch is 1 or 0: a habitual "false" stops the deployment instead of being read one way or
+# A value that means neither on nor off stops the deployment instead of being read one way or
 # the other.
 DOMAINS=(DOMAIN_HOSTNAME_1)
 export RUNNING_PRODUCTION=1
@@ -28,7 +28,7 @@ DEPLOY_SIMULATIONS=(continuous-deploy)
 declare -A TTFB_PROBES=(
     ["Homepage"]="/"
 )
-TTFB_PROBES_ENABLED=false
+TTFB_PROBES_ENABLED=off
 
 case "$1" in
     "merge") run_merge ;;

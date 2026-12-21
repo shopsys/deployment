@@ -1,0 +1,1 @@
+An invalid value of a switch read at the end of the deployment stops it before anything is applied

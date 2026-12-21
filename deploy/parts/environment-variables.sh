@@ -2,6 +2,8 @@
 
 echo -n "Prepare environment variables "
 
+normalize_boolean "RUNNING_PRODUCTION"
+
 if [ ${RUNNING_PRODUCTION} -eq "1" ]; then
     ENVIRONMENT_VARIABLES["MAILER_FORCE_WHITELIST"]=false
 else
