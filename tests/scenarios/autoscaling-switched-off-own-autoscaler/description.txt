@@ -1,0 +1,1 @@
+Production deployment with the autoscaling switched off, the project deploys the autoscaler of PHP-FPM by a manifest of its own, so only the autoscaler of the Storefront is reported

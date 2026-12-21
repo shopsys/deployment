@@ -3,6 +3,7 @@ resources:
     - ../../services/webserver-php-fpm.yaml
     - ../../deployments/storefront-deployment.yaml
     - ../../services/storefront.yaml
+    - ../../deployments/storefront-pdb.yaml
     - ../../namespace.yaml
     - ../../configmap/nginx.yaml
     - ../../configmap/production-php-fpm.yaml

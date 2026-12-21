@@ -455,7 +455,6 @@ metadata:
   name: webserver-php-fpm
   namespace: myproject-production
 spec:
-  progressDeadlineSeconds: 1500
   selector:
     matchLabels:
       app: webserver-php-fpm
@@ -562,7 +561,7 @@ spec:
         name: php-fpm
         resources:
           limits:
-            memory: 2Gi
+            memory: 3Gi
           requests:
             cpu: 500m
             memory: 500Mi
@@ -663,6 +662,18 @@ spec:
         secret:
           defaultMode: 420
           secretName: fe-api-keys
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: storefront
+  namespace: myproject-production
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: storefront
+  unhealthyPodEvictionPolicy: AlwaysAllow
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler

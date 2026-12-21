@@ -479,7 +479,6 @@ metadata:
   name: webserver-php-fpm
   namespace: myproject-dev
 spec:
-  progressDeadlineSeconds: 1500
   selector:
     matchLabels:
       app: webserver-php-fpm
@@ -586,7 +585,7 @@ spec:
         name: php-fpm
         resources:
           limits:
-            memory: 2Gi
+            memory: 3Gi
           requests:
             cpu: 500m
             memory: 500Mi

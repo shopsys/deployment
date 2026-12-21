@@ -160,7 +160,6 @@ metadata:
   name: webserver-php-fpm
   namespace: oldapp-production
 spec:
-  progressDeadlineSeconds: 1500
   replicas: 1
   selector:
     matchLabels:
@@ -266,7 +265,7 @@ spec:
         name: php-fpm
         resources:
           limits:
-            memory: 2Gi
+            memory: 3Gi
           requests:
             cpu: 500m
             memory: 500Mi

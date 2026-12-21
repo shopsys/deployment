@@ -53,4 +53,5 @@ kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-dev -- ./ph
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-dev -- ./phing clean-redis-storefront
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-dev -- ./phing -l
 curl --user username:password -L -s -S -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://dev.example.com
+kubectl get horizontalpodautoscaler.autoscaling/webserver-php-fpm horizontalpodautoscaler.autoscaling/storefront --namespace=myproject-dev --ignore-not-found -o name
 exit status: 0

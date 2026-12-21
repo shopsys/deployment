@@ -1,0 +1,1 @@
+Production deployment of a project that switched the autoscaling off, the autoscalers of earlier deployments are reported

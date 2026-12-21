@@ -5,7 +5,6 @@ metadata:
     labels:
         app: webserver-php-fpm
 spec:
-    progressDeadlineSeconds: 1500
     replicas: 1
     strategy:
         rollingUpdate:
@@ -124,7 +123,7 @@ spec:
                             mountPath: /var/www/html/config/frontend-api
                     resources:
                         limits:
-                            memory: 2Gi
+                            memory: 3Gi
                         requests:
                             cpu: "500m"
                             memory: 500Mi

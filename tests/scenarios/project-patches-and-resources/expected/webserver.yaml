@@ -506,7 +506,6 @@ metadata:
   name: webserver-php-fpm
   namespace: myproject-production
 spec:
-  progressDeadlineSeconds: 1500
   selector:
     matchLabels:
       app: webserver-php-fpm
