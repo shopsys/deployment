@@ -49,6 +49,8 @@
   - if your project overrides `storefront.yaml`, take over the changes of the pull request
 - the autoscalers of PHP-FPM and the Storefront are applied together with the deployments and a deployment does not reset the number of pods, see [Autoscale PHP-FPM and the Storefront](docs/guides/autoscaling.md) ([#101](https://github.com/shopsys/deployment/pull/101))
   - if your project overrides `webserver-php-fpm.yaml`, `storefront.yaml`, `horizontalPodAutoscaler.yaml` or `horizontalStorefrontAutoscaler.yaml`, take over the changes of the pull request
+- PHP-FPM keeps 10 workers ready instead of 5 and two opcache settings without effect are removed ([#102](https://github.com/shopsys/deployment/pull/102))
+  - if your project overrides `production-php-fpm.yaml` or `production-php-opcache.yaml`, take over the changes of the pull request
 
 ## Upgrade from v5.6.0 to v5.7.0
 
