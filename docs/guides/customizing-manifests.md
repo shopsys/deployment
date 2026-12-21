@@ -47,6 +47,9 @@ It contains only the fields it changes and names the patched resource by its `ap
    spec:
        template:
            spec:
+               volumes:
+                   -   name: error-pages
+                       emptyDir: {}
                initContainers:
                    -   name: copy-source-codes-to-volume
                    -   name: grunt
@@ -54,15 +57,26 @@ It contains only the fields it changes and names the patched resource by its `ap
                        workingDir: /var/www/html
                        command: ["sh", "-c", "./phing grunt error-pages-generate"]
                        volumeMounts:
-                           -   name: source-codes
-                               mountPath: /var/www/html
+                           -   name: error-pages
+                               mountPath: /var/www/html/var/errorPages
+                           -   name: domains-urls
+                               mountPath: /var/www/html/{{DOMAINS_URLS_FILEPATH}}
+                               subPath: "{{DOMAINS_URLS_FILENAME}}"
+               containers:
+                   -   name: php-fpm
+                       volumeMounts:
+                           -   name: error-pages
+                               mountPath: /var/www/html/var/errorPages
    ```
+
+   PHP-FPM runs the application from its image and shares only the `web` directory with nginx through the volume `source-codes`.
+   What an init container prepares for PHP elsewhere needs a volume of its own mounted in both, as the example does.
 
 2. Run the deployment.
    The patch is applied when the manifests are built, so it also overrides the values the deployment sets (for example the CPU requests it lowers outside production).
 
-A patch merges the lists of named items (containers, init containers, volumes, volume mounts, environment variables) by their name.
-An item with a new name is added, the fields of an item with an existing name are changed and the other items stay as they are.
+A patch merges the lists of named items (containers, init containers, volumes, environment variables) by their `name` and the volume mounts by their `mountPath`.
+An item with a new key is added, the fields of an item with an existing key are changed and the other items stay as they are.
 Other lists, such as `command` or `args`, are replaced.
 
 The next patch changes the webserver container and adds a volume, it mounts the `ConfigMap` that [Add a resource](#add-a-resource) creates:
