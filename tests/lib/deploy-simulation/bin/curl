@@ -1,6 +1,8 @@
 #!/bin/bash
 # curl stand-in of the deploy simulation (see ../simulate-deploy.sh): every website responds
-# with 200, a command matching a pattern of DEPLOY_SIMULATION_FAIL with 503
+# with 200, a command matching a pattern of DEPLOY_SIMULATION_FAIL with 503. The calls of
+# DEPLOY_SIMULATION_CURL_STATUSES (status codes separated by line breaks) get these status codes in turn, the
+# last one repeats
 
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../stub-functions.sh"
 
@@ -16,7 +18,19 @@ done
 simulation_record "curl $(simulation_quote_arguments "${ARGUMENTS[@]}")"
 
 # The values of the write-out of deploy/parts/deploy.sh: status code, final URL, redirects, remote IP address, times
-if simulation_fails "curl $*"; then
+STATUS=200
+CALLS_FILE="${DEPLOY_SIMULATION_DIR}/curl-calls"
+CALLS=$(( $(cat "${CALLS_FILE}" 2>/dev/null || echo 0) + 1 ))
+echo "${CALLS}" > "${CALLS_FILE}"
+
+if [ -n "${DEPLOY_SIMULATION_CURL_STATUSES:-}" ]; then
+    mapfile -t STATUSES <<< "${DEPLOY_SIMULATION_CURL_STATUSES}"
+    STATUS="${STATUSES[CALLS - 1]:-${STATUSES[-1]}}"
+fi
+
+if [ "${STATUS}" != "200" ]; then
+    printf '%s|%s|0|192.0.2.1|0.100000|0.200000' "${STATUS}" "${ARGUMENTS[-1]}"
+elif simulation_fails "curl $*"; then
     echo "    ! simulated failure" >> "${DEPLOY_SIMULATION_LOG}"
     printf '503|%s|0|192.0.2.1|0.100000|0.200000' "${ARGUMENTS[-1]}"
 else

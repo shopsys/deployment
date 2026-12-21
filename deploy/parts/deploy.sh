@@ -299,20 +299,33 @@ function checkDomainIsRunning() {
     curlErrorFile=$(mktemp)
 
     # -S and the write-out are used only for the report of a failed check
-    local curlOptions=(-L -s -S -o /dev/null -D "${curlHeadersFile}" -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}')
+    local curlOptions=(-L -s -S --max-time 30 -o /dev/null -D "${curlHeadersFile}" -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}')
+    local curlAuthOptions=()
+    local attempt
 
-    if [ ${RUNNING_PRODUCTION} -eq "1" ] && ! containsElement "${domainHostname}" "${forcedHttpAuthHostnames[@]}"; then
-        curlResult=$(curl "${curlOptions[@]}" https://${domainHostname} 2> "${curlErrorFile}") || curlExitCode=$?
-    else
+    if [ ${RUNNING_PRODUCTION} -ne "1" ] || containsElement "${domainHostname}" "${forcedHttpAuthHostnames[@]}"; then
         if [ -z "${HTTP_AUTH_CREDENTIALS}" ]; then
             HTTP_AUTH_CREDENTIALS="username:password"
         fi
 
-        curlResult=$(curl --user "${HTTP_AUTH_CREDENTIALS}" "${curlOptions[@]}" https://${domainHostname} 2> "${curlErrorFile}") || curlExitCode=$?
+        curlAuthOptions=(--user "${HTTP_AUTH_CREDENTIALS}")
     fi
 
-    IFS='|' read -r CURL_RETURN_CODE curlFinalUrl curlRedirects curlRemoteIp curlTimeFirstByte curlTimeTotal <<< "${curlResult}"
-    CURL_RETURN_CODE=${CURL_RETURN_CODE:-000}
+    # The new version can still be starting right after the rollout, so a failed request is repeated
+    for attempt in 1 2 3; do
+        curlExitCode=0
+        curlResult=$(curl "${curlAuthOptions[@]}" "${curlOptions[@]}" https://${domainHostname} 2> "${curlErrorFile}") || curlExitCode=$?
+
+        IFS='|' read -r CURL_RETURN_CODE curlFinalUrl curlRedirects curlRemoteIp curlTimeFirstByte curlTimeTotal <<< "${curlResult}"
+        CURL_RETURN_CODE=${CURL_RETURN_CODE:-000}
+
+        if [ ${CURL_RETURN_CODE} -eq "200" ] || [ ${CURL_RETURN_CODE} -eq "401" ] || [ ${attempt} -eq 3 ]; then
+            break
+        fi
+
+        echo -n "(retry ${attempt}) "
+        sleep 10
+    done
 
     if [ ${CURL_RETURN_CODE} -eq "200" ]; then
         echo -e "[${GREEN}OK${NO_COLOR}]"

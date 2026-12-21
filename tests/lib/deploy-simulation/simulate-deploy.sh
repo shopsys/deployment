@@ -16,6 +16,7 @@
 #   "kubectl <arguments>", "curl <arguments>", "pip <arguments>" or "python <type> [<reason>]" of a
 #   Slack notification (e.g. "kubectl rollout status *", "python start"); a failing wait
 #   for the completion of the migration job means the job failed, a failing curl gets 503
+# - DEPLOY_SIMULATION_CURL_STATUSES: the status codes the calls of curl get in turn (e.g. 503 200), the last one repeats
 # - DEPLOY_SIMULATION_WITHOUT_PYTHON=1: neither python nor pip is on PATH (read by simulation_prepare_commands)
 # - DEPLOY_SIMULATION_EXISTING_RESOURCES: resources existing in the namespace of a project that is
 #   deployed already, as "kubectl get -o name" prints them (e.g. deployment.apps/storefront); the
@@ -127,7 +128,8 @@ function simulate_deploy() {
             FAIL_PATTERNS="$(printf '%s\n' "${DEPLOY_SIMULATION_FAIL[@]}")"
             EXISTING_RESOURCES="$(printf '%s\n' "${DEPLOY_SIMULATION_EXISTING_RESOURCES[@]}")"
             EXISTING_PROBES="$(printf '%s\n' "${DEPLOY_SIMULATION_EXISTING_PROBES[@]}")"
-            unset DEPLOY_SIMULATION_FAIL DEPLOY_SIMULATION_EXISTING_RESOURCES DEPLOY_SIMULATION_EXISTING_PROBES
+            CURL_STATUSES="$(printf '%s\n' "${DEPLOY_SIMULATION_CURL_STATUSES[@]}")"
+            unset DEPLOY_SIMULATION_FAIL DEPLOY_SIMULATION_EXISTING_RESOURCES DEPLOY_SIMULATION_EXISTING_PROBES DEPLOY_SIMULATION_CURL_STATUSES
 
             if [ "${DEPLOY_SIMULATION_WITHOUT_PYTHON:-0}" = "1" ]; then
                 simulation_link_commands "${SIMULATION_DIR}/bin" "${DEPLOY_SIMULATION_PATH}/bin"
@@ -142,7 +144,8 @@ function simulate_deploy() {
             export DEPLOY_SIMULATION_FAIL="${FAIL_PATTERNS}"
             export DEPLOY_SIMULATION_EXISTING_RESOURCES="${EXISTING_RESOURCES}"
             export DEPLOY_SIMULATION_EXISTING_PROBES="${EXISTING_PROBES}"
-            unset FAIL_PATTERNS EXISTING_RESOURCES EXISTING_PROBES
+            export DEPLOY_SIMULATION_CURL_STATUSES="${CURL_STATUSES}"
+            unset FAIL_PATTERNS EXISTING_RESOURCES EXISTING_PROBES CURL_STATUSES
 
             CONFIGURATION_TARGET_PATH="${SIMULATION_DIR}/kubernetes"
 

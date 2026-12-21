@@ -75,7 +75,7 @@ See [Add and remove domains](../guides/domains.md).
 
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
-| A website answers with a status other than 200 or 401 | End | Stops | `Check if website is running (<hostname>)` |
+| A website answers with a status other than 200 or 401 in three attempts 10 seconds apart | End | Stops | `Check if website is running (<hostname>)` |
 | A website answers with the status 401 | End | Skips the website | `URL could not be checked due to custom HTTP auth.` |
 
 ## Restrict access to the domains
