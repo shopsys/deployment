@@ -992,6 +992,7 @@ function configuration_variables_pointing_at() {
 # validate_configuration <migrate-application-kustomization>
 # Builds what the deployment applies - the kustomizations migrate-application/<kustomization>, cron
 # and webserver - and checks it:
+# - the first deployment of a production environment stops the deployment, it drops all tables of the database,
 # - a kustomization that cannot be built stops the deployment (e.g. a missing nginx.yaml),
 # - a placeholder that was not replaced (a variable missing in VARS) stops the deployment when it
 #   is in an image, the pods could not start, and it is reported anywhere else,
@@ -1017,6 +1018,10 @@ function validate_configuration() {
     local PLACEHOLDERS
     local MESSAGE
     local IMAGE_LINE='^[[:space:]]*(-[[:space:]]+)?image:[[:space:]]'
+
+    if [[ "${1}" == first-deploy* ]] && [ "${RUNNING_PRODUCTION}" = "1" ]; then
+        ERRORS+=("FIRST_DEPLOY=1 is not allowed with RUNNING_PRODUCTION=1, because the first deployment drops all tables of the database. To deploy over existing data, set FIRST_DEPLOY=0. To deploy a new production environment for the first time, set RUNNING_PRODUCTION=0 for that deployment, see https://github.com/shopsys/deployment/blob/HEAD/docs/getting-started/installation.md")
+    fi
 
     DEPLOYED_RESOURCES=""
 
@@ -1162,6 +1167,7 @@ if [ -n "${SLACK_CHANNEL}" ]; then
     fi
 fi
 
-# Copies of the parts in projects compare the variable without normalizing it. At the end of the file, because an invalid value
-# needs configuration_error and the package installed above.
+# Copies of the parts in projects compare the variables without normalizing them. At the end of the file, because an invalid
+# value needs configuration_error and the package installed above.
 normalize_boolean "RUNNING_PRODUCTION"
+normalize_boolean "FIRST_DEPLOY" 0

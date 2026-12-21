@@ -48,10 +48,11 @@ Prepare namespace to run project:
     Create namespace [OK]
     Delete secret for docker registry [SKIP]
     Create new secret for docker registry [OK]
+    Create or update secret for http auth [OK]
     Create Private Key for FE API [OK]
     Create Public Key for FE API [OK]
     Create secret with generated keys for FE API [OK]
-    Replace pods CPU requests [OK]
+    Replace pods CPU requests to minimum (for Devel cluster only) [OK]
 Migrate Application (database migrations, elasticsearch migrations, ...):
     Delete previous migration pod [SKIP]
     Apply configuration [OK]
