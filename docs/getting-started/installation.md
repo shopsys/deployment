@@ -116,7 +116,7 @@ You do not create the rows with `.gitlab-ci.yml`, which [Set up GitLab CI](#set-
 | `DEPLOY_REGISTER_PASSWORD` | Required | CI/CD variable | The password of `DEPLOY_REGISTER_USER`. |
 | `DEPLOY_REGISTER_USER` | Required | CI/CD variable | The user the deployment creates the secret `dockerregistry` for `CI_REGISTRY` with, the pods pull the images with the secret. |
 | `DISPLAY_FINAL_CONFIGURATION` | Required | CI/CD variable | `1` prints the built manifests of the migration job and of the webserver to the job log, `0` does not. |
-| `FIRST_DEPLOY` | Required | CI/CD variable | `0` runs the migration job of a continuous deployment, any other value runs the migration job of the first deployment (`phing cluster-first-deploy`). |
+| `FIRST_DEPLOY` | `0` | CI/CD variable | `1` runs the migration job of the first deployment (`phing cluster-first-deploy`), which drops all tables of the database, instead of that of a continuous deployment. |
 | `FIRST_DEPLOY_LOAD_DEMO_DATA` | `0` | CI/CD variable | `1` loads the demo data in the first deployment, together with `FIRST_DEPLOY=1`. |
 | `GCLOUD_CONTAINER_REGISTRY_ACCOUNT` | Not set | CI/CD variable | The JSON key of the service account of the secret `dockerregistry` with `GCLOUD_DEPLOY=1`. |
 | `GCLOUD_CONTAINER_REGISTRY_EMAIL` | Not set | CI/CD variable | The email of the secret `dockerregistry` with `GCLOUD_DEPLOY=1`. |
@@ -141,12 +141,33 @@ All variables are listed in [Variables](../reference/variables.md).
 
 ## Deploy for the first time
 
-1. Set `FIRST_DEPLOY=1` for the environment. Set `FIRST_DEPLOY_LOAD_DEMO_DATA=1` too when the environment should get the demo data.
+The first deployment of an environment runs the Phing target `cluster-first-deploy` instead of the migrations of a continuous deployment, and `FIRST_DEPLOY=1` asks for it.
+The target starts by dropping all tables of the database, see [`build.xml`](https://github.com/shopsys/shopsys/blob/HEAD/packages/framework/build.xml) of the framework, so the deployment stops when `FIRST_DEPLOY=1` is set together with `RUNNING_PRODUCTION=1`.
+Set `FIRST_DEPLOY_LOAD_DEMO_DATA=1` too when the environment should get the demo data.
+
+### Deploy a new production environment
+
+1. Set `RUNNING_PRODUCTION=0` and `FIRST_DEPLOY=1` for the environment.
 2. Run the deploy job of the environment. The deployment creates the namespace and the secrets, generates the keys of the FE API once and runs the migration job of the first deployment.
-3. Set `FIRST_DEPLOY=0` for the environment, every later deployment runs the migration job of a continuous deployment.
+3. Set `RUNNING_PRODUCTION=1` and remove `FIRST_DEPLOY`.
+4. Run the deploy job again, before you open the shop.
 
 > [!WARNING]
-> The migration job of the first deployment runs the Phing target `cluster-first-deploy`, which starts by dropping all tables of the database, see [`build.xml`](https://github.com/shopsys/shopsys/blob/HEAD/packages/framework/build.xml) of the framework. Every value of `FIRST_DEPLOY` other than `0` runs it, so keep `FIRST_DEPLOY=0` on an environment that holds data.
+> If both variables are left unchanged after step 2, the next deployment drops all tables of the database again.
+
+Until the second deployment the environment runs with `RUNNING_PRODUCTION=0`:
+
+- **HTTP auth**: every domain has it.
+- **Mail**: `MAILER_FORCE_WHITELIST` is `true`, so mail goes only to the whitelisted addresses.
+- **Resources**: the resource requests are lowered and the autoscalers keep 2 replicas.
+
+The second deployment raises the resource requests (unless `DOWNSCALE_RESOURCE=1`), which restarts Redis, and the data in Redis, such as sessions and cache, are lost.
+
+### Deploy any other environment
+
+1. Set `FIRST_DEPLOY=1` for the environment, which has `RUNNING_PRODUCTION=0`.
+2. Run the deploy job of the environment.
+3. Remove `FIRST_DEPLOY`, otherwise every later deployment drops all tables of the database.
 
 Every check of the deployment and how it ends is listed in [Deployment checks](../reference/deployment-checks.md).
 

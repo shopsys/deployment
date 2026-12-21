@@ -20,7 +20,7 @@ See [Installation](../getting-started/installation.md).
 | `DEPLOY_REGISTER_PASSWORD` | Required | CI/CD variable | The password of `DEPLOY_REGISTER_USER`. Required also with `GCLOUD_DEPLOY=1`, which does not use it. |
 | `DEPLOY_REGISTER_USER` | Required | CI/CD variable | The user the deployment creates the secret `dockerregistry` for `CI_REGISTRY` with, the pods pull the images with the secret. Required also with `GCLOUD_DEPLOY=1`, which does not use it. |
 | `DISPLAY_FINAL_CONFIGURATION` | Required | CI/CD variable | `1` prints the built manifests of the migration job and of the webserver to the job log, `0` does not. The manifests include the values of the environment variables of the containers. |
-| `FIRST_DEPLOY` | Required | CI/CD variable | `0` runs the migration job of a continuous deployment, any other value runs the migration job of the first deployment (`phing cluster-first-deploy`). Set it to `1` for the first deployment of an environment and back to `0` once it is deployed. |
+| `FIRST_DEPLOY` | `0` | CI/CD variable | `1` runs the migration job of the first deployment (`phing cluster-first-deploy`), which drops all tables of the database, instead of that of a continuous deployment. It stops the deployment with `RUNNING_PRODUCTION=1`, remove it once the environment is deployed. |
 | `FIRST_DEPLOY_LOAD_DEMO_DATA` | `0` | CI/CD variable | `1` loads the demo data in the first deployment, together with `FIRST_DEPLOY=1`. |
 | `GCLOUD_CONTAINER_REGISTRY_ACCOUNT` | Not set | CI/CD variable | The JSON key of the service account of the secret `dockerregistry` with `GCLOUD_DEPLOY=1`. |
 | `GCLOUD_CONTAINER_REGISTRY_EMAIL` | Not set | CI/CD variable | The email of the secret `dockerregistry` with `GCLOUD_DEPLOY=1`. |
