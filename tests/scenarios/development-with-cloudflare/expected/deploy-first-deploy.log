@@ -54,5 +54,5 @@ kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-cloudflare-
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-cloudflare-dev -- ./phing clean-redis-old
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-cloudflare-dev -- ./phing clean-redis-storefront
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-cloudflare-dev -- ./phing -l
-curl --user username:password -L -s -S -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://dev.example.com
+curl --user username:password -L -s -S --max-time 30 -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://dev.example.com
 exit status: 0

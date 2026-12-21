@@ -47,6 +47,6 @@ kubectl get pods --namespace=myproject-prod -l app=webserver-php-fpm -o json
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-prod -- ./phing maintenance-off
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-prod -- ./phing clean-redis-old
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-prod -- ./phing -l
-curl -L -s -S -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://www.example.com
+curl -L -s -S --max-time 30 -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://www.example.com
 kubectl get deployment.apps/storefront service/storefront poddisruptionbudget.policy/storefront horizontalpodautoscaler.autoscaling/storefront deployment.apps/gotenberg service/gotenberg horizontalpodautoscaler.autoscaling/webserver-php-fpm --namespace=myproject-prod --ignore-not-found -o name
 exit status: 0

@@ -1,0 +1,1 @@
+The first request of the check of the website fails, the second one succeeds: the check is repeated

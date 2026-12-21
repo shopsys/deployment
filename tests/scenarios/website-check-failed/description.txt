@@ -1,0 +1,1 @@
+Every attempt of the check of the website fails: the error report, the Slack notification and the exit status 1
