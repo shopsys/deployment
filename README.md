@@ -22,7 +22,7 @@ See [Overview](docs/getting-started/overview.md) for how a deployment runs.
 2. Add the deploy jobs to `.gitlab-ci.yml`, see [Installation](docs/getting-started/installation.md).
 3. Set the CI/CD variables, see [Installation](docs/getting-started/installation.md).
 4. Declare the domains, the environment variables and the parts in `deploy-project.sh`, see [Structure of deploy-project.sh](docs/getting-started/deploy-project.md).
-5. Run the deploy job with `FIRST_DEPLOY=1`, then set `FIRST_DEPLOY=0`, see [Installation](docs/getting-started/installation.md).
+5. Run the first deployment with `FIRST_DEPLOY=1`, then set `FIRST_DEPLOY=0`, see [Installation](docs/getting-started/installation.md) (a production environment needs `RUNNING_PRODUCTION=0` for it).
 
 ## Documentation
 

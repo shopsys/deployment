@@ -63,6 +63,8 @@
   - check `USING_CLOUDFLARE=true`, `MCP_INGRESS_ENABLED=true` (publishes the MCP paths without HTTP auth), `DISPLAY_FINAL_CONFIGURATION=true` (prints the values of the environment variables to the job log), `ENABLE_AUTOSCALING=1`, `DISABLE_WEBSITE_RUNNING_CHECK=0`, `RUNNING_PRODUCTION` given as `true` or `false`, `DOWNSCALE_RESOURCE=true`, `GCLOUD_DEPLOY=1`, `SLACK_DISABLE_CHANGES=0` or `false` and `FIRST_DEPLOY_LOAD_DEMO_DATA=true`
   - replace any other value of a switch, such as `on` or `off`, it stops the deployment
   - if your project has its own copy of `deploy/functions.sh` or of a part, update it
+- **Breaking:** `FIRST_DEPLOY=1` stops a deployment with `RUNNING_PRODUCTION=1`, `false` and `no` run no first deployment and the variable is optional, see [Deploy for the first time](docs/getting-started/installation.md#deploy-for-the-first-time) ([#106](https://github.com/shopsys/deployment/pull/106))
+  - set `FIRST_DEPLOY=0` in your production environments
 
 ## Upgrade from v5.6.0 to v5.7.0
 

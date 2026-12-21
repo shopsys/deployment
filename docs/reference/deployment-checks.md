@@ -54,6 +54,7 @@ See [Installation](../getting-started/installation.md).
 | `PROJECT_NAME` has no dash | Preparation | Stops | `PROJECT_NAME must contain a dash to separate project and environment` |
 | A switch that `deploy/parts/deploy.sh` reads is not one of the accepted values | Validation | Stops | `<name> has to be 1, true or yes, or 0, false or no, "<value>" given` |
 | `deploy/parts/deploy.sh` needs a variable that is empty | Validation | Stops | `Variable <name> is not set` |
+| `FIRST_DEPLOY=1` is set with `RUNNING_PRODUCTION=1` | Validation | Stops | `FIRST_DEPLOY=1 is not allowed with RUNNING_PRODUCTION=1, because the first deployment drops all tables of the database.` |
 | The namespace cannot be created, for example because it exists already | Cluster check | Skips the creation | `Create namespace` |
 | The previous secret of the image registry cannot be deleted, for example because it does not exist | Cluster check | Skips the deletion | `Delete secret for docker registry` |
 | The private key of the FE API cannot be generated | Cluster check | Stops | `Create Private Key for FE API` |
