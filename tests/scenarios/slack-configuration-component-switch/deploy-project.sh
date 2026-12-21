@@ -2,11 +2,11 @@
 SCENARIO_NAME="slack-configuration-component-switch"
 source "$(dirname "$0")/../../lib/scenario-base.sh"
 
-# A switch is 1 or 0, the parts stop on "false" while they prepare the manifests: Slack is notified that a check of the
+# The parts stop on a switch that is neither on nor off while they prepare the manifests: Slack is notified that a check of the
 # configuration stopped the deployment, with the error as the reason.
 DOMAINS=(DOMAIN_HOSTNAME_1)
 export RUNNING_PRODUCTION=1
-export STOREFRONT_ENABLED=false
+export STOREFRONT_ENABLED=off
 ENABLE_AUTOSCALING=true
 
 declare -A CRON_INSTANCES=(

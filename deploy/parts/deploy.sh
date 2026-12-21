@@ -3,7 +3,6 @@
 assertVariable "BASE_PATH"
 assertVariable "CONFIGURATION_TARGET_PATH"
 assertVariable "FIRST_DEPLOY"
-assertVariable "DISPLAY_FINAL_CONFIGURATION"
 assertVariable "PROJECT_NAME"
 assertVariable "DOMAIN_HOSTNAME_1"
 
@@ -12,7 +11,19 @@ assertVariable "DEPLOY_REGISTER_PASSWORD"
 
 assertVariable "BASIC_AUTH_PATH"
 assertVariable "ENABLE_AUTOSCALING"
+
+# Also the switches read at the end of the deployment, an invalid one has to stop it before the crons are locked
+normalize_boolean "RUNNING_PRODUCTION"
+normalize_boolean "DISPLAY_FINAL_CONFIGURATION"
+normalize_boolean "ENABLE_AUTOSCALING" false
+normalize_boolean "DOWNSCALE_RESOURCE" 0
+normalize_boolean "GCLOUD_DEPLOY" false
+normalize_boolean "DISABLE_WEBSITE_RUNNING_CHECK" false
+normalize_boolean "SLACK_DISABLE_CHANGES" 0
+
 assertVariable "RUNNING_PRODUCTION"
+assertVariable "DISPLAY_FINAL_CONFIGURATION"
+
 FIRST_DEPLOY_LOAD_DEMO_DATA=${FIRST_DEPLOY_LOAD_DEMO_DATA:-0}
 
 if [ $FIRST_DEPLOY -eq "0" ]; then
@@ -60,7 +71,7 @@ if [ "${IS_FE_API_SECRET_GENERATED}" -ne "0" ]; then
     runCommand "ERROR" "kubectl create secret generic fe-api-keys --from-file=private.key=\"${BASE_PATH}/var/private.key\" --from-file=public.key=\"${BASE_PATH}/var/public.key\" -n ${PROJECT_NAME}"
 fi
 
-if [ "${RUNNING_PRODUCTION}" -eq "0" ] || [ "${DOWNSCALE_RESOURCE:-0}" -eq "1" ]; then
+if [ "${RUNNING_PRODUCTION}" -eq "0" ] || [ "${DOWNSCALE_RESOURCE}" -eq "1" ]; then
     echo -n "    Replace pods CPU requests to minimum (for Devel cluster only) "
 
     if component_enabled "STOREFRONT"; then
@@ -271,11 +282,6 @@ if kubectl exec ${RUNNING_WEBSERVER_PHP_FPM_POD} --namespace=${PROJECT_NAME} -- 
     echo -n "Run non-blocking post-deploy tasks "
     runCommand "FAILED" "kubectl exec ${RUNNING_WEBSERVER_PHP_FPM_POD} --namespace=${PROJECT_NAME} -- ./phing build-deploy-part-3-non-blocking"
 fi
-
-if [ -z ${DISABLE_WEBSITE_RUNNING_CHECK} ]; then
-    DISABLE_WEBSITE_RUNNING_CHECK=false
-fi
-
 
 function checkDomainIsRunning() {
     local domainHostname=$1

@@ -1,4 +1,4 @@
 Prepare Domains [OK]
 Prepare RabbitMQ management domain [OK]
-Prepare Consumers [ERROR] ENABLE_CONSUMER_AUTOSCALING must be true or false, got '1'
+Prepare Consumers [ERROR] ENABLE_CONSUMER_AUTOSCALING has to be 1, true or yes, or 0, false or no, "on" given
 exit status of deploy-project.sh: 1

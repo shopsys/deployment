@@ -19,6 +19,31 @@ function assertVariable() {
     fi
 }
 
+# normalize_boolean <name> [<default>]
+# Rewrites a switch to 1 or 0, or to true or false when its default is written so: deploy-project.sh and copies of the parts
+# in projects compare it in this notation. An empty switch gets the default, without one it stays empty for assertVariable.
+# Every part calls it before it reads the switch, which may be set after functions.sh is sourced.
+function normalize_boolean() {
+    local VALUE="${!1}" ON=1 OFF=0
+
+    if [ "${2}" = "true" ] || [ "${2}" = "false" ]; then
+        ON=true
+        OFF=false
+    fi
+
+    VALUE="${VALUE#"${VALUE%%[![:space:]]*}"}"
+    VALUE="${VALUE%"${VALUE##*[![:space:]]}"}"
+
+    case "${VALUE,,}" in
+        1|true|yes) VALUE="${ON}" ;;
+        0|false|no) VALUE="${OFF}" ;;
+        "") VALUE="${2}" ;;
+        *) configuration_error "[${RED}ERROR${NO_COLOR}] ${1} has to be 1, true or yes, or 0, false or no, \"${!1}\" given" ;;
+    esac
+
+    printf -v "${1}" '%s' "${VALUE}"
+}
+
 # Directory of the configuration of the application relative to BASE_PATH, where domains_urls.yaml
 # is (default: config, an older application may use app/config)
 CONFIG_DIRECTORY=${CONFIG_DIRECTORY:-config}
@@ -519,17 +544,12 @@ GOTENBERG_ENABLED=${GOTENBERG_ENABLED:-1}
 SWITCHABLE_COMPONENTS=(STOREFRONT RABBITMQ GOTENBERG)
 
 # component_enabled <component>
-# Succeeds when the component is deployed. A switch is 1 or 0 (empty means 1), anything else (e.g. a
-# habitual "false") stops the deployment before it is interpreted one way or the other.
+# Succeeds when the component is deployed (an empty switch means it is), see normalize_boolean
 function component_enabled() {
     local SWITCH="${1}_ENABLED"
 
-    case "${!SWITCH:-1}" in
-        1) return 0 ;;
-        0) return 1 ;;
-    esac
-
-    configuration_error "[${RED}ERROR${NO_COLOR}] ${SWITCH} has to be 1 (the component is deployed) or 0 (it is not), \"${!SWITCH}\" given"
+    normalize_boolean "${SWITCH}" 1
+    [ "${!SWITCH}" = "1" ]
 }
 
 # component_manifests <component>
@@ -1137,3 +1157,7 @@ if [ -n "${SLACK_CHANNEL}" ]; then
         echo -e "[${YELLOW}WARNING${NO_COLOR}] pip install requests for the Slack notifications failed, the result of the deployment is not affected"
     fi
 fi
+
+# Copies of the parts in projects compare the variable without normalizing it. At the end of the file, because an invalid value
+# needs configuration_error and the package installed above.
+normalize_boolean "RUNNING_PRODUCTION"
