@@ -38,6 +38,8 @@ kubectl apply -f -
     > Service/webserver-php-fpm
     > Deployment/storefront
     > Deployment/webserver-php-fpm
+    > PodDisruptionBudget/storefront
+    > PodDisruptionBudget/webserver-php-fpm
     > Ingress/eshop-domain-0
     > Ingress/eshop-mcp
 kubectl rollout status --namespace=myproject-production deployment/webserver-php-fpm deployment/storefront --watch

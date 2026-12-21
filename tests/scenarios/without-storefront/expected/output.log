@@ -36,9 +36,10 @@ Check if website is running (www.example.sk) [OK]
 [WARNING] The namespace still contains resources of earlier deployments that this deployment does not deploy:
     deployment.apps/storefront
     service/storefront
+    poddisruptionbudget.policy/storefront
     horizontalpodautoscaler.autoscaling/storefront
 They are not deleted automatically. Delete them once they are not needed:
-    kubectl delete --namespace=myproject-production deployment.apps/storefront service/storefront horizontalpodautoscaler.autoscaling/storefront
+    kubectl delete --namespace=myproject-production deployment.apps/storefront service/storefront poddisruptionbudget.policy/storefront horizontalpodautoscaler.autoscaling/storefront
 See https://github.com/shopsys/deployment/blob/HEAD/docs/reference/leftover-resources.md
 exit status: 0
 

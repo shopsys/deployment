@@ -596,6 +596,18 @@ spec:
           defaultMode: 420
           secretName: fe-api-keys
 ---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: webserver-php-fpm
+  namespace: myproject-prod
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: webserver-php-fpm
+  unhealthyPodEvictionPolicy: AlwaysAllow
+---
 apiVersion: monitoring.coreos.com/v1
 kind: Probe
 metadata:

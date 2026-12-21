@@ -39,6 +39,8 @@ kubectl apply -f -
     > Service/webserver-php-fpm
     > Deployment/storefront
     > Deployment/webserver-php-fpm
+    > PodDisruptionBudget/storefront
+    > PodDisruptionBudget/webserver-php-fpm
     > HorizontalPodAutoscaler/storefront
     > HorizontalPodAutoscaler/webserver-php-fpm
     > Ingress/eshop-domain-0

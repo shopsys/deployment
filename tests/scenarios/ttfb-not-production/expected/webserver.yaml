@@ -596,6 +596,18 @@ spec:
           defaultMode: 420
           secretName: fe-api-keys
 ---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: webserver-php-fpm
+  namespace: myproject-devel
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: webserver-php-fpm
+  unhealthyPodEvictionPolicy: AlwaysAllow
+---
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
