@@ -988,6 +988,7 @@ function configuration_variables_pointing_at() {
 # validate_configuration <migrate-application-kustomization>
 # Builds what the deployment applies - the kustomizations migrate-application/<kustomization>, cron
 # and webserver - and checks it:
+# - the first deployment of a production environment stops the deployment, it drops all tables of the database,
 # - a kustomization that cannot be built stops the deployment (e.g. a missing nginx.yaml),
 # - a placeholder that was not replaced (a variable missing in VARS) stops the deployment when it
 #   is in an image, the pods could not start, and it is reported anywhere else,
@@ -1013,6 +1014,10 @@ function validate_configuration() {
     local PLACEHOLDERS
     local MESSAGE
     local IMAGE_LINE='^[[:space:]]*(-[[:space:]]+)?image:[[:space:]]'
+
+    if [ "${FIRST_DEPLOY}" = "1" ] && [ "${RUNNING_PRODUCTION}" = "1" ]; then
+        ERRORS+=("FIRST_DEPLOY=1 is not allowed with RUNNING_PRODUCTION=1, because the first deployment drops all tables of the database. To deploy over existing data, remove FIRST_DEPLOY. To deploy a new production environment for the first time, set RUNNING_PRODUCTION=0 for that deployment, see https://github.com/shopsys/deployment/blob/HEAD/docs/getting-started/installation.md")
+    fi
 
     DEPLOYED_RESOURCES=""
 

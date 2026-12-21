@@ -119,7 +119,7 @@ function part_with() {
     ) 2>&1 | sed 's/\x1b\[[0-9;]*m//g'
 }
 
-for SWITCH in RUNNING_PRODUCTION DISPLAY_FINAL_CONFIGURATION ENABLE_AUTOSCALING DOWNSCALE_RESOURCE GCLOUD_DEPLOY DISABLE_WEBSITE_RUNNING_CHECK SLACK_DISABLE_CHANGES; do
+for SWITCH in RUNNING_PRODUCTION DISPLAY_FINAL_CONFIGURATION ENABLE_AUTOSCALING DOWNSCALE_RESOURCE GCLOUD_DEPLOY DISABLE_WEBSITE_RUNNING_CHECK SLACK_DISABLE_CHANGES FIRST_DEPLOY FIRST_DEPLOY_LOAD_DEMO_DATA; do
     check_result "deploy.sh refuses an invalid ${SWITCH}" "[ERROR] ${SWITCH} has to be 1, true or yes, or 0, false or no, \"off\" given" "$(part_with deploy.sh "${SWITCH}=off")"
 done
 
@@ -131,6 +131,16 @@ done
 
 for SWITCH in RUNNING_PRODUCTION DISPLAY_FINAL_CONFIGURATION ENABLE_AUTOSCALING; do
     check_result "deploy.sh requires ${SWITCH}" "Variable ${SWITCH} is not set" "$(part_with deploy.sh "${SWITCH}=")"
+done
+
+for VALUE in "" 0 false no; do
+    check_result "FIRST_DEPLOY=\"${VALUE}\" is a continuous deployment" "deploys continuous-deploy" "$(part_with deploy.sh "FIRST_DEPLOY=${VALUE}" FIRST_DEPLOY_LOAD_DEMO_DATA=1)"
+    check_result "FIRST_DEPLOY_LOAD_DEMO_DATA=\"${VALUE}\" loads no demo data" "deploys first-deploy" "$(part_with deploy.sh FIRST_DEPLOY=1 "FIRST_DEPLOY_LOAD_DEMO_DATA=${VALUE}")"
+done
+
+for VALUE in 1 true yes; do
+    check_result "FIRST_DEPLOY=\"${VALUE}\" is the first deployment" "deploys first-deploy" "$(part_with deploy.sh "FIRST_DEPLOY=${VALUE}")"
+    check_result "FIRST_DEPLOY_LOAD_DEMO_DATA=\"${VALUE}\" loads the demo data" "deploys first-deploy-with-demo-data" "$(part_with deploy.sh FIRST_DEPLOY=1 "FIRST_DEPLOY_LOAD_DEMO_DATA=${VALUE}")"
 done
 
 check_result "the switches in the other notation give the output of the usual one" "" \

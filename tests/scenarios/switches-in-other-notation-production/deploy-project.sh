@@ -23,6 +23,7 @@ declare -A CRON_INSTANCES=(
 DEFAULT_CONSUMERS=()
 
 DEPLOY_SIMULATIONS=(continuous-deploy)
+DEPLOY_SIMULATION_FIRST_DEPLOY="false"
 
 case "$1" in
     "merge") run_merge ;;

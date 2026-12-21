@@ -47,6 +47,7 @@ Prepare namespace to run project:
     Create Private Key for FE API [OK]
     Create Public Key for FE API [OK]
     Create secret with generated keys for FE API [OK]
+    Replace pods CPU requests to minimum (for Devel cluster only) [OK]
 Check TTFB probes [OK]
 Migrate Application (database migrations, elasticsearch migrations, ...):
     Delete previous migration pod [SKIP]

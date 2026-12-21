@@ -2,7 +2,6 @@
 
 assertVariable "BASE_PATH"
 assertVariable "CONFIGURATION_TARGET_PATH"
-assertVariable "FIRST_DEPLOY"
 assertVariable "PROJECT_NAME"
 assertVariable "DOMAIN_HOSTNAME_1"
 
@@ -20,11 +19,11 @@ normalize_boolean "DOWNSCALE_RESOURCE" 0
 normalize_boolean "GCLOUD_DEPLOY" false
 normalize_boolean "DISABLE_WEBSITE_RUNNING_CHECK" false
 normalize_boolean "SLACK_DISABLE_CHANGES" 0
+normalize_boolean "FIRST_DEPLOY" 0
+normalize_boolean "FIRST_DEPLOY_LOAD_DEMO_DATA" 0
 
 assertVariable "RUNNING_PRODUCTION"
 assertVariable "DISPLAY_FINAL_CONFIGURATION"
-
-FIRST_DEPLOY_LOAD_DEMO_DATA=${FIRST_DEPLOY_LOAD_DEMO_DATA:-0}
 
 if [ $FIRST_DEPLOY -eq "0" ]; then
     KUSTOMIZE_FOLDER="continuous-deploy"

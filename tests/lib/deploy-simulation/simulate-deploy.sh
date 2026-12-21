@@ -9,9 +9,10 @@
 # Variables a scenario may set (before simulate_deploy is called):
 # - DEPLOY_SIMULATIONS: the deployments to simulate, each one of
 #     continuous-deploy            FIRST_DEPLOY=0, the project is deployed already
-#     first-deploy                 FIRST_DEPLOY=1, the namespace is empty
-#     first-deploy-with-demo-data  FIRST_DEPLOY=1 and FIRST_DEPLOY_LOAD_DEMO_DATA=1, the namespace is empty
+#     first-deploy                 FIRST_DEPLOY=1 and RUNNING_PRODUCTION=0 (1 is refused), the namespace is empty
+#     first-deploy-with-demo-data  the same with FIRST_DEPLOY_LOAD_DEMO_DATA=1
 #   (default: continuous-deploy first-deploy)
+# - DEPLOY_SIMULATION_FIRST_DEPLOY: the value of FIRST_DEPLOY of continuous-deploy instead of 0 (empty: not set)
 # - DEPLOY_SIMULATION_FAIL: glob patterns of the commands that fail, matched against
 #   "kubectl <arguments>", "curl <arguments>", "pip <arguments>" or "python <type> [<reason>]" of a
 #   Slack notification (e.g. "kubectl rollout status *", "python start"); a failing wait
@@ -26,7 +27,7 @@
 #   deployed already, "<name>|<owner>|<job>|<project>|<type>[|<extra>[|<url>]]": created by the
 #   package (with its labels) or by other means, with the job name and the project and type labels
 #   of the target (e.g. "ttfb-homepage|other|ttfb|myproject|Homepage"), see bin/kubectl
-# All are arrays (or strings with an item per line).
+# All but DEPLOY_SIMULATION_FIRST_DEPLOY are arrays (or strings with an item per line).
 
 DEPLOY_SIMULATION_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -152,17 +153,22 @@ function simulate_deploy() {
             case "${SIMULATION}" in
                 continuous-deploy)
                     export DEPLOY_SIMULATION_ENVIRONMENT="existing"
-                    FIRST_DEPLOY=0
+                    FIRST_DEPLOY="${DEPLOY_SIMULATION_FIRST_DEPLOY-0}"
+                    if [ -z "${FIRST_DEPLOY}" ]; then
+                        unset FIRST_DEPLOY
+                    fi
                     ;;
                 first-deploy)
                     export DEPLOY_SIMULATION_ENVIRONMENT="new"
                     FIRST_DEPLOY=1
                     FIRST_DEPLOY_LOAD_DEMO_DATA=0
+                    RUNNING_PRODUCTION=0
                     ;;
                 first-deploy-with-demo-data)
                     export DEPLOY_SIMULATION_ENVIRONMENT="new"
                     FIRST_DEPLOY=1
                     FIRST_DEPLOY_LOAD_DEMO_DATA=1
+                    RUNNING_PRODUCTION=0
                     ;;
                 *)
                     echo "Unknown deployment to simulate: ${SIMULATION}"

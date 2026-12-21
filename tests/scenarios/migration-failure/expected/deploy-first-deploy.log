@@ -1,6 +1,9 @@
 kubectl create namespace myproject-production
 kubectl delete secret dockerregistry -n myproject-production
 kubectl create secret docker-registry dockerregistry --docker-server=registry.example.com --docker-username=deploy-user --docker-password=deploy-password -n myproject-production
+kubectl create secret generic http-auth --from-file=auth=<BASE_PATH>/deploy/basicHttpAuth -n myproject-production --dry-run -o yaml
+kubectl apply -f -
+    > Secret/http-auth
 kubectl -n myproject-production describe secrets/fe-api-keys
 openssl genrsa -out <BASE_PATH>/var/private.key
 openssl rsa -in <BASE_PATH>/var/private.key -pubout -out <BASE_PATH>/var/public.key
