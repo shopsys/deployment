@@ -554,8 +554,9 @@ function component_resources() {
 
 # component_cluster_resources <component>
 # Prints the resources the component leaves in the namespace of the project, as "kubectl get -o name"
-# prints them: the autoscaler of the Storefront is applied directly, the persistent volume claim of
-# RabbitMQ is created by its StatefulSet
+# prints them: the autoscaler of the Storefront is added to the kustomization webserver only while the
+# Storefront is enabled (parts/autoscaling.sh), the persistent volume claim of RabbitMQ is created by
+# its StatefulSet
 function component_cluster_resources() {
     case "${1}" in
         STOREFRONT) echo "deployment.apps/storefront service/storefront horizontalpodautoscaler.autoscaling/storefront" ;;
@@ -966,7 +967,7 @@ function configuration_variables_pointing_at() {
 
 # validate_configuration <migrate-application-kustomization>
 # Builds what the deployment applies - the kustomizations migrate-application/<kustomization>, cron
-# and webserver and the autoscalers - and checks it:
+# and webserver - and checks it:
 # - a kustomization that cannot be built stops the deployment (e.g. a missing nginx.yaml),
 # - a placeholder that was not replaced (a variable missing in VARS) stops the deployment when it
 #   is in an image, the pods could not start, and it is reported anywhere else,
@@ -995,20 +996,10 @@ function validate_configuration() {
 
     DEPLOYED_RESOURCES=""
 
-    if [ "${ENABLE_AUTOSCALING}" = true ]; then
-        CONFIGURATIONS+=("autoscaler horizontalPodAutoscaler.yaml")
-
-        if component_enabled "STOREFRONT"; then
-            CONFIGURATIONS+=("autoscaler horizontalStorefrontAutoscaler.yaml")
-        fi
-    fi
-
     for CONFIGURATION in "${CONFIGURATIONS[@]}"; do
         CONFIGURATION_PATH="${CONFIGURATION#* }"
 
-        if [[ "${CONFIGURATION}" == "autoscaler "* ]]; then
-            MANIFESTS=$(cat "${CONFIGURATION_TARGET_PATH}/${CONFIGURATION_PATH}")
-        elif ! MANIFESTS=$(kustomize build --load-restrictor LoadRestrictionsNone "${CONFIGURATION_TARGET_PATH}/kustomize/${CONFIGURATION_PATH}" 2> /dev/null); then
+        if ! MANIFESTS=$(kustomize build --load-restrictor LoadRestrictionsNone "${CONFIGURATION_TARGET_PATH}/kustomize/${CONFIGURATION_PATH}" 2> /dev/null); then
             # the assignment of a failing command would stop the deployment (errexit)
             MESSAGE=$(kustomize build --load-restrictor LoadRestrictionsNone "${CONFIGURATION_TARGET_PATH}/kustomize/${CONFIGURATION_PATH}" 2>&1 > /dev/null) || true
             ERRORS+=("The ${CONFIGURATION} cannot be built:"$'\n'"${MESSAGE}")

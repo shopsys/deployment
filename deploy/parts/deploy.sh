@@ -226,16 +226,6 @@ if [ $DISPLAY_FINAL_CONFIGURATION -eq "1" ]; then
     echo ""
 fi
 
-if [ ${ENABLE_AUTOSCALING} = true ]; then
-    echo -n "    Delete previous Horizontal pod autoscaler for Backend "
-    runCommand "SKIP" "kubectl delete hpa webserver-php-fpm --namespace=${PROJECT_NAME}"
-
-    if component_enabled "STOREFRONT"; then
-        echo -n "    Delete previous Horizontal pod autoscaler for Storefront "
-        runCommand "SKIP" "kubectl delete hpa storefront --namespace=${PROJECT_NAME}"
-    fi
-fi
-
 if component_enabled "STOREFRONT"; then
     echo -n "    Deploy Webserver and PHP-FPM container with Storefront"
 else
@@ -262,28 +252,6 @@ else
     echo -n "    Waiting for start new PHP-FPM container (In case of fail you need to manually check what is state of application) "
 fi
 runCommand "ERROR" "kubectl rollout status --namespace=${PROJECT_NAME} ${WEBSERVER_ROLLOUT_DEPLOYMENTS} --watch"
-
-if [ ${ENABLE_AUTOSCALING} = true ]; then
-    echo -n "    Deploy Horizontal pod autoscaler for Backend "
-
-    if [ ${RUNNING_PRODUCTION} -eq "0" ]; then
-        yq e -i '.spec.minReplicas = 2' "${CONFIGURATION_TARGET_PATH}/horizontalPodAutoscaler.yaml"
-        yq e -i '.spec.maxReplicas = 2' "${CONFIGURATION_TARGET_PATH}/horizontalPodAutoscaler.yaml"
-    fi
-
-    runCommand "ERROR" "kubectl apply -f ${CONFIGURATION_TARGET_PATH}/horizontalPodAutoscaler.yaml"
-
-    if component_enabled "STOREFRONT"; then
-        echo -n "    Deploy Horizontal pod autoscaler for Storefront "
-
-        if [ ${RUNNING_PRODUCTION} -eq "0" ]; then
-            yq e -i '.spec.minReplicas = 2' "${CONFIGURATION_TARGET_PATH}/horizontalStorefrontAutoscaler.yaml"
-            yq e -i '.spec.maxReplicas = 2' "${CONFIGURATION_TARGET_PATH}/horizontalStorefrontAutoscaler.yaml"
-        fi
-
-        runCommand "ERROR" "kubectl apply -f ${CONFIGURATION_TARGET_PATH}/horizontalStorefrontAutoscaler.yaml"
-    fi
-fi
 
 # A pod of the new version, those of the previous one may still be terminating
 RUNNING_WEBSERVER_PHP_FPM_POD=$(ready_pod_name "webserver-php-fpm")

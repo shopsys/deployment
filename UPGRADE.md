@@ -47,6 +47,8 @@
   - if your project overrides `webserver-php-fpm.yaml` or `production-php-fpm.yaml`, take over the changes of the pull request
 - the liveness probe of the Storefront restarts it after 1 minute of failures instead of 15 seconds ([#100](https://github.com/shopsys/deployment/pull/100))
   - if your project overrides `storefront.yaml`, take over the changes of the pull request
+- the autoscalers of PHP-FPM and the Storefront are applied together with the deployments and a deployment does not reset the number of pods, see [Autoscale PHP-FPM and the Storefront](docs/guides/autoscaling.md) ([#101](https://github.com/shopsys/deployment/pull/101))
+  - if your project overrides `webserver-php-fpm.yaml`, `storefront.yaml`, `horizontalPodAutoscaler.yaml` or `horizontalStorefrontAutoscaler.yaml`, take over the changes of the pull request
 
 ## Upgrade from v5.6.0 to v5.7.0
 

@@ -30,8 +30,6 @@ kubectl apply -f -
     > ConfigMap/cron-list
     > ConfigMap/domains-urls-5f46tgkghd
     > Deployment/cron
-kubectl delete hpa webserver-php-fpm --namespace=myproject-dev
-kubectl delete hpa storefront --namespace=myproject-dev
 kubectl apply -f -
     > Namespace/myproject-dev
     > ConfigMap/domains-urls-5f46tgkghd
@@ -42,13 +40,11 @@ kubectl apply -f -
     > Service/webserver-php-fpm
     > Deployment/storefront
     > Deployment/webserver-php-fpm
+    > HorizontalPodAutoscaler/storefront
+    > HorizontalPodAutoscaler/webserver-php-fpm
     > Ingress/eshop-domain-0
     > Ingress/rabbitmq-domain
 kubectl rollout status --namespace=myproject-dev deployment/webserver-php-fpm deployment/storefront --watch
-kubectl apply -f <CONFIGURATION_TARGET_PATH>/horizontalPodAutoscaler.yaml
-    > HorizontalPodAutoscaler/webserver-php-fpm
-kubectl apply -f <CONFIGURATION_TARGET_PATH>/horizontalStorefrontAutoscaler.yaml
-    > HorizontalPodAutoscaler/storefront
 kubectl get pods --namespace=myproject-dev -l app=webserver-php-fpm -o json
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-dev -- ./phing maintenance-off
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-dev -- ./phing clean-redis-old

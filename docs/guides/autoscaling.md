@@ -46,7 +46,7 @@ Set the variables right after `ENABLE_AUTOSCALING` when the defaults of 2 and 3 
 ```
 
 `MIN_STOREFRONT_REPLICAS` and `MAX_STOREFRONT_REPLICAS` are not used when the Storefront is switched off.
-`deploy/parts/autoscaling.sh` reads the variables, so source it in `deploy-project.sh` (see [Structure of deploy-project.sh](../getting-started/deploy-project.md)), otherwise the autoscalers keep 2 replicas.
+`deploy/parts/autoscaling.sh` deploys the autoscalers and reads the variables, so source it in `deploy-project.sh` (see [Structure of deploy-project.sh](../getting-started/deploy-project.md)), otherwise no autoscaler is deployed.
 When the part is not sourced, `ENABLE_AUTOSCALING` has to be set anyway, the deployment needs it.
 
 ## Options
@@ -54,7 +54,7 @@ When the part is not sourced, `ENABLE_AUTOSCALING` has to be set anyway, the dep
 | Variable | Default | Set in | Description |
 | --- | --- | --- | --- |
 | `DOWNSCALE_RESOURCE` | `0` | Either | `1` lowers the resource requests as `RUNNING_PRODUCTION=0` does: the CPU of PHP-FPM, nginx, Redis, RabbitMQ and the Storefront to `0.01` and the memory of PHP-FPM and Redis to `100Mi`. |
-| `ENABLE_AUTOSCALING` | `false` | Either | `true` deploys the autoscalers of PHP-FPM and the Storefront. |
+| `ENABLE_AUTOSCALING` | `false` | Either | `true` deploys the autoscalers of PHP-FPM and the Storefront, when `deploy/parts/autoscaling.sh` is sourced. |
 | `MAX_PHP_FPM_REPLICAS` | `3` | Either | The most replicas the autoscaler of PHP-FPM runs. |
 | `MAX_STOREFRONT_REPLICAS` | `3` | Either | The most replicas the autoscaler of the Storefront runs. |
 | `MIN_PHP_FPM_REPLICAS` | `2` | Either | The fewest replicas the autoscaler of PHP-FPM runs. |
@@ -66,36 +66,16 @@ All variables are listed in [Variables](../reference/variables.md).
 
 ## What happens during the deployment
 
-The part writes the bounds into the manifests of the autoscalers.
-The deployment deletes the previous autoscalers, applies the webserver and the Storefront, waits until the new containers run, and then applies the autoscalers again.
-A failure to delete the previous autoscaler is skipped, a failure to apply the new one stops the deployment.
+The part writes the bounds into the manifests of the autoscalers, removes `replicas` from the two deployments and adds the autoscalers to the webserver kustomization.
+The autoscalers are applied together with the deployments, so a deployment does not change the number of pods, and an autoscaler the cluster refuses stops the step `Deploy Webserver and PHP-FPM container`.
 
 - **PHP-FPM** is scaled by the CPU utilization of its `php-fpm` container, the target is 120 % of its CPU request.
-- **The Storefront** is scaled by the CPU utilization of its pods, the target is 120 % of its CPU request.
+- **The Storefront** is scaled by the CPU use of its pods, the target is an average of `600m` per pod whatever `STOREFRONT_CPU_REQUEST` is, because a Storefront pod is one process and uses about one core.
+- **Scaling up** adds a pod only when the load lasts, for 30 seconds (Storefront) or 60 seconds (PHP-FPM).
 - **With `RUNNING_PRODUCTION=0`** both autoscalers keep 2 replicas whatever the variables say.
-- **The CPU request** of both containers is `500m` in the manifests. `PHP_FPM_CPU_REQUEST` and `STOREFRONT_CPU_REQUEST` change it, and `DOWNSCALE_RESOURCE=1` or `RUNNING_PRODUCTION=0` lowers it to `0.01`. With either of them the two variables are ignored.
-
-| Check | Stage | Result | Message in the log |
-| --- | --- | --- | --- |
-| The autoscaler of PHP-FPM cannot be applied | Deployment | Stops | `Deploy Horizontal pod autoscaler for Backend` |
-| The autoscaler of the Storefront cannot be applied | Deployment | Stops | `Deploy Horizontal pod autoscaler for Storefront` |
-| The previous autoscaler of PHP-FPM cannot be deleted | Deployment | Skips the deletion | `Delete previous Horizontal pod autoscaler for Backend` |
-| The previous autoscaler of the Storefront cannot be deleted | Deployment | Skips the deletion | `Delete previous Horizontal pod autoscaler for Storefront` |
-
-The log of a deployment with the autoscalers:
-
-<!-- tests/scenarios/basic-production/expected/output.log -->
-```text
-Deploy new Webserver and PHP-FPM container:
-    Delete previous Horizontal pod autoscaler for Backend [OK]
-    Delete previous Horizontal pod autoscaler for Storefront [OK]
-    Deploy Webserver and PHP-FPM container with Storefront[OK]
-    Waiting for start new PHP-FPM and Storefront container (In case of fail you need to manually check what is state of application)[OK]
-    Deploy Horizontal pod autoscaler for Backend [OK]
-    Deploy Horizontal pod autoscaler for Storefront [OK]
-```
-
-All checks are listed in [Deployment checks](../reference/deployment-checks.md).
+- **Scaling down** waits for a stabilization window of 600 seconds and removes at most 30 % of the pods per minute.
+- **A rollout** replaces the pods at their full number, a quarter at a time, so a rollout of many pods takes several steps.
+- **The CPU request** of both containers is `500m` in the manifests. `PHP_FPM_CPU_REQUEST` and `STOREFRONT_CPU_REQUEST` change it (only `PHP_FPM_CPU_REQUEST` moves the threshold of an autoscaler), and `DOWNSCALE_RESOURCE=1` or `RUNNING_PRODUCTION=0` lowers it to `0.01`. With either of them the two variables are ignored.
 
 An autoscaler deployed earlier stays in the namespace when `ENABLE_AUTOSCALING` is not `true`:
 
@@ -114,14 +94,13 @@ Clusters operated by the maintainers of this package meet these requirements.
 The cluster needs:
 
 - **Resource metrics** of pods and of their containers in the Metrics API (usually served by [metrics-server](https://github.com/kubernetes-sigs/metrics-server)), because the autoscalers use the CPU metrics `Resource` (Storefront) and `ContainerResource` (PHP-FPM), see [Horizontal Pod Autoscaling](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)
-- **Permissions of the deployment account** on `horizontalpodautoscalers` in the namespace of the project: `get`, `create`, `patch` and `delete`
+- **Permissions of the deployment account** on `horizontalpodautoscalers` in the namespace of the project: `get`, `create` and `patch`
 
 To check it:
 
 ```bash
 kubectl get --raw "/apis/metrics.k8s.io/v1beta1/namespaces/<namespace>/pods"
 kubectl auth can-i create horizontalpodautoscalers.autoscaling --namespace=<namespace>
-kubectl auth can-i delete horizontalpodautoscalers.autoscaling --namespace=<namespace>
 ```
 
 </details>
