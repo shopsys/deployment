@@ -38,8 +38,7 @@ A switch is read when the project is deployed, so it can be set in `deploy-proje
 
 2. Check the configuration of the project that still relies on the component, the files and the variables listed below.
 
-A switch is `1` (the default) or `0`.
-Any other value, e.g. `false`, stops the deployment.
+A switch is `1` (the default) or `0`, the other accepted values are listed in [Variables](../reference/variables.md).
 Nothing is deployed for a switched off component, and the deployment does not wait for it, scale it, configure it or clean it:
 
 | Switch | Not deployed | Also |
@@ -119,7 +118,7 @@ All variables are listed in [Variables](../reference/variables.md).
 
 The part `deploy/parts/kubernetes-variables.sh` removes the manifests of a switched off component from the kustomizations, also from overridden ones, and the later steps skip the component.
 The manifests stay in place, so scripts of the project that edit them keep working.
-A switch that is not `1` or `0` stops the deployment while the parts prepare the manifests.
+A switch with a value that is not accepted stops the deployment while the parts prepare the manifests.
 
 - **RabbitMQ management**: without the part `domain-rabbitmq-management.sh` the management is not published. Its `Ingress` has no hostname then, it would be a catch-all of the ingress class, so the deployment removes it from the webserver kustomization, also from an overridden one that lists it as `../../ingress/ingress-rabbitmq.yaml`. An `Ingress` without a hostname that remains in a kustomization stops the deployment.
 - **RabbitMQ storage**: RabbitMQ keeps its data on a persistent volume of the storage class every installation needs, see [Installation](../getting-started/installation.md).
@@ -127,7 +126,7 @@ A switch that is not `1` or `0` stops the deployment while the parts prepare the
 
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
-| A component switch is not `1` or `0` | Preparation | Stops | `<COMPONENT>_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "<value>" given` |
+| A component switch is not one of the accepted values | Preparation | Stops | `<COMPONENT>_ENABLED has to be 1, true or yes, or 0, false or no, "<value>" given` |
 | A patch patches only resources that are not deployed | Preparation | Skips the patch | `orchestration/kubernetes/patches/<directory>/<file> is not applied, it patches resources that are not deployed: <resources>` |
 | A patch patches resources that are not deployed together with other resources | Preparation | Stops | `orchestration/kubernetes/patches/<directory>/<file> patches resources that are not deployed (<resources>) together with other resources, it can be applied only as a whole.` |
 | RabbitMQ is switched off | Preparation | Skips the part | `Prepare RabbitMQ management domain` |
@@ -141,14 +140,14 @@ A switch that is not `1` or `0` stops the deployment while the parts prepare the
 | The webserver kustomization refers to a switched off Storefront | Validation | Warns | `STOREFRONT_ENABLED=0, but the kustomization webserver refers to storefront:3000 (e.g. an upstream in orchestration/kubernetes/configmap/nginx.yaml).` |
 | The namespace holds resources of earlier deployments that this deployment does not apply | End | Warns | `The namespace still contains resources of earlier deployments that this deployment does not deploy:` |
 
-The log of a deployment with a switch that is not `1` or `0`:
+The log of a deployment with a value of a switch that is not accepted:
 
 <!-- tests/scenarios/invalid-component-switch/expected/output.log -->
 ```text
 Prepare Domains [OK]
 Prepare RabbitMQ management domain [OK]
 Prepare Consumers [SKIP]
-Prepare environment variables [ERROR] STOREFRONT_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "false" given
+Prepare environment variables [ERROR] STOREFRONT_ENABLED has to be 1, true or yes, or 0, false or no, "off" given
 ```
 
 The log of a deployment without the Storefront, whose patch of the Storefront is not applied and whose Storefront from an earlier deployment stays in the namespace:

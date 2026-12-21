@@ -80,7 +80,6 @@ Without it every address can reach the ingress.
 ### Switch off the MCP ingress
 
 Set `MCP_INGRESS_ENABLED=0` in the `deploy()` function of `deploy-project.sh`, right after `DOMAINS`, or as a CI/CD variable.
-Any value other than `1` leaves the ingress out.
 
 ```diff
   function deploy() {
@@ -139,7 +138,7 @@ The ingress `eshop-mcp` and the secret `http-auth` stay in the namespace when th
 
 | Resource | Left behind when | What the deployment does |
 | --- | --- | --- |
-| `ingress.networking.k8s.io/eshop-mcp` | `MCP_INGRESS_ENABLED` is set to a value other than `1` | Nothing |
+| `ingress.networking.k8s.io/eshop-mcp` | `MCP_INGRESS_ENABLED=0` | Nothing |
 | `secret/http-auth` | `RUNNING_PRODUCTION=1` and `FORCE_HTTP_AUTH_IN_PRODUCTION` lists no domain | Nothing |
 
 All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
