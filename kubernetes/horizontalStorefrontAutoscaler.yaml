@@ -11,6 +11,8 @@ spec:
     minReplicas: 2
     maxReplicas: 2
     behavior:
+        scaleUp:
+            stabilizationWindowSeconds: 30
         scaleDown:
             stabilizationWindowSeconds: 600
             policies:
@@ -22,5 +24,5 @@ spec:
             resource:
                 name: cpu
                 target:
-                    type: Utilization
-                    averageUtilization: 120
+                    type: AverageValue
+                    averageValue: 600m

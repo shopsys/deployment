@@ -704,13 +704,15 @@ spec:
         type: Percent
         value: 30
       stabilizationWindowSeconds: 600
+    scaleUp:
+      stabilizationWindowSeconds: 30
   maxReplicas: 2
   metrics:
   - resource:
       name: cpu
       target:
-        averageUtilization: 120
-        type: Utilization
+        averageValue: 600m
+        type: AverageValue
     type: Resource
   minReplicas: 2
   scaleTargetRef:
@@ -731,6 +733,8 @@ spec:
         type: Percent
         value: 30
       stabilizationWindowSeconds: 600
+    scaleUp:
+      stabilizationWindowSeconds: 60
   maxReplicas: 2
   metrics:
   - containerResource:

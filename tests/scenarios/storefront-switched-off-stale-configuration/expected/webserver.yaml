@@ -680,6 +680,8 @@ spec:
         type: Percent
         value: 30
       stabilizationWindowSeconds: 600
+    scaleUp:
+      stabilizationWindowSeconds: 60
   maxReplicas: 3
   metrics:
   - containerResource:
