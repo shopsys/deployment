@@ -536,7 +536,7 @@ function component_enabled() {
 # Prints the manifests of the component in the kustomizations (relative to the configuration)
 function component_manifests() {
     case "${1}" in
-        STOREFRONT) echo "deployments/storefront.yaml services/storefront.yaml" ;;
+        STOREFRONT) echo "deployments/storefront.yaml services/storefront.yaml podDisruptionBudgets/storefront.yaml" ;;
         RABBITMQ) echo "deployments/rabbitmq.yaml services/rabbitmq.yaml ingress/ingress-rabbitmq.yaml" ;;
         GOTENBERG) echo "deployments/gotenberg.yaml services/gotenberg.yaml" ;;
     esac
@@ -546,7 +546,7 @@ function component_manifests() {
 # Prints the resources of the component as the kustomizations build them (<kind>/<name>)
 function component_resources() {
     case "${1}" in
-        STOREFRONT) echo "Deployment/storefront Service/storefront" ;;
+        STOREFRONT) echo "Deployment/storefront Service/storefront PodDisruptionBudget/storefront" ;;
         RABBITMQ) echo "StatefulSet/rabbitmq Service/rabbitmq Ingress/rabbitmq-domain" ;;
         GOTENBERG) echo "Deployment/gotenberg Service/gotenberg" ;;
     esac
@@ -559,7 +559,7 @@ function component_resources() {
 # its StatefulSet
 function component_cluster_resources() {
     case "${1}" in
-        STOREFRONT) echo "deployment.apps/storefront service/storefront horizontalpodautoscaler.autoscaling/storefront" ;;
+        STOREFRONT) echo "deployment.apps/storefront service/storefront poddisruptionbudget.policy/storefront horizontalpodautoscaler.autoscaling/storefront" ;;
         RABBITMQ) echo "statefulset.apps/rabbitmq service/rabbitmq ingress.networking.k8s.io/rabbitmq-domain persistentvolumeclaim/rabbitmq-data-rabbitmq-0" ;;
         GOTENBERG) echo "deployment.apps/gotenberg service/gotenberg" ;;
     esac

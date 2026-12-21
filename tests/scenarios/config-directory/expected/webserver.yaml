@@ -160,7 +160,6 @@ metadata:
   name: webserver-php-fpm
   namespace: oldapp-production
 spec:
-  progressDeadlineSeconds: 1500
   replicas: 1
   selector:
     matchLabels:
@@ -266,7 +265,7 @@ spec:
         name: php-fpm
         resources:
           limits:
-            memory: 2Gi
+            memory: 3Gi
           requests:
             cpu: 500m
             memory: 500Mi
@@ -367,6 +366,18 @@ spec:
         secret:
           defaultMode: 420
           secretName: fe-api-keys
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: webserver-php-fpm
+  namespace: oldapp-production
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: webserver-php-fpm
+  unhealthyPodEvictionPolicy: AlwaysAllow
 ---
 apiVersion: networking.k8s.io/v1
 kind: Ingress

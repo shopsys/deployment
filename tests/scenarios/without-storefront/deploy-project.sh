@@ -43,6 +43,7 @@ VARS=(
 DEPLOY_SIMULATION_EXISTING_RESOURCES=(
     "deployment.apps/storefront"
     "service/storefront"
+    "poddisruptionbudget.policy/storefront"
     "horizontalpodautoscaler.autoscaling/storefront"
 )
 

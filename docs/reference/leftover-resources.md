@@ -7,7 +7,7 @@ The resources are grouped by the page that explains them, in the order of the do
 
 `kubectl apply` never deletes anything, so a resource that an earlier deployment applied stays in the namespace when this deployment does not apply it.
 The deployment deletes only the autoscalers of consumers and the TTFB probes it created, because an autoscaler left behind keeps scaling its consumer and a probe left behind keeps measuring its page.
-The resources of a switched off component and the RabbitMQ management `Ingress` are reported at the end of a deployment that gets there, with the command deleting them, and the deployment never deletes them.
+The resources of a switched off component, the autoscalers of PHP-FPM and the Storefront left by `ENABLE_AUTOSCALING` and the RabbitMQ management `Ingress` are reported at the end of a deployment that gets there, with the command deleting them, and the deployment never deletes them.
 Every other resource stays without a word.
 
 The report of a production deployment with RabbitMQ and Gotenberg switched off:
@@ -55,6 +55,7 @@ See [Configure the components](../guides/components.md).
 | `horizontalpodautoscaler.autoscaling/storefront` | `STOREFRONT_ENABLED=0` | Reports it |
 | `ingress.networking.k8s.io/rabbitmq-domain` | `RABBITMQ_ENABLED=0`, or RabbitMQ is switched on and `deploy/parts/domain-rabbitmq-management.sh` is not sourced | Reports it |
 | `persistentvolumeclaim/rabbitmq-data-rabbitmq-0` | `RABBITMQ_ENABLED=0`, the claim holds the messages that were not consumed yet | Reports it |
+| `poddisruptionbudget.policy/storefront` | `STOREFRONT_ENABLED=0` | Reports it |
 | `service/gotenberg` | `GOTENBERG_ENABLED=0` | Reports it |
 | `service/rabbitmq` | `RABBITMQ_ENABLED=0` | Reports it |
 | `service/storefront` | `STOREFRONT_ENABLED=0` | Reports it |
@@ -83,8 +84,8 @@ See [Autoscale PHP-FPM and the Storefront](../guides/autoscaling.md).
 
 | Resource | Left behind when | What the deployment does |
 | --- | --- | --- |
-| `horizontalpodautoscaler.autoscaling/storefront` | `ENABLE_AUTOSCALING` is not `true` while the Storefront is switched on | Nothing |
-| `horizontalpodautoscaler.autoscaling/webserver-php-fpm` | `ENABLE_AUTOSCALING` is not `true` | Nothing |
+| `horizontalpodautoscaler.autoscaling/storefront` | `ENABLE_AUTOSCALING` is not `true` while the Storefront is switched on | Reports it |
+| `horizontalpodautoscaler.autoscaling/webserver-php-fpm` | `ENABLE_AUTOSCALING` is not `true` | Reports it |
 
 ## Customize the manifests
 

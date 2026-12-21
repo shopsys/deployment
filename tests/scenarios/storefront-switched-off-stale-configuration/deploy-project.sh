@@ -6,6 +6,7 @@ source "$(dirname "$0")/../../lib/scenario-base.sh"
 # - its overridden webserver kustomization lists the Storefront under another path
 #   (deployments/storefront-deployment.yaml, a copy kept by the project), which the deployment
 #   cannot remove, with the image placeholder {{STOREFRONT_TAG}} no longer in VARS,
+# - the same kustomization lists a copy of the PodDisruptionBudget of the Storefront (deployments/storefront-pdb.yaml),
 # - its nginx.yaml (the test fixture) still proxies to storefront:3000.
 # The deployment stops before anything is deployed instead of deploying a Storefront it never waits for.
 DOMAINS=(DOMAIN_HOSTNAME_1)

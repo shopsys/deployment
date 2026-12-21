@@ -364,6 +364,18 @@ for COMPONENT in "${SWITCHABLE_COMPONENTS[@]}"; do
     fi
 done
 
+# The autoscalers are applied with the deployments, so those of an earlier deployment with ENABLE_AUTOSCALING=true stay and fight the static
+# replicas. The one of the Storefront is reported with the other resources of the Storefront while it is switched off.
+if [ "${ENABLE_AUTOSCALING}" != "true" ]; then
+    if ! configuration_deploys "HorizontalPodAutoscaler/webserver-php-fpm"; then
+        LEFTOVER_CANDIDATES+=("horizontalpodautoscaler.autoscaling/webserver-php-fpm")
+    fi
+
+    if component_enabled "STOREFRONT" && ! configuration_deploys "HorizontalPodAutoscaler/storefront"; then
+        LEFTOVER_CANDIDATES+=("horizontalpodautoscaler.autoscaling/storefront")
+    fi
+fi
+
 # An earlier deployment without deploy/parts/domain-rabbitmq-management.sh applied the RabbitMQ
 # management Ingress without a hostname, kubernetes-variables.sh does not deploy it anymore
 if component_enabled "RABBITMQ" && ! configuration_deploys "Ingress/rabbitmq-domain" \

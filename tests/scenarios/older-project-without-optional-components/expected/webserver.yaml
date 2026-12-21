@@ -162,7 +162,6 @@ metadata:
   name: webserver-php-fpm
   namespace: oldshop-devel
 spec:
-  progressDeadlineSeconds: 1500
   selector:
     matchLabels:
       app: webserver-php-fpm
@@ -267,7 +266,7 @@ spec:
         name: php-fpm
         resources:
           limits:
-            memory: 2Gi
+            memory: 3Gi
           requests:
             cpu: 500m
             memory: 500Mi
@@ -368,6 +367,18 @@ spec:
         secret:
           defaultMode: 420
           secretName: fe-api-keys
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: webserver-php-fpm
+  namespace: oldshop-devel
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: webserver-php-fpm
+  unhealthyPodEvictionPolicy: AlwaysAllow
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler

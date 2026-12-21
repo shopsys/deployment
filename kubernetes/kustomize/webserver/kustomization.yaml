@@ -3,6 +3,8 @@ resources:
     - ../../services/webserver-php-fpm.yaml
     - ../../deployments/storefront.yaml
     - ../../services/storefront.yaml
+    - ../../podDisruptionBudgets/webserver-php-fpm.yaml
+    - ../../podDisruptionBudgets/storefront.yaml
     - ../../namespace.yaml
     - ../../configmap/nginx.yaml
     - ../../configmap/production-php-fpm.yaml
