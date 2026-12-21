@@ -48,9 +48,11 @@ See [Installation](../getting-started/installation.md).
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
 | A part needs a variable that is empty | Preparation | Stops | `Variable <name> is not set` |
+| A switch that the parts read is not one of the accepted values | Preparation | Stops | `<name> has to be 1, true or yes, or 0, false or no, "<value>" given` |
 | `CONFIG_DIRECTORY` is not a directory relative to the application | Preparation | Stops | `CONFIG_DIRECTORY has to be a directory relative to the application (e.g. app/config), "<value>" given` |
 | `domains_urls.yaml.dist` is not in `CONFIG_DIRECTORY` | Preparation | Stops | `<directory>/domains_urls.yaml.dist (or .yml.dist) of the application does not exist, set CONFIG_DIRECTORY to the directory of the configuration of the application` |
 | `PROJECT_NAME` has no dash | Preparation | Stops | `PROJECT_NAME must contain a dash to separate project and environment` |
+| A switch that `deploy/parts/deploy.sh` reads is not one of the accepted values | Validation | Stops | `<name> has to be 1, true or yes, or 0, false or no, "<value>" given` |
 | `deploy/parts/deploy.sh` needs a variable that is empty | Validation | Stops | `Variable <name> is not set` |
 | The namespace cannot be created, for example because it exists already | Cluster check | Skips the creation | `Create namespace` |
 | The previous secret of the image registry cannot be deleted, for example because it does not exist | Cluster check | Skips the deletion | `Delete secret for docker registry` |
@@ -105,7 +107,7 @@ See [Configure the components](../guides/components.md).
 
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
-| A component switch is not `1` or `0` | Preparation | Stops | `<COMPONENT>_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "<value>" given` |
+| A component switch is not one of the accepted values | Preparation | Stops | `<COMPONENT>_ENABLED has to be 1, true or yes, or 0, false or no, "<value>" given` |
 | A patch patches only resources that are not deployed | Preparation | Skips the patch | `orchestration/kubernetes/patches/<directory>/<file> is not applied, it patches resources that are not deployed: <resources>` |
 | A patch patches resources that are not deployed together with other resources | Preparation | Stops | `orchestration/kubernetes/patches/<directory>/<file> patches resources that are not deployed (<resources>) together with other resources, it can be applied only as a whole.` |
 | RabbitMQ is switched off | Preparation | Skips the part | `Prepare RabbitMQ management domain` |
@@ -151,7 +153,7 @@ See [Autoscale consumers by queue backlog](../guides/consumer-autoscaling.md).
 
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
-| `ENABLE_CONSUMER_AUTOSCALING` is not `true` or `false` | Preparation | Stops | `ENABLE_CONSUMER_AUTOSCALING must be true or false, got '<value>'` |
+| `ENABLE_CONSUMER_AUTOSCALING` is not one of the accepted values | Preparation | Stops | `ENABLE_CONSUMER_AUTOSCALING has to be 1, true or yes, or 0, false or no, "<value>" given` |
 | Consumers are autoscaled while RabbitMQ is switched off | Validation | Warns | `RABBITMQ_ENABLED=0, but consumers are autoscaled by the backlog of the queues of the RabbitMQ of the project, which is not deployed.` |
 | The cluster refuses the autoscalers of consumers, their listing or their deletion | Cluster check | Stops | `Check Horizontal pod autoscalers of consumers` |
 | The autoscalers of consumers that are not autoscaled any more cannot be deleted | Deployment | Stops | `Delete Horizontal pod autoscalers of consumers no longer autoscaled` |
@@ -185,7 +187,7 @@ See [Monitor the time to first byte](../guides/ttfb-monitoring.md).
 | The variable named in `TTFB_PROBES_DOMAIN` is empty | Preparation | Warns, skips every probe | `domain variable <name> is not set - skipping all TTFB probes` |
 | `TTFB_PROBES` is not an associative array | Preparation | Stops | `TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...))` |
 | `TTFB_PROBES_DOMAIN` is not the name of a variable | Preparation | Warns, skips every probe | `TTFB_PROBES_DOMAIN has to be the name of the variable with the domain (e.g. DOMAIN_HOSTNAME_2), "<value>" is not a name of a variable - skipping all TTFB probes` |
-| `TTFB_PROBES_ENABLED` is not `1` or `0` | Preparation | Stops | `TTFB_PROBES_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "<value>" given` |
+| `TTFB_PROBES_ENABLED` is not one of the accepted values | Preparation | Stops | `TTFB_PROBES_ENABLED has to be 1, true or yes, or 0, false or no, "<value>" given` |
 | Two probe types differ only in letter case | Preparation | Stops | `probe types "<type>" and "<type>" differ only in letter case and would both create the probe ttfb-<lowercased-type> - rename or remove one of them` |
 | `TTFB_PROBES` is changed after `deploy/parts/probes.sh` is sourced, unless `TTFB_PROBES_ENABLED=0` | Validation | Stops | `TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it.` |
 | `TTFB_PROBES` is set, but `deploy/parts/probes.sh` is not sourced, unless `TTFB_PROBES_ENABLED=0` | Validation | Stops | `TTFB_PROBES is set, but deploy/parts/probes.sh was not sourced, so the probes would not be deployed.` |

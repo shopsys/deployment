@@ -59,6 +59,10 @@
 - a stuck rollout of the webserver fails after 10 minutes, the memory limit of PHP-FPM is 3Gi ([#104](https://github.com/shopsys/deployment/pull/104))
   - if your project overrides `webserver-php-fpm.yaml`, take over the changes of the pull request
 - the check of the websites at the end of the deployment is repeated up to three times before it fails ([#105](https://github.com/shopsys/deployment/pull/105))
+- **Breaking:** every switch accepts `1`, `true`, `yes`, `0`, `false` and `no`, so some values take effect differently, see [Variables](docs/reference/variables.md) ([#106](https://github.com/shopsys/deployment/pull/106))
+  - check `USING_CLOUDFLARE=true`, `MCP_INGRESS_ENABLED=true` (publishes the MCP paths without HTTP auth), `ENABLE_AUTOSCALING=1`, `DISABLE_WEBSITE_RUNNING_CHECK=0`, `RUNNING_PRODUCTION` given as `true` or `false`, `DISPLAY_FINAL_CONFIGURATION=true`, `DOWNSCALE_RESOURCE=true`, `GCLOUD_DEPLOY=1` and `SLACK_DISABLE_CHANGES=false`
+  - replace any other value of a switch, such as `on` or `off`, it stops the deployment
+  - if your project has its own copy of `deploy/functions.sh` or of a part, update it
 
 ## Upgrade from v5.6.0 to v5.7.0
 

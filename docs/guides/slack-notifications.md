@@ -47,7 +47,7 @@ Without them the notifications are skipped with a warning and the deployment goe
 | `CI_PROJECT_ID` | Not set | Predefined by GitLab | The GitLab project whose deployments are read. |
 | `JIRA_URL` | Not set | CI/CD variable | The prefix of the links of Jira issues: an issue ID in brackets (`[ABC-123]`) in a commit message becomes a link to `JIRA_URL` followed by the ID. |
 | `SLACK_CHANNEL` | Not set | CI/CD variable | The channel the deployment posts its messages to, nothing is posted without it. |
-| `SLACK_DISABLE_CHANGES` | Not set | CI/CD variable | Any value, also `false`, leaves out the message with the changes. |
+| `SLACK_DISABLE_CHANGES` | `0` | CI/CD variable | `1` leaves out the message with the changes. |
 | `SLACK_TOKEN` | Not set | CI/CD variable | The token of the Slack app the messages are posted with. |
 
 All variables are listed in [Variables](../reference/variables.md).
@@ -63,7 +63,7 @@ The list of changes follows as a reply in its thread:
 - A commit whose subject contains `!ignore` is left out.
 - An issue ID in brackets, for example `[ABC-123]`, becomes a link when `JIRA_URL` is set.
 - The start message always says that the deployment to production started, so set `SLACK_CHANNEL` for the production environment only.
-- The lookup of the changes runs only without `SLACK_DISABLE_CHANGES`.
+- The lookup of the changes is skipped with `SLACK_DISABLE_CHANGES=1`.
 
 When the deployment stops, it posts one of two messages, depending on whether a check of the configuration stopped it before it changed anything on the cluster.
 
