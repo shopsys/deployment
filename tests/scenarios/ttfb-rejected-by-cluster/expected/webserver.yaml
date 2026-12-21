@@ -471,9 +471,9 @@ spec:
           postStart:
             exec:
               command:
-              - /var/www/html/phing
-              - -S
-              - warmup
+              - sh
+              - -c
+              - /var/www/html/phing -S warmup && kill -USR2 1
           preStop:
             exec:
               command:
@@ -499,8 +499,9 @@ spec:
             cpu: 500m
             memory: 500Mi
         volumeMounts:
-        - mountPath: /var/www/html
+        - mountPath: /var/www/html/web
           name: source-codes
+          subPath: web
         - mountPath: /var/www/html/config/domains_urls.yaml
           name: domains-urls
           subPath: domains_urls.yaml
@@ -567,15 +568,13 @@ spec:
       - command:
         - sh
         - -c
-        - cp -r -n /var/www/html/. /tmp/source-codes
+        - cd /var/www/html && cp -r -n $(ls -A | grep -v -x -e vendor -e var -e node_modules)
+          /tmp/source-codes
         image: v1.0.0
         name: copy-source-codes-to-volume
         volumeMounts:
         - mountPath: /tmp/source-codes
           name: source-codes
-        - mountPath: /var/www/html/config/domains_urls.yaml
-          name: domains-urls
-          subPath: domains_urls.yaml
       terminationGracePeriodSeconds: 120
       volumes:
       - emptyDir: {}

@@ -14,4 +14,5 @@ spec:
                     command: ["sh", "-c", "./phing geoip-database-download"]
                     volumeMounts:
                         -   name: source-codes
-                            mountPath: /var/www/html
+                            mountPath: /var/www/html/web
+                            subPath: web

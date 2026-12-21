@@ -594,9 +594,9 @@ spec:
           postStart:
             exec:
               command:
-              - /var/www/html/phing
-              - -S
-              - warmup
+              - sh
+              - -c
+              - /var/www/html/phing -S warmup && kill -USR2 1
           preStop:
             exec:
               command:
@@ -622,8 +622,11 @@ spec:
             cpu: 500m
             memory: 1Gi
         volumeMounts:
-        - mountPath: /var/www/html
+        - mountPath: /var/www/html/var/errorPages
+          name: error-pages
+        - mountPath: /var/www/html/web
           name: source-codes
+          subPath: web
         - mountPath: /var/www/html/config/domains_urls.yaml
           name: domains-urls
           subPath: domains_urls.yaml
@@ -693,15 +696,13 @@ spec:
       - command:
         - sh
         - -c
-        - cp -r -n /var/www/html/. /tmp/source-codes
+        - cd /var/www/html && cp -r -n $(ls -A | grep -v -x -e vendor -e var -e node_modules)
+          /tmp/source-codes
         image: registry.example.com/myproject/php-fpm:1.2.3
         name: copy-source-codes-to-volume
         volumeMounts:
         - mountPath: /tmp/source-codes
           name: source-codes
-        - mountPath: /var/www/html/config/domains_urls.yaml
-          name: domains-urls
-          subPath: domains_urls.yaml
       - command:
         - sh
         - -c
@@ -748,8 +749,11 @@ spec:
         image: registry.example.com/myproject/php-fpm:1.2.3
         name: grunt
         volumeMounts:
-        - mountPath: /var/www/html
-          name: source-codes
+        - mountPath: /var/www/html/var/errorPages
+          name: error-pages
+        - mountPath: /var/www/html/config/domains_urls.yaml
+          name: domains-urls
+          subPath: domains_urls.yaml
         workingDir: /var/www/html
       - command:
         - sh
@@ -763,14 +767,17 @@ spec:
         image: registry.example.com/myproject/php-fpm:1.2.3
         name: download-geoip-database
         volumeMounts:
-        - mountPath: /var/www/html
+        - mountPath: /var/www/html/web
           name: source-codes
+          subPath: web
         workingDir: /var/www/html
       terminationGracePeriodSeconds: 120
       volumes:
       - configMap:
           name: robots-txt
         name: robots-txt
+      - emptyDir: {}
+        name: error-pages
       - emptyDir: {}
         name: source-codes
       - configMap:
