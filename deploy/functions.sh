@@ -31,13 +31,17 @@ function normalize_boolean() {
         OFF=false
     fi
 
+    if [ -z "${VALUE}" ]; then
+        printf -v "${1}" '%s' "${2}"
+        return
+    fi
+
     VALUE="${VALUE#"${VALUE%%[![:space:]]*}"}"
     VALUE="${VALUE%"${VALUE##*[![:space:]]}"}"
 
     case "${VALUE,,}" in
         1|true|yes) VALUE="${ON}" ;;
         0|false|no) VALUE="${OFF}" ;;
-        "") VALUE="${2}" ;;
         *) configuration_error "[${RED}ERROR${NO_COLOR}] ${1} has to be 1, true or yes, or 0, false or no, \"${!1}\" given" ;;
     esac
 

@@ -44,12 +44,12 @@ for VALUE in 0 false no False NO " 0" "false " $'\tno\r\n'; do
         "$(normalized "${VALUE}")$(normalized "${VALUE}" 0)$(normalized "${VALUE}" 1)$(normalized "${VALUE}" false)$(normalized "${VALUE}" true)"
 done
 
-for VALUE in unset "" " " $'\n'; do
+for VALUE in unset ""; do
     check_result "$(printf '%q is the default' "${VALUE}")" "<><0><1><false><true>" \
         "$(normalized "${VALUE}")$(normalized "${VALUE}" 0)$(normalized "${VALUE}" 1)$(normalized "${VALUE}" false)$(normalized "${VALUE}" true)"
 done
 
-for VALUE in 2 00 on off "1 1" "t rue" -n '$HOME'; do
+for VALUE in " " 2 00 on off "1 1" "t rue" -n '$HOME'; do
     check_result "$(printf '%q is refused' "${VALUE}")" \
         "[ERROR] SWITCH has to be 1, true or yes, or 0, false or no, \"${VALUE}\" given"$'\n'"exit status 1" \
         "$(normalized "${VALUE}" 0 | sed 's/\x1b\[[0-9;]*m//g'; echo "exit status ${PIPESTATUS[0]}")"
