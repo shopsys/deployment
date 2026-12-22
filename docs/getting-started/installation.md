@@ -149,7 +149,7 @@ Set `FIRST_DEPLOY_LOAD_DEMO_DATA=1` too when the environment should get the demo
 
 1. Set `RUNNING_PRODUCTION=0` and `FIRST_DEPLOY=1` for the environment.
 2. Run the deploy job of the environment. The deployment creates the namespace and the secrets, generates the keys of the FE API once and runs the migration job of the first deployment.
-3. Set `RUNNING_PRODUCTION=1` and remove `FIRST_DEPLOY`.
+3. Set `RUNNING_PRODUCTION=1` and `FIRST_DEPLOY=0`.
 4. Run the deploy job again, before you open the shop.
 
 > [!WARNING]
@@ -161,13 +161,13 @@ Until the second deployment the environment runs with `RUNNING_PRODUCTION=0`:
 - **Mail**: `MAILER_FORCE_WHITELIST` is `true`, so mail goes only to the whitelisted addresses.
 - **Resources**: the resource requests are lowered and the autoscalers keep 2 replicas.
 
-The second deployment raises the resource requests (unless `DOWNSCALE_RESOURCE=1`), which restarts Redis, and the data in Redis, such as sessions and cache, are lost.
+The second deployment raises the resource requests (unless `DOWNSCALE_RESOURCE=1`), which restarts Redis and RabbitMQ, and the data in Redis, such as sessions and cache, are lost.
 
 ### Deploy any other environment
 
 1. Set `FIRST_DEPLOY=1` for the environment, which has `RUNNING_PRODUCTION=0`.
 2. Run the deploy job of the environment.
-3. Remove `FIRST_DEPLOY`, otherwise every later deployment drops all tables of the database.
+3. Set `FIRST_DEPLOY=0`, otherwise every later deployment drops all tables of the database.
 
 Every check of the deployment and how it ends is listed in [Deployment checks](../reference/deployment-checks.md).
 

@@ -64,7 +64,7 @@
   - replace any other value of a switch, such as `on` or `off`, it stops the deployment
   - if your project has its own copy of `deploy/functions.sh` or of a part, update it
 - **Breaking:** `FIRST_DEPLOY=1` stops a deployment with `RUNNING_PRODUCTION=1`, `false` and `no` run no first deployment and the variable is optional, see [Deploy for the first time](docs/getting-started/installation.md#deploy-for-the-first-time) ([#106](https://github.com/shopsys/deployment/pull/106))
-  - remove `FIRST_DEPLOY=1` from your production environments
+  - set `FIRST_DEPLOY=0` in your production environments
 
 ## Upgrade from v5.6.0 to v5.7.0
 
