@@ -7,7 +7,7 @@ Prepare Cron [OK]
 Prepare Autoscaling [OK]
 
 === Simulated deployment: continuous-deploy ===
-[ERROR] FIRST_DEPLOY=1 is not allowed with RUNNING_PRODUCTION=1, because the first deployment drops all tables of the database. To deploy over existing data, remove FIRST_DEPLOY. To deploy a new production environment for the first time, set RUNNING_PRODUCTION=0 for that deployment, see https://github.com/shopsys/deployment/blob/HEAD/docs/getting-started/installation.md
+[ERROR] FIRST_DEPLOY=1 is not allowed with RUNNING_PRODUCTION=1, because the first deployment drops all tables of the database. To deploy over existing data, set FIRST_DEPLOY=0. To deploy a new production environment for the first time, set RUNNING_PRODUCTION=0 for that deployment, see https://github.com/shopsys/deployment/blob/HEAD/docs/getting-started/installation.md
 The configuration cannot be deployed, nothing was deployed.
 exit status: 1
 exit status of deploy-project.sh: 0

@@ -92,6 +92,20 @@ check_result "functions.sh refuses an invalid RUNNING_PRODUCTION" "[ERROR] RUNNI
 check_result "functions.sh leaves RUNNING_PRODUCTION that is not set to assertVariable" "<>" \
     "$(unset RUNNING_PRODUCTION; set -e; source "${DEPLOY_PATH}/functions.sh"; printf '<%s>' "${RUNNING_PRODUCTION}")"
 
+# A copy of deploy.sh in a project does not normalize FIRST_DEPLOY, the guard has to look at what is going to be deployed
+for VALUE in 1 true false; do
+    check_result "a first deployment is refused in production with the raw FIRST_DEPLOY=${VALUE}" "1" \
+        "$(set -e; RUNNING_PRODUCTION=1; source "${DEPLOY_PATH}/functions.sh"; CONFIGURATION_TARGET_PATH=/nonexistent; FIRST_DEPLOY="${VALUE}"; validate_configuration "first-deploy" 2>&1 | grep -c "is not allowed with RUNNING_PRODUCTION=1")"
+done
+
+check_result "a first deployment with demo data is refused in production" "1" \
+    "$(set -e; RUNNING_PRODUCTION=1; source "${DEPLOY_PATH}/functions.sh"; CONFIGURATION_TARGET_PATH=/nonexistent; validate_configuration "first-deploy-with-demo-data" 2>&1 | grep -c "is not allowed with RUNNING_PRODUCTION=1")"
+
+for VALUE in "" false no; do
+    check_result "a part of the project reads FIRST_DEPLOY=\"${VALUE}\" as 0" "0" \
+        "$(set -e; FIRST_DEPLOY="${VALUE}"; source "${DEPLOY_PATH}/functions.sh"; echo "${FIRST_DEPLOY}")"
+done
+
 # part_with <part> <variable>=<value>...
 # Sources the part alone and prints what stopped it, deploy.sh gets to validate_configuration at most and prints the
 # kustomization it would deploy

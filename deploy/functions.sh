@@ -1019,8 +1019,8 @@ function validate_configuration() {
     local MESSAGE
     local IMAGE_LINE='^[[:space:]]*(-[[:space:]]+)?image:[[:space:]]'
 
-    if [ "${FIRST_DEPLOY}" = "1" ] && [ "${RUNNING_PRODUCTION}" = "1" ]; then
-        ERRORS+=("FIRST_DEPLOY=1 is not allowed with RUNNING_PRODUCTION=1, because the first deployment drops all tables of the database. To deploy over existing data, remove FIRST_DEPLOY. To deploy a new production environment for the first time, set RUNNING_PRODUCTION=0 for that deployment, see https://github.com/shopsys/deployment/blob/HEAD/docs/getting-started/installation.md")
+    if [[ "${1}" == first-deploy* ]] && [ "${RUNNING_PRODUCTION}" = "1" ]; then
+        ERRORS+=("FIRST_DEPLOY=1 is not allowed with RUNNING_PRODUCTION=1, because the first deployment drops all tables of the database. To deploy over existing data, set FIRST_DEPLOY=0. To deploy a new production environment for the first time, set RUNNING_PRODUCTION=0 for that deployment, see https://github.com/shopsys/deployment/blob/HEAD/docs/getting-started/installation.md")
     fi
 
     DEPLOYED_RESOURCES=""
@@ -1167,6 +1167,7 @@ if [ -n "${SLACK_CHANNEL}" ]; then
     fi
 fi
 
-# Copies of the parts in projects compare the variable without normalizing it. At the end of the file, because an invalid value
-# needs configuration_error and the package installed above.
+# Copies of the parts in projects compare the variables without normalizing them. At the end of the file, because an invalid
+# value needs configuration_error and the package installed above.
 normalize_boolean "RUNNING_PRODUCTION"
+normalize_boolean "FIRST_DEPLOY" 0
