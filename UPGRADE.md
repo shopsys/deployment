@@ -22,7 +22,7 @@
     ```
   - the deploy fails before anything is deployed when the file exists and the part is not sourced (or is sourced too late), and when a consumer name is declared both in the file and in `DEFAULT_CONSUMERS` or in `orchestration/kubernetes/deployments`
   - the deploy account of a project adopting the file needs `list` and `delete` permissions on `horizontalpodautoscalers` in the project namespace, even on environments without autoscaling (autoscalers of consumers no longer autoscaled are deleted by the deploy)
-  - the autoscaling is disabled by default, enable it per environment with `ENABLE_CONSUMER_AUTOSCALING=true` (when the file is present, any value other than `true` or `false` fails the deploy)
+  - the autoscaling is disabled by default, enable it per environment with `ENABLE_CONSUMER_AUTOSCALING=true`
     - the cluster has to provide the external metric `rabbitmq_queue_backlog`, see [Autoscale consumers by queue backlog](docs/guides/consumer-autoscaling.md)
     - the first deploy after enabling it drops the autoscaled consumers to 1 replica until the autoscaler scales them by their queues
     - `autoscaling.minReplicas: 0` needs the `HPAScaleToZero` feature gate on the cluster, see [Scale a consumer to zero](docs/guides/consumer-autoscaling.md#scale-a-consumer-to-zero)
@@ -60,7 +60,7 @@
   - if your project overrides `webserver-php-fpm.yaml`, take over the changes of the pull request
 - the check of the websites at the end of the deployment is repeated up to three times before it fails ([#105](https://github.com/shopsys/deployment/pull/105))
 - **Breaking:** every switch accepts `1`, `true`, `yes`, `0`, `false` and `no`, so some values take effect differently, see [Variables](docs/reference/variables.md) ([#106](https://github.com/shopsys/deployment/pull/106))
-  - check `USING_CLOUDFLARE=true`, `MCP_INGRESS_ENABLED=true` (publishes the MCP paths without HTTP auth), `ENABLE_AUTOSCALING=1`, `DISABLE_WEBSITE_RUNNING_CHECK=0`, `RUNNING_PRODUCTION` given as `true` or `false`, `DISPLAY_FINAL_CONFIGURATION=true`, `DOWNSCALE_RESOURCE=true`, `GCLOUD_DEPLOY=1` and `SLACK_DISABLE_CHANGES=false`
+  - check `USING_CLOUDFLARE=true`, `MCP_INGRESS_ENABLED=true` (publishes the MCP paths without HTTP auth), `DISPLAY_FINAL_CONFIGURATION=true` (prints the values of the environment variables to the job log), `ENABLE_AUTOSCALING=1`, `DISABLE_WEBSITE_RUNNING_CHECK=0`, `RUNNING_PRODUCTION` given as `true` or `false`, `DOWNSCALE_RESOURCE=true`, `GCLOUD_DEPLOY=1`, `SLACK_DISABLE_CHANGES=0` or `false` and `FIRST_DEPLOY_LOAD_DEMO_DATA=true`
   - replace any other value of a switch, such as `on` or `off`, it stops the deployment
   - if your project has its own copy of `deploy/functions.sh` or of a part, update it
 - **Breaking:** `FIRST_DEPLOY=1` stops a deployment with `RUNNING_PRODUCTION=1`, `false` and `no` run no first deployment and the variable is optional, see [Deploy for the first time](docs/getting-started/installation.md#deploy-for-the-first-time) ([#106](https://github.com/shopsys/deployment/pull/106))

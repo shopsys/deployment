@@ -8,6 +8,7 @@ The variables are grouped by the page that explains them, in the order of the do
 A switch is a variable of the package whose description says what `1` or `0` does.
 It also accepts `true` or `yes` for `1` and `false` or `no` for `0`, in any letter case and ignoring surrounding whitespace.
 An empty switch counts as not set, and any other value stops the deployment.
+Once a part has read them, `ENABLE_AUTOSCALING`, `ENABLE_CONSUMER_AUTOSCALING`, `GCLOUD_DEPLOY` and `DISABLE_WEBSITE_RUNNING_CHECK` hold `true` or `false` and the other switches `1` or `0`, which matters to a script of your own that compares them.
 
 ## Installation
 
