@@ -1,0 +1,12 @@
+Prepare Domains [OK]
+Prepare RabbitMQ management domain [OK]
+Prepare Consumers [SKIP]
+Prepare environment variables [OK]
+Prepare Kubernetes variables [OK]
+Prepare Cron [OK]
+Prepare Autoscaling [OK]
+
+=== Simulated deployment: continuous-deploy ===
+[ERROR] DISABLE_WEBSITE_RUNNING_CHECK has to be 1, true or yes, or 0, false or no, "off" given
+exit status: 1
+exit status of deploy-project.sh: 0

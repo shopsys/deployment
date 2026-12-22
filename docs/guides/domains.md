@@ -90,7 +90,7 @@ The credentials and the addresses that skip the HTTP auth are described in [Rest
 
 | Variable | Default | Set in | Description |
 | --- | --- | --- | --- |
-| `DISABLE_WEBSITE_RUNNING_CHECK` | `false` | Either | Any value other than `false` skips the check of the websites at the end of the deployment. |
+| `DISABLE_WEBSITE_RUNNING_CHECK` | `0` | Either | `1` skips the check of the websites at the end of the deployment. |
 | `DOMAIN_HOSTNAME_<number>` | Required | CI/CD variable | The hostname of a domain, optionally followed by a path (`www.example.com/en`), without `https://`. |
 | `DOMAINS` | Required | `deploy-project.sh` | The names of the variables with the hostnames of the domains, one ingress per domain. |
 | `FORCE_HTTP_AUTH_IN_PRODUCTION` | Not set | `deploy-project.sh` | The names of the variables of the domains that keep the HTTP auth with `RUNNING_PRODUCTION=1`. |

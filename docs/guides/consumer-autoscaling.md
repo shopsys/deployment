@@ -57,8 +57,8 @@ Autoscale a consumer or scale it to zero, the consumers have to be declared in `
 
 The variable decides what the deployment does:
 
-- **`true`**: an autoscaler is deployed for every consumer with an `autoscaling` block and `replicas` is left out of its deployment, so the autoscaler owns the replica count
-- **`false`**: every consumer runs with its static `replicas`, so the variable works as a kill switch
+- **`1`**: an autoscaler is deployed for every consumer with an `autoscaling` block and `replicas` is left out of its deployment, so the autoscaler owns the replica count
+- **`0`**: every consumer runs with its static `replicas`, so the variable works as a kill switch
 
 `threshold` is the target count of ready messages per pod.
 A useful rule of thumb is the count of messages one pod processes in about a minute (per-pod throughput times 60 seconds).
@@ -83,7 +83,7 @@ All pods of the consumer stop while its queues are empty and the first one start
 
 | Variable | Default | Set in | Description |
 | --- | --- | --- | --- |
-| `ENABLE_CONSUMER_AUTOSCALING` | `false` | Either | `true` deploys an autoscaler for every consumer with an `autoscaling` block in `deploy/consumers.yaml`, `false` runs every consumer with its static `replicas`. |
+| `ENABLE_CONSUMER_AUTOSCALING` | `0` | Either | `1` deploys an autoscaler for every consumer with an `autoscaling` block in `deploy/consumers.yaml`, `0` runs every consumer with its static `replicas`. |
 
 All variables are listed in [Variables](../reference/variables.md).
 The keys of the `autoscaling` block are described in [Declare consumers](consumers.md#options).
@@ -92,7 +92,7 @@ The keys of the `autoscaling` block are described in [Declare consumers](consume
 
 The deployment generates an autoscaler (`autoscaling/v2`) for every consumer with an `autoscaling` block, over the external metric `rabbitmq_queue_backlog` (ready messages only), summed over all `queues` of the consumer.
 An existing autoscaler is updated in place.
-The autoscaler of a consumer that lost its `autoscaling` block, was renamed or removed, or of an environment where `ENABLE_CONSUMER_AUTOSCALING` is back to `false`, is deleted right before the configuration is applied, because `kubectl apply` does not prune.
+The autoscaler of a consumer that lost its `autoscaling` block, was renamed or removed, or of an environment where `ENABLE_CONSUMER_AUTOSCALING` is back to `0`, is deleted right before the configuration is applied, because `kubectl apply` does not prune.
 A deployment that stops earlier never touches them.
 
 Before the crons are locked, the deployment of a project with `deploy/consumers.yaml` checks that it can list the autoscalers and delete the stale ones, and lets the API server validate the generated ones (`kubectl apply --dry-run=server`).
@@ -111,11 +111,11 @@ Keep the label `consumer-autoscaling: "true"` in an overridden template: the dep
 
 > [!WARNING]
 > The autoscalers are cleaned up only while `deploy/consumers.yaml` exists.
-> Before removing the file, deploy once with `ENABLE_CONSUMER_AUTOSCALING=false`, or delete the autoscalers yourself with `kubectl delete hpa --namespace=<namespace> -l consumer-autoscaling=true`, otherwise they keep overriding the static replicas.
+> Before removing the file, deploy once with `ENABLE_CONSUMER_AUTOSCALING=0`, or delete the autoscalers yourself with `kubectl delete hpa --namespace=<namespace> -l consumer-autoscaling=true`, otherwise they keep overriding the static replicas.
 
 | Check | Stage | Result | Message in the log |
 | --- | --- | --- | --- |
-| `ENABLE_CONSUMER_AUTOSCALING` is not `true` or `false` | Preparation | Stops | `ENABLE_CONSUMER_AUTOSCALING must be true or false, got '<value>'` |
+| `ENABLE_CONSUMER_AUTOSCALING` is not one of the accepted values | Preparation | Stops | `ENABLE_CONSUMER_AUTOSCALING has to be 1, true or yes, or 0, false or no, "<value>" given` |
 | Consumers are autoscaled while RabbitMQ is switched off | Validation | Warns | `RABBITMQ_ENABLED=0, but consumers are autoscaled by the backlog of the queues of the RabbitMQ of the project, which is not deployed.` |
 | The cluster refuses the autoscalers of consumers, their listing or their deletion | Cluster check | Stops | `Check Horizontal pod autoscalers of consumers` |
 | The autoscalers of consumers that are not autoscaled any more cannot be deleted | Deployment | Stops | `Delete Horizontal pod autoscalers of consumers no longer autoscaled` |
@@ -142,7 +142,7 @@ The deployment deletes the autoscaler of a consumer that is not autoscaled, and 
 
 | Resource | Left behind when | What the deployment does |
 | --- | --- | --- |
-| `horizontalpodautoscaler.autoscaling/consumer-<name>` | `deploy/consumers.yaml` exists and the consumer loses its `autoscaling` block, is renamed or removed, or `ENABLE_CONSUMER_AUTOSCALING` is `false` | Deletes it |
+| `horizontalpodautoscaler.autoscaling/consumer-<name>` | `deploy/consumers.yaml` exists and the consumer loses its `autoscaling` block, is renamed or removed, or `ENABLE_CONSUMER_AUTOSCALING=0` | Deletes it |
 | `horizontalpodautoscaler.autoscaling/consumer-<name>` | `deploy/consumers.yaml` is removed | Nothing |
 
 All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).

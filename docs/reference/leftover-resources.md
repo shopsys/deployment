@@ -41,7 +41,7 @@ See [Restrict access to the domains](../guides/access.md).
 
 | Resource | Left behind when | What the deployment does |
 | --- | --- | --- |
-| `ingress.networking.k8s.io/eshop-mcp` | `MCP_INGRESS_ENABLED` is set to a value other than `1` | Nothing |
+| `ingress.networking.k8s.io/eshop-mcp` | `MCP_INGRESS_ENABLED=0` | Nothing |
 | `secret/http-auth` | `RUNNING_PRODUCTION=1` and `FORCE_HTTP_AUTH_IN_PRODUCTION` lists no domain | Nothing |
 
 ## Configure the components
@@ -75,7 +75,7 @@ See [Autoscale consumers by queue backlog](../guides/consumer-autoscaling.md).
 
 | Resource | Left behind when | What the deployment does |
 | --- | --- | --- |
-| `horizontalpodautoscaler.autoscaling/consumer-<name>` | `deploy/consumers.yaml` exists and the consumer loses its `autoscaling` block, is renamed or removed, or `ENABLE_CONSUMER_AUTOSCALING` is `false` | Deletes it |
+| `horizontalpodautoscaler.autoscaling/consumer-<name>` | `deploy/consumers.yaml` exists and the consumer loses its `autoscaling` block, is renamed or removed, or `ENABLE_CONSUMER_AUTOSCALING=0` | Deletes it |
 | `horizontalpodautoscaler.autoscaling/consumer-<name>` | `deploy/consumers.yaml` is removed | Nothing |
 
 ## Autoscale PHP-FPM and the Storefront
@@ -84,8 +84,8 @@ See [Autoscale PHP-FPM and the Storefront](../guides/autoscaling.md).
 
 | Resource | Left behind when | What the deployment does |
 | --- | --- | --- |
-| `horizontalpodautoscaler.autoscaling/storefront` | `ENABLE_AUTOSCALING` is not `true` while the Storefront is switched on | Reports it |
-| `horizontalpodautoscaler.autoscaling/webserver-php-fpm` | `ENABLE_AUTOSCALING` is not `true` | Reports it |
+| `horizontalpodautoscaler.autoscaling/storefront` | `ENABLE_AUTOSCALING` is not switched on while the Storefront is | Reports it |
+| `horizontalpodautoscaler.autoscaling/webserver-php-fpm` | `ENABLE_AUTOSCALING` is not switched on | Reports it |
 
 ## Customize the manifests
 

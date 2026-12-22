@@ -102,6 +102,13 @@ check_case "start without the list of changes (SLACK_DISABLE_CHANGES)" \
     "${START_POST}" \
     SLACK_DISABLE_CHANGES=1 -- start
 
+for VALUE in "" 0 false " No"; do
+    check_case "start with the list of changes (SLACK_DISABLE_CHANGES=\"${VALUE}\")" \
+        "" \
+        "${START_POST}"$'\n'"${GITLAB_GET}"$'\n'"${SLACK_POST} 1234567890.000100 There are deploying changes:\n• [ABC-1] second change\n" \
+        SLACK_DISABLE_CHANGES="${VALUE}" -- start
+done
+
 check_case "start refused by Slack (ok: false)" \
     "Error: channel_not_found"$'\n'"${LEFT_OUT} there is no start message to reply to" \
     "${START_POST}" \
@@ -159,8 +166,8 @@ check_case "error failing with an exception the script does not expect" \
 
 check_case "configuration-error with its reason" \
     "" \
-    "${STOP_POST} TTFB_PROBES_ENABLED has to be 1 (the component is deployed) or 0 (it is not), \"false\" given\n :gitlab: ${JOB_LINK}" \
-    -- configuration-error 'TTFB_PROBES_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "false" given'
+    "${STOP_POST} TTFB_PROBES_ENABLED has to be 1, true or yes, or 0, false or no, \"off\" given\n :gitlab: ${JOB_LINK}" \
+    -- configuration-error 'TTFB_PROBES_ENABLED has to be 1, true or yes, or 0, false or no, "off" given'
 
 check_case "configuration-error with a reason Slack would read as markup" \
     "" \

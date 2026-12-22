@@ -5,6 +5,7 @@
 
 assertVariable "PROJECT_NAME"
 assertVariable "CONFIGURATION_TARGET_PATH"
+normalize_boolean "RUNNING_PRODUCTION"
 assertVariable "RUNNING_PRODUCTION"
 
 if [ -z "${NAME_OF_PROJECT}" ] || [ -z "${PROJECT_ENVIRONMENT}" ]; then

@@ -79,7 +79,7 @@ Set `TTFB_PROBES_PROBER_URL` when the blackbox exporter is not at the address of
 
 ### Probe a domain with HTTP auth
 
-When the domain is behind HTTP auth (`RUNNING_PRODUCTION` is not `1`, or the domain is listed in `FORCE_HTTP_AUTH_IN_PRODUCTION`), set `HTTP_AUTH_CREDENTIALS` in the `username:password` format, see [Restrict access to the domains](access.md).
+When the domain is behind HTTP auth (`RUNNING_PRODUCTION=0`, or the domain is listed in `FORCE_HTTP_AUTH_IN_PRODUCTION`), set `HTTP_AUTH_CREDENTIALS` in the `username:password` format, see [Restrict access to the domains](access.md).
 The deployment URL-encodes the credentials and embeds them into the probe URL.
 
 > [!WARNING]
@@ -155,7 +155,7 @@ When any configured probe is skipped with a warning, nothing is deleted in that 
 | The variable named in `TTFB_PROBES_DOMAIN` is empty | Preparation | Warns, skips every probe | `domain variable <name> is not set - skipping all TTFB probes` |
 | `TTFB_PROBES` is not an associative array | Preparation | Stops | `TTFB_PROBES has to be an associative array (declare -A TTFB_PROBES=(...))` |
 | `TTFB_PROBES_DOMAIN` is not the name of a variable | Preparation | Warns, skips every probe | `TTFB_PROBES_DOMAIN has to be the name of the variable with the domain (e.g. DOMAIN_HOSTNAME_2), "<value>" is not a name of a variable - skipping all TTFB probes` |
-| `TTFB_PROBES_ENABLED` is not `1` or `0` | Preparation | Stops | `TTFB_PROBES_ENABLED has to be 1 (the component is deployed) or 0 (it is not), "<value>" given` |
+| `TTFB_PROBES_ENABLED` is not one of the accepted values | Preparation | Stops | `TTFB_PROBES_ENABLED has to be 1, true or yes, or 0, false or no, "<value>" given` |
 | Two probe types differ only in letter case | Preparation | Stops | `probe types "<type>" and "<type>" differ only in letter case and would both create the probe ttfb-<lowercased-type> - rename or remove one of them` |
 | `TTFB_PROBES` is changed after `deploy/parts/probes.sh` is sourced, unless `TTFB_PROBES_ENABLED=0` | Validation | Stops | `TTFB_PROBES was changed after deploy/parts/probes.sh was sourced, so the deployed probes would not match it.` |
 | `TTFB_PROBES` is set, but `deploy/parts/probes.sh` is not sourced, unless `TTFB_PROBES_ENABLED=0` | Validation | Stops | `TTFB_PROBES is set, but deploy/parts/probes.sh was not sourced, so the probes would not be deployed.` |

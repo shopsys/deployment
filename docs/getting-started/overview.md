@@ -20,7 +20,7 @@ The components that can be switched off are described in [Configure the componen
 | Cron | `Deployment` `cron`, `ConfigMap`s `cron-env` and `cron-list` | No |
 | Consumers | `Deployment` `consumer-<name>` for every consumer, and a `HorizontalPodAutoscaler` `consumer-<name>` for every autoscaled one | No |
 | Migration job | `Job` `migrate-application`, applied together with Redis, RabbitMQ, Gotenberg and the consumers | No |
-| Autoscalers | `HorizontalPodAutoscaler` `webserver-php-fpm` and `storefront`, only with `ENABLE_AUTOSCALING=true` | No |
+| Autoscalers | `HorizontalPodAutoscaler` `webserver-php-fpm` and `storefront`, only with `ENABLE_AUTOSCALING=1` | No |
 | TTFB probes | `Probe` `ttfb-<type>` for every page you list, only in the environment `prod` | Yes, `TTFB_PROBES_ENABLED=0` |
 | Namespace and secrets | `Namespace`, the secrets `dockerregistry`, `fe-api-keys` and, on domains with HTTP auth, `http-auth` | No |
 
@@ -35,7 +35,7 @@ The stages are the ones named in [Deployment checks](../reference/deployment-che
 3. **Validation**: `deploy/parts/deploy.sh` checks the required variables, that every kustomization builds, that no image keeps a placeholder that was not replaced (a placeholder elsewhere is reported as a warning) and that no resource of a switched off component is deployed. A stop leaves nothing deployed.
 4. **Cluster check**: the deployment sends the Slack start message when `SLACK_CHANNEL` is set, creates the namespace and recreates the secret of the registry and, on a project with HTTP auth, the secret of the HTTP auth. It generates the keys of the FE API once, lowers the resource requests when `RUNNING_PRODUCTION=0` or `DOWNSCALE_RESOURCE=1` and dry-runs the autoscalers of consumers and the TTFB probes.
 5. **Deployment**: when a cron pod is running (not in a first deployment), the deployment locks the crons and waits until the running cron jobs are done. Then it runs the migration job, which is applied with Redis, RabbitMQ, Gotenberg and the consumers. The migration job of a continuous deployment turns the maintenance page on when there are migrations to run, the first deployment does not.
-6. **Deployment**: when the migration job succeeds, the cron is deployed, then the webserver kustomization (PHP-FPM, nginx, the Storefront, the ingresses and the probes). With `ENABLE_AUTOSCALING=true` the webserver kustomization holds the autoscalers of PHP-FPM and the Storefront as well, and the deployment waits for the rollout. The TTFB probes that are no longer configured are deleted right after the webserver is applied.
+6. **Deployment**: when the migration job succeeds, the cron is deployed, then the webserver kustomization (PHP-FPM, nginx, the Storefront, the ingresses and the probes). With `ENABLE_AUTOSCALING=1` the webserver kustomization holds the autoscalers of PHP-FPM and the Storefront as well, and the deployment waits for the rollout. The TTFB probes that are no longer configured are deleted right after the webserver is applied.
 7. **End**: the deployment always turns the maintenance page off, cleans the old Redis keys and the cache of the Storefront and runs the Phing target `build-deploy-part-3-non-blocking` when the application has it.
 8. **End**: the deployment checks that every domain answers, reports the resources of earlier deployments that this deployment does not deploy (see [Resources that are no longer deployed](../reference/leftover-resources.md)) and sends the Slack end message.
 
