@@ -5,6 +5,7 @@ echo -n "Prepare Domains "
 assertVariable "BASE_PATH"
 assertVariable "CONFIGURATION_TARGET_PATH"
 assertVariable "DOMAINS"
+normalize_boolean "RUNNING_PRODUCTION"
 assertVariable "RUNNING_PRODUCTION"
 
 # The path is a part of the manifests (the mount of domains_urls.yaml), it has to be relative
@@ -28,7 +29,7 @@ if [ -z "${FORCE_HTTP_AUTH_IN_PRODUCTION}" ]; then
 fi
 
 # Global switch to indicate if site is using Cloudflare (default: disabled)
-USING_CLOUDFLARE=${USING_CLOUDFLARE:-0}
+normalize_boolean "USING_CLOUDFLARE" 0
 
 # Refuses the requests that did not come through a trusted proxy (Cloudflare), added to the
 # configuration-snippet of every ingress rendered by render_ingress for a domain behind
@@ -48,7 +49,7 @@ USING_CLOUDFLARE=${USING_CLOUDFLARE:-0}
 CLOUDFLARE_ORIGIN_GUARD_SNIPPET='if ($proxy_protocol_addr_trusted = 0) { return 403; }'
 
 # Global switch to disable publishing of the MCP ingress without HTTP basic auth (default: enabled)
-MCP_INGRESS_ENABLED=${MCP_INGRESS_ENABLED:-1}
+normalize_boolean "MCP_INGRESS_ENABLED" 1
 
 # IP ranges allowed to access the MCP ingress, typically VPN egress ranges.
 # An empty value keeps the MCP ingress publicly reachable as before.

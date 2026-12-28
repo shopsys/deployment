@@ -5,22 +5,27 @@
 This page lists every variable a project sets for the deployment, with its default and where it is set.
 The variables are grouped by the page that explains them, in the order of the documentation.
 
+A switch is a variable of the package whose description says what `1` or `0` does.
+It also accepts `true` or `yes` for `1` and `false` or `no` for `0`, in any letter case and ignoring surrounding whitespace.
+An empty switch counts as not set, and any other value stops the deployment.
+Once a part has read them, `ENABLE_AUTOSCALING`, `ENABLE_CONSUMER_AUTOSCALING`, `GCLOUD_DEPLOY` and `DISABLE_WEBSITE_RUNNING_CHECK` hold `true` or `false` and the other switches `1` or `0`, which matters to a script of your own that compares them.
+
 ## Installation
 
 See [Installation](../getting-started/installation.md).
 
 | Variable | Default | Set in | Description |
 | --- | --- | --- | --- |
-| `CI_REGISTRY` | Required | Predefined by GitLab | The registry server of the secret `dockerregistry` the pods pull the images with. Not used with `GCLOUD_DEPLOY=true`. |
+| `CI_REGISTRY` | Required | Predefined by GitLab | The registry server of the secret `dockerregistry` the pods pull the images with. Not used with `GCLOUD_DEPLOY=1`. |
 | `CONFIG_DIRECTORY` | `config` | Either | The directory of `domains_urls.yaml.dist` (or `.yml.dist`), relative to the application root. The generated `domains_urls.yaml` is mounted at the same path in the containers, an older application uses `app/config`. |
-| `DEPLOY_REGISTER_PASSWORD` | Required | CI/CD variable | The password of `DEPLOY_REGISTER_USER`. Required also with `GCLOUD_DEPLOY=true`, which does not use it. |
-| `DEPLOY_REGISTER_USER` | Required | CI/CD variable | The user the deployment creates the secret `dockerregistry` for `CI_REGISTRY` with, the pods pull the images with the secret. Required also with `GCLOUD_DEPLOY=true`, which does not use it. |
+| `DEPLOY_REGISTER_PASSWORD` | Required | CI/CD variable | The password of `DEPLOY_REGISTER_USER`. Required also with `GCLOUD_DEPLOY=1`, which does not use it. |
+| `DEPLOY_REGISTER_USER` | Required | CI/CD variable | The user the deployment creates the secret `dockerregistry` for `CI_REGISTRY` with, the pods pull the images with the secret. Required also with `GCLOUD_DEPLOY=1`, which does not use it. |
 | `DISPLAY_FINAL_CONFIGURATION` | Required | CI/CD variable | `1` prints the built manifests of the migration job and of the webserver to the job log, `0` does not. The manifests include the values of the environment variables of the containers. |
-| `FIRST_DEPLOY` | Required | CI/CD variable | `0` runs the migration job of a continuous deployment, any other value runs the migration job of the first deployment (`phing cluster-first-deploy`). Set it to `1` for the first deployment of an environment and back to `0` once it is deployed. |
+| `FIRST_DEPLOY` | `0` | CI/CD variable | `1` runs the migration job of the first deployment (`phing cluster-first-deploy`), which drops all tables of the database, instead of that of a continuous deployment. It stops the deployment with `RUNNING_PRODUCTION=1`, set it to `0` once the environment is deployed. |
 | `FIRST_DEPLOY_LOAD_DEMO_DATA` | `0` | CI/CD variable | `1` loads the demo data in the first deployment, together with `FIRST_DEPLOY=1`. |
-| `GCLOUD_CONTAINER_REGISTRY_ACCOUNT` | Not set | CI/CD variable | The JSON key of the service account of the secret `dockerregistry` with `GCLOUD_DEPLOY=true`. |
-| `GCLOUD_CONTAINER_REGISTRY_EMAIL` | Not set | CI/CD variable | The email of the secret `dockerregistry` with `GCLOUD_DEPLOY=true`. |
-| `GCLOUD_DEPLOY` | Not set | CI/CD variable | `true` creates the secret `dockerregistry` for `eu.gcr.io` from `GCLOUD_CONTAINER_REGISTRY_ACCOUNT` instead of `DEPLOY_REGISTER_USER`. |
+| `GCLOUD_CONTAINER_REGISTRY_ACCOUNT` | Not set | CI/CD variable | The JSON key of the service account of the secret `dockerregistry` with `GCLOUD_DEPLOY=1`. |
+| `GCLOUD_CONTAINER_REGISTRY_EMAIL` | Not set | CI/CD variable | The email of the secret `dockerregistry` with `GCLOUD_DEPLOY=1`. |
+| `GCLOUD_DEPLOY` | `0` | CI/CD variable | `1` creates the secret `dockerregistry` for `eu.gcr.io` from `GCLOUD_CONTAINER_REGISTRY_ACCOUNT` instead of `DEPLOY_REGISTER_USER`. |
 | `KUBE_CONFIG` | Required | `.gitlab-ci.yml` | The kubeconfig of the deployment account, written to `/root/.kube/config` by the deploy job of `.gitlab-ci.yml`. |
 | `PROJECT_NAME` | Required | CI/CD variable | The namespace of the environment, `<project>-<environment>` (`myproject-prod`): the part before the first dash is the project, the second dash-separated part the environment, which differs between production and devel. The `deploy-project.sh` of project-base also uses it for the database name and user, the S3 access key and bucket and the prefixes of the Elasticsearch indexes and the Redis keys. |
 | `RUNNING_PRODUCTION` | Required | CI/CD variable | `1` for a production environment, whose domains have no HTTP auth unless listed in `FORCE_HTTP_AUTH_IN_PRODUCTION`. `0` adds HTTP auth to every domain, sets `MAILER_FORCE_WHITELIST=true`, lowers the resource requests and keeps the autoscalers at 2 replicas. |
@@ -72,7 +77,7 @@ See [Add and remove domains](../guides/domains.md).
 
 | Variable | Default | Set in | Description |
 | --- | --- | --- | --- |
-| `DISABLE_WEBSITE_RUNNING_CHECK` | `false` | Either | Any value other than `false` skips the check of the websites at the end of the deployment. |
+| `DISABLE_WEBSITE_RUNNING_CHECK` | `0` | Either | `1` skips the check of the websites at the end of the deployment. |
 | `DOMAIN_HOSTNAME_<number>` | Required | CI/CD variable | The hostname of a domain, optionally followed by a path (`www.example.com/en`), without `https://`. `DOMAIN_HOSTNAME_1` is always required. |
 | `DOMAINS` | Required | `deploy-project.sh` | The names of the variables with the hostnames of the domains, one ingress per domain. Their order is the order of `domains_urls.yaml`, and the first domain also publishes the MCP paths. |
 | `FORCE_HTTP_AUTH_IN_PRODUCTION` | Not set | `deploy-project.sh` | The names of the variables of the domains that keep the HTTP auth with `RUNNING_PRODUCTION=1`. With `RUNNING_PRODUCTION=0` every domain has the HTTP auth. |
@@ -85,7 +90,7 @@ See [Restrict access to the domains](../guides/access.md).
 | --- | --- | --- | --- |
 | `DEFAULT_WHITELIST_IPS` | Not set | `deploy-project.sh` | Comma-separated addresses or ranges that skip the HTTP auth on every environment, merged with `WHITELIST_IPS`. They do not restrict a domain without HTTP auth. |
 | `HTTP_AUTH_CREDENTIALS` | Not set | Either | The `username:password` the check of the websites and the TTFB probes sign in with on the domains with HTTP auth. Without it the check of the websites uses `username:password` and the TTFB probes are skipped. |
-| `MCP_INGRESS_ENABLED` | `1` | Either | `1` publishes the MCP paths of the first domain by the ingress `eshop-mcp`, which has no HTTP auth. Any other value leaves the ingress out. |
+| `MCP_INGRESS_ENABLED` | `1` | Either | `1` publishes the MCP paths of the first domain by the ingress `eshop-mcp`, which has no HTTP auth. `0` leaves the ingress out. |
 | `MCP_IP_WHITELIST` | Not set | Either | Comma-separated addresses or ranges allowed to reach the ingress `eshop-mcp`. Without it every address can reach it. |
 | `WHITELIST_IPS` | Not set | CI/CD variable | Comma-separated addresses or ranges that skip the HTTP auth on this environment, merged with `DEFAULT_WHITELIST_IPS`. They do not restrict a domain without HTTP auth. |
 
@@ -106,18 +111,18 @@ See [Configure the components](../guides/components.md).
 
 | Variable | Default | Set in | Description |
 | --- | --- | --- | --- |
-| `GOTENBERG_ENABLED` | `1` | Either | `0` switches Gotenberg off, it is not deployed. Any value other than `1`, `0` or empty stops the deployment. |
+| `GOTENBERG_ENABLED` | `1` | Either | `0` switches Gotenberg off, it is not deployed. |
 | `GOTENBERG_VERSION` | `gotenberg/gotenberg:8` | Either | The image of Gotenberg, repository and tag. |
 | `NGINX_VERSION` | `nginx:1.31-alpine` | Either | The image of nginx in the PHP-FPM pod, repository and tag. |
 | `RABBITMQ_DEFAULT_PASS` | Required | CI/CD variable | The password of `RABBITMQ_DEFAULT_USER`, written to the `{{RABBITMQ_DEFAULT_PASS}}` placeholder when it is listed in `VARS`. Not needed with `RABBITMQ_ENABLED=0`, remove it from `VARS` then. |
 | `RABBITMQ_DEFAULT_USER` | Required | CI/CD variable | The user of RabbitMQ and its management, written to the `{{RABBITMQ_DEFAULT_USER}}` placeholder when it is listed in `VARS`. Not needed with `RABBITMQ_ENABLED=0`, remove it from `VARS` then. |
 | `RABBITMQ_DOMAIN_HOSTNAME` | `rabbitmq.${DOMAIN_HOSTNAME_1}` | Either | The hostname `deploy/parts/domain-rabbitmq-management.sh` publishes the RabbitMQ management on. |
-| `RABBITMQ_ENABLED` | `1` | Either | `0` switches RabbitMQ off, it is not deployed and its management is not published. Any value other than `1`, `0` or empty stops the deployment. |
+| `RABBITMQ_ENABLED` | `1` | Either | `0` switches RabbitMQ off, it is not deployed and its management is not published. |
 | `RABBITMQ_IP_WHITELIST` | Required | CI/CD variable | Comma-separated addresses or ranges allowed to reach the RabbitMQ management. An empty value stops the deployment while it is listed in `VARS`, remove it from `VARS` to let every address reach the management. |
 | `RABBITMQ_VERSION` | `rabbitmq:4.1-management-alpine` | Either | The image of RabbitMQ, repository and tag. |
 | `REDIS_EXPORTER_VERSION` | `oliver006/redis_exporter` | Either | The image of the Redis exporter in the Redis pod, repository and tag. |
 | `REDIS_VERSION` | `redis:7.4-alpine` | Either | The image of Redis, repository and tag. |
-| `STOREFRONT_ENABLED` | `1` | Either | `0` switches the Storefront off, it is not deployed, waited for, scaled or cleaned. Any value other than `1`, `0` or empty stops the deployment. |
+| `STOREFRONT_ENABLED` | `1` | Either | `0` switches the Storefront off, it is not deployed, waited for, scaled or cleaned. |
 | `USING_STOREFRONT` | Not set | Either | Not used by the package, the deployment warns when it is set. `STOREFRONT_ENABLED=0` switches the Storefront off. |
 
 ## Add cron instances
@@ -142,7 +147,7 @@ See [Autoscale consumers by queue backlog](../guides/consumer-autoscaling.md).
 
 | Variable | Default | Set in | Description |
 | --- | --- | --- | --- |
-| `ENABLE_CONSUMER_AUTOSCALING` | `false` | Either | `true` deploys an autoscaler for every consumer with an `autoscaling` block in `deploy/consumers.yaml`, `false` runs every consumer with its static `replicas`. Any other value stops the deployment of a project with `deploy/consumers.yaml`. |
+| `ENABLE_CONSUMER_AUTOSCALING` | `0` | Either | `1` deploys an autoscaler for every consumer with an `autoscaling` block in `deploy/consumers.yaml`, `0` runs every consumer with its static `replicas`. |
 
 ## Autoscale PHP-FPM and the Storefront
 
@@ -151,7 +156,7 @@ See [Autoscale PHP-FPM and the Storefront](../guides/autoscaling.md).
 | Variable | Default | Set in | Description |
 | --- | --- | --- | --- |
 | `DOWNSCALE_RESOURCE` | `0` | Either | `1` lowers the resource requests as `RUNNING_PRODUCTION=0` does: the CPU of PHP-FPM, nginx, Redis, RabbitMQ and the Storefront to `0.01` and the memory of PHP-FPM and Redis to `100Mi`. |
-| `ENABLE_AUTOSCALING` | `false` | Either | `true` deploys the autoscalers of PHP-FPM and the Storefront, when `deploy/parts/autoscaling.sh` is sourced. The deployment needs it set when the part is not sourced. |
+| `ENABLE_AUTOSCALING` | `0` | Either | `1` deploys the autoscalers of PHP-FPM and the Storefront, when `deploy/parts/autoscaling.sh` is sourced. The deployment needs it set when the part is not sourced. |
 | `MAX_PHP_FPM_REPLICAS` | `3` | Either | The most replicas the autoscaler of PHP-FPM runs. With `RUNNING_PRODUCTION=0` the autoscaler keeps 2 replicas. |
 | `MAX_STOREFRONT_REPLICAS` | `3` | Either | The most replicas the autoscaler of the Storefront runs. With `RUNNING_PRODUCTION=0` the autoscaler keeps 2 replicas. |
 | `MIN_PHP_FPM_REPLICAS` | `2` | Either | The fewest replicas the autoscaler of PHP-FPM runs. With `RUNNING_PRODUCTION=0` the autoscaler keeps 2 replicas. |
@@ -167,7 +172,7 @@ See [Monitor the time to first byte](../guides/ttfb-monitoring.md).
 | --- | --- | --- | --- |
 | `TTFB_PROBES` | Not set | `deploy-project.sh` | The pages to measure, as an associative array of probe types and paths on the domain of `TTFB_PROBES_DOMAIN`. Declare it before `deploy/parts/probes.sh` is sourced, the probes are deployed only to the environment `prod`. |
 | `TTFB_PROBES_DOMAIN` | `DOMAIN_HOSTNAME_1` | Either | The name of the variable with the domain the probes measure. |
-| `TTFB_PROBES_ENABLED` | `1` | Either | `0` switches the probes off: none is generated, checked or deleted, and those deployed before stay. Any value other than `1`, `0` or empty stops the deployment. |
+| `TTFB_PROBES_ENABLED` | `1` | Either | `0` switches the probes off: none is generated, checked or deleted, and those deployed before stay. |
 | `TTFB_PROBES_PROBER_URL` | Not set | Either | The address of the blackbox exporter, written to `spec.prober.url` of every probe instead of the address in the probe template. |
 
 ## Serve the domains through Cloudflare only
@@ -192,7 +197,7 @@ See [Notify Slack about deployments](../guides/slack-notifications.md).
 | `CI_PROJECT_ID` | Not set | Predefined by GitLab | The GitLab project whose deployments are read. |
 | `JIRA_URL` | Not set | CI/CD variable | The prefix of the links of Jira issues: an issue ID in brackets (`[ABC-123]`) in a commit message becomes a link to `JIRA_URL` followed by the ID. |
 | `SLACK_CHANNEL` | Not set | CI/CD variable | The channel the deployment posts its messages to, nothing is posted without it. The start message always names production, and the changes are counted from the last successful deployment of the GitLab environment `production`. |
-| `SLACK_DISABLE_CHANGES` | Not set | CI/CD variable | Any value, also `false`, leaves out the message with the changes. |
+| `SLACK_DISABLE_CHANGES` | `0` | CI/CD variable | `1` leaves out the message with the changes. |
 | `SLACK_TOKEN` | Not set | CI/CD variable | The token of the Slack app the messages are posted with. |
 
 ## Related pages

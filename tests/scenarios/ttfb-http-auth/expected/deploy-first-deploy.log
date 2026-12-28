@@ -62,6 +62,6 @@ kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-prod -- ./p
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-prod -- ./phing clean-redis-old
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-prod -- ./phing clean-redis-storefront
 kubectl exec webserver-php-fpm-7c4d9f8b5-n6p3q --namespace=myproject-prod -- ./phing -l
-curl -L -s -S --max-time 30 -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://www.example.com
+curl --user 'test@user:p@ss/w#rd?%1 +:x' -L -s -S --max-time 30 -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://www.example.com
 curl --user 'test@user:p@ss/w#rd?%1 +:x' -L -s -S --max-time 30 -o /dev/null -D '<response headers file>' -w '%{http_code}|%{url_effective}|%{num_redirects}|%{remote_ip}|%{time_starttransfer}|%{time_total}' https://www.example.com/cz
 exit status: 0

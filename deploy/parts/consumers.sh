@@ -8,18 +8,13 @@ echo -n "Prepare Consumers "
 assertVariable "BASE_PATH"
 assertVariable "CONFIGURATION_TARGET_PATH"
 
-ENABLE_CONSUMER_AUTOSCALING="${ENABLE_CONSUMER_AUTOSCALING:-false}"
+normalize_boolean "ENABLE_CONSUMER_AUTOSCALING" false
 
 CONSUMERS_YAML_PATH="${BASE_PATH}/deploy/consumers.yaml"
 
 if [ ! -f "${CONSUMERS_YAML_PATH}" ]; then
     echo -e "[${YELLOW}SKIP${NO_COLOR}]"
     return
-fi
-
-# Any other value (1, True, ...) would silently disable the autoscaling and delete the deployed autoscalers
-if [ "${ENABLE_CONSUMER_AUTOSCALING}" != true ] && [ "${ENABLE_CONSUMER_AUTOSCALING}" != false ]; then
-    configuration_error "[${RED}ERROR${NO_COLOR}] ENABLE_CONSUMER_AUTOSCALING must be true or false, got '${ENABLE_CONSUMER_AUTOSCALING}'"
 fi
 
 # environment-variables.sh unsets the array after injecting it

@@ -99,12 +99,15 @@ exit status: 0
 | Deployment (`DEPLOY_SIMULATIONS`) | Environment                                                                                                                        |
 |:----------------------------------|:-----------------------------------------------------------------------------------------------------------------------------------|
 | `continuous-deploy`               | `FIRST_DEPLOY=0`, the project is deployed already: the namespace, the secrets and the pods of cron and PHP-FPM exist                |
-| `first-deploy`                    | `FIRST_DEPLOY=1`, the namespace is empty, the pods of a deployment run once it is applied                                           |
+| `first-deploy`                    | `FIRST_DEPLOY=1` and `RUNNING_PRODUCTION=0`, the namespace is empty, the pods of a deployment run once it is applied                |
 | `first-deploy-with-demo-data`     | the same with `FIRST_DEPLOY_LOAD_DEMO_DATA=1`                                                                                      |
+
+The first deployment runs `deploy.sh` with `RUNNING_PRODUCTION=0` also in a scenario with `RUNNING_PRODUCTION=1`, because `FIRST_DEPLOY=1` is refused in production. The manifests it applies are still those the scenario generated with its own value, a real first deployment generates them with `RUNNING_PRODUCTION=0` too.
 
 Every scenario simulates `continuous-deploy` and `first-deploy` unless its `deploy-project.sh` sets other ones. More variables of `deploy-project.sh` control the simulation:
 
 - `DEPLOY_SIMULATIONS=(continuous-deploy)` - the deployments to simulate
+- `DEPLOY_SIMULATION_FIRST_DEPLOY="false"` - the value of `FIRST_DEPLOY` of `continuous-deploy` instead of `0`, empty stands for a variable that is not set
 - `DEPLOY_SIMULATION_FAIL=("kubectl rollout status *")` - glob patterns of the commands that fail (matched against `kubectl <arguments>`, `curl <arguments>`, `pip <arguments>` or `python <type> [<reason>]` of a Slack notification, e.g. `python start`), so the failure paths can be tested. A failing wait for the completion of the migration job means that the job failed, a failing `curl` gets the status code 503. A failing command is marked by `    ! simulated failure` in the log. `kubectl apply --dry-run=server` and `kubectl delete --dry-run=server` are only recorded (and may be failed by a pattern), they do not read their files nor change the simulated namespace
 - `DEPLOY_SIMULATION_CURL_STATUSES=(503 200)` - the status codes the calls of `curl` get in turn, the last one repeats (`503 200`: the first request fails, the later ones succeed; `401`: every request gets 401). `sleep` does not wait, so the pause between the attempts of the check of the website costs nothing
 - `DEPLOY_SIMULATION_EXISTING_RESOURCES=(deployment.apps/storefront)` - other resources existing in the namespace of a project that is deployed already, as `kubectl get -o name` prints them. The autoscalers whose names start with `consumer` (`horizontalpodautoscaler.autoscaling/consumer-order`) are the autoscalers of the consumers, the deployment deletes those it no longer deploys
@@ -124,6 +127,7 @@ A scenario generating its manifests by a function of its own has to call `simula
 A script of the package that is not a deployment is tested by `scripts/<name>/test.sh`, which the runner runs after the scenarios (or alone by its name, `./tests/run-tests.sh slack-notification`). It checks its cases itself, prints a line per case and passes with the exit status 0; it has no expected files, so `--update` only runs it.
 
 - `slack-notification`: runs `deploy/slack-notification.py` with a stand-in of the module `requests` (`stand-in/requests.py`, nothing is sent) against the answers of Slack and of the GitLab API that used to stop the deployment, and checks that the script exits with 0, what it prints, what it sends and that it prints no token.
+- `boolean-switches`: calls `normalize_boolean` of `deploy/functions.sh` with every accepted value, the defaults and values that are refused, sources the parts with invalid switches and checks that they stop before anything is deployed, and compares the expected files of `switches-in-other-notation` with those of `development-with-cloudflare`.
 
 ## Expected files are not a proof
 

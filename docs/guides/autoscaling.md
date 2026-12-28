@@ -54,7 +54,7 @@ When the part is not sourced, `ENABLE_AUTOSCALING` has to be set anyway, the dep
 | Variable | Default | Set in | Description |
 | --- | --- | --- | --- |
 | `DOWNSCALE_RESOURCE` | `0` | Either | `1` lowers the resource requests as `RUNNING_PRODUCTION=0` does: the CPU of PHP-FPM, nginx, Redis, RabbitMQ and the Storefront to `0.01` and the memory of PHP-FPM and Redis to `100Mi`. |
-| `ENABLE_AUTOSCALING` | `false` | Either | `true` deploys the autoscalers of PHP-FPM and the Storefront, when `deploy/parts/autoscaling.sh` is sourced. |
+| `ENABLE_AUTOSCALING` | `0` | Either | `1` deploys the autoscalers of PHP-FPM and the Storefront, when `deploy/parts/autoscaling.sh` is sourced. |
 | `MAX_PHP_FPM_REPLICAS` | `3` | Either | The most replicas the autoscaler of PHP-FPM runs. |
 | `MAX_STOREFRONT_REPLICAS` | `3` | Either | The most replicas the autoscaler of the Storefront runs. |
 | `MIN_PHP_FPM_REPLICAS` | `2` | Either | The fewest replicas the autoscaler of PHP-FPM runs. |
@@ -77,12 +77,12 @@ The autoscalers are applied together with the deployments, so a deployment does 
 - **A rollout** replaces the pods at their full number, a quarter at a time, so a rollout of many pods takes several steps.
 - **The CPU request** of both containers is `500m` in the manifests. `PHP_FPM_CPU_REQUEST` and `STOREFRONT_CPU_REQUEST` change it (only `PHP_FPM_CPU_REQUEST` moves the threshold of an autoscaler), and `DOWNSCALE_RESOURCE=1` or `RUNNING_PRODUCTION=0` lowers it to `0.01`. With either of them the two variables are ignored.
 
-An autoscaler deployed earlier stays in the namespace when `ENABLE_AUTOSCALING` is not `true`, the deployment reports it at its end and does not delete it:
+An autoscaler deployed earlier stays in the namespace when `ENABLE_AUTOSCALING` is not switched on, the deployment reports it at its end and does not delete it:
 
 | Resource | Left behind when | What the deployment does |
 | --- | --- | --- |
-| `horizontalpodautoscaler.autoscaling/storefront` | `ENABLE_AUTOSCALING` is not `true` while the Storefront is switched on | Reports it |
-| `horizontalpodautoscaler.autoscaling/webserver-php-fpm` | `ENABLE_AUTOSCALING` is not `true` | Reports it |
+| `horizontalpodautoscaler.autoscaling/storefront` | `ENABLE_AUTOSCALING` is not switched on while the Storefront is | Reports it |
+| `horizontalpodautoscaler.autoscaling/webserver-php-fpm` | `ENABLE_AUTOSCALING` is not switched on | Reports it |
 
 All resources are listed in [Resources that are no longer deployed](../reference/leftover-resources.md).
 
